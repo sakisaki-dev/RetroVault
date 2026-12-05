@@ -1,5 +1,5 @@
 import { ovrLabelOf } from '@/utils/useOfficialOvr';
-import { Fragment, memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as RTouchEvent } from 'react';
+import { createContext, Fragment, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as RTouchEvent } from 'react';
 import { Clock, CornerDownLeft, Search, Shield, Star, X } from 'lucide-react';
 import type { Player, Position } from '@/types/player';
 import { cn } from '@/lib/utils';
@@ -41,6 +41,8 @@ let sheetLocks = 0;
 
 const POSITIONS: Position[] = ['QB', 'RB', 'WR', 'TE', 'OL', 'LB', 'DB', 'DL'];
 const LIMIT = 20;
+/** Rows per suggestion group while the field is empty (the sheet opens fast: a few rows, not a roster) */
+const SUGGEST = 6;
 
 export interface SheetGroup {
   id: string;
@@ -83,6 +85,24 @@ const teamVars = (team?: string): CSSProperties => {
   } as CSSProperties;
 };
 
+/** True once the sheet has finished sliding in: sprites (each paints a kit on a canvas) wait for it */
+const SheetReady = createContext(true);
+
+/**
+ * The row's sprite, mounted only when the sheet is in place and the row has stayed for a moment (~90 ms), so the slide
+ * and fast typing never wait on kit painting; it fades in when it lands (GameSprite).
+ */
+const RowSprite = ({ p }: { p: Player }) => {
+  const ready = useContext(SheetReady);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!ready || on) return;
+    const t = window.setTimeout(() => setOn(true), 90);
+    return () => window.clearTimeout(t);
+  }, [ready, on]);
+  return on ? <GameSprite player={p} kind="figure" size="s" legend={p.isRealLegend} /> : null;
+};
+
 const splitName = (name: string) => {
   const i = name.indexOf(' ');
   return i < 0 ? { first: '', last: name } : { first: name.slice(0, i), last: name.slice(i + 1) };
@@ -122,7 +142,7 @@ const Row = memo(({ player: p, number, ovr, grade, showActive, peek, first, sele
         </span>
         <span className="ss-fig" aria-hidden="true">
           <span className="ss-floor" />
-          <GameSprite player={p} kind="figure" size="s" legend={p.isRealLegend} />
+          <RowSprite p={p} />
         </span>
         <span className="ss-id">
           <span className="ss-line1">
@@ -178,10 +198,12 @@ interface ListProps {
   onPickTeam?: (team: NFLTeam) => void;
   /** Reports the Enter target (the first row) */
   firstRef: { current: Player | null };
+  /** While the sheet slides in: at most this many player rows (the rest arrive when it is in place) */
+  cap?: number;
 }
 
 /** Results for the deferred query: re-renders only when the deferred query, filter or pool change */
-const Results = memo(({ query, pos, players, ovrMap, showOvr, showActive, peek, suggestions, selectedKey, onPick, onPickTeam, firstRef }: ListProps) => {
+const Results = memo(({ query, pos, players, ovrMap, showOvr, showActive, peek, suggestions, selectedKey, onPick, onPickTeam, firstRef, cap }: ListProps) => {
   const extras = usePlayerExtras();
   const skills = useSkillRatings();
   const { numberFor } = useJerseyNumbers();
@@ -197,12 +219,24 @@ const Results = memo(({ query, pos, players, ovrMap, showOvr, showActive, peek, 
       .filter((p): p is Player => !!p && (!keep || keep(p)));
     const seen = new Set(recent.map(keyOfPlayer));
     const more = (suggestions ?? []).map((g) => {
-      const ps = g.players.filter((p) => !seen.has(keyOfPlayer(p)) && (!keep || keep(p))).slice(0, LIMIT);
+      const ps = g.players.filter((p) => !seen.has(keyOfPlayer(p)) && (!keep || keep(p))).slice(0, SUGGEST);
       ps.forEach((p) => seen.add(keyOfPlayer(p)));
       return { ...g, players: ps };
     });
-    return [[{ id: 'recent', label: 'Recent', players: recent }, ...more].filter((g) => g.players.length), 0];
-  }, [query, index, keep, suggestions]);
+    const all = [{ id: 'recent', label: 'Recent', players: recent }, ...more].filter((g) => g.players.length);
+    if (cap == null) return [all, 0];
+    let left = cap;
+    return [
+      all
+        .map((g) => {
+          const ps = g.players.slice(0, Math.max(0, left));
+          left -= ps.length;
+          return { ...g, players: ps };
+        })
+        .filter((g) => g.players.length),
+      0,
+    ];
+  }, [query, index, keep, suggestions, cap]);
   const clubs = useMemo(() => (onPickTeam && pos === 'ALL' ? searchTeams(query) : []), [onPickTeam, pos, query]);
   // Groups lead with the one that matches the query best; a tie keeps Teams first
   const order = useMemo(() => {
@@ -308,9 +342,7 @@ const Sheet = ({
   players,
   ovrMap,
   onPick,
-  title = 'Retro Vault',
-  word = 'Scout',
-  placeholder = 'Name, nickname, club or position',
+  placeholder = 'Player, club or nickname',
   showOvr = true,
   showActive = true,
   peek = true,
@@ -322,6 +354,8 @@ const Sheet = ({
 }: PlayerSearchSheetProps & { onGone: () => void }) => {
   const [query, setQuery] = useState('');
   const [pos, setPos] = useState<Position | 'ALL'>('ALL');
+  // The slide in runs on a light sheet (a few rows, no sprites, no viewport refits); the rest lands when it is in place
+  const [ready, setReady] = useState(() => reducedMotion());
   const deferredQuery = useDeferredValue(query);
   const deferredPos = useDeferredValue(pos);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -350,9 +384,26 @@ const Sheet = ({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (ready) return;
+    const panel = panelRef.current;
+    const done = () => setReady(true);
+    const t = window.setTimeout(done, 520);
+    const end = (e: AnimationEvent) => {
+      if (e.target === panel) done();
+    };
+    panel?.addEventListener('animationend', end);
+    return () => {
+      window.clearTimeout(t);
+      panel?.removeEventListener('animationend', end);
+    };
+  }, [ready]);
+
   // Fit the visual viewport: with the keyboard up, the sheet ends at the keyboard (no result hides behind it).
-  // Written straight to the element: no React render per viewport change.
+  // Written straight to the element: no React render per viewport change. Not during the slide in: refitting the
+  // panel every frame while the keyboard rises made the slide stutter; the sheet refits once it is in place.
   useLayoutEffect(() => {
+    if (!ready) return;
     const el = rootRef.current;
     const vv = window.visualViewport;
     if (!el || !vv) return;
@@ -373,7 +424,7 @@ const Sheet = ({
       vv.removeEventListener('scroll', on);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [ready]);
 
   // The page under the sheet doesn't scroll
   // Counted, so two sheets open at once can never leave the page locked: the last one out always clears it
@@ -464,15 +515,7 @@ const Sheet = ({
       >
         <div className="ss-top" data-swipe-handle>
           <span className="ss-grab" aria-hidden="true" />
-          <div className="ss-kicker">
-            <span className="ss-brand">
-              <i>{title}</i>
-              <b>{word}</b>
-            </span>
-            <button type="button" className="ss-cancel" onClick={onClose}>
-              Cancel
-            </button>
-          </div>
+          <div className="ss-bar">
           <form
             role="search"
             className="ss-field"
@@ -513,6 +556,10 @@ const Sheet = ({
               </button>
             )}
           </form>
+          <button type="button" className="ss-cancel" onClick={onClose}>
+            Cancel
+          </button>
+          </div>
           <div role="group" aria-label="Filter by position" className="ss-chips" data-no-swipe>
             {(['ALL', ...POSITIONS] as const).map((k) => (
               <button
@@ -529,7 +576,9 @@ const Sheet = ({
           </div>
         </div>
         <div ref={scrollRef} className={cn('ss-scroll', stale && 'is-stale')} onTouchStart={onListTouchStart} onTouchMove={onListTouchMove} onTouchEnd={onListTouchEnd}>
+          <SheetReady.Provider value={ready}>
           <Results
+            cap={ready ? undefined : 6}
             query={deferredQuery}
             pos={deferredPos}
             players={players}
@@ -543,6 +592,7 @@ const Sheet = ({
             onPickTeam={onPickTeam}
             firstRef={firstRef}
           />
+          </SheetReady.Provider>
           {footer && <p className="ss-foot">{footer}</p>}
         </div>
       </div>

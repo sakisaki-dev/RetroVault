@@ -57,7 +57,7 @@ interface PlayerStatTableProps<T extends Player> {
   children?: ReactNode;
 }
 
-const RATING_KEYS = new Set(['szn', 'car', 'skill']);
+const RATING_KEYS = new Set(['car', 'skill']);
 
 /** Skill rating with its letter grade chip. */
 const SkillCell = ({ overall }: { overall?: Overall }) =>
@@ -129,12 +129,12 @@ function PlayerStatTable<T extends Player>({
   // Key columns by default (career line, Legacy, OVR, Skill); "All columns" adds awards, Talent, Dom and TPG
   const [allCols, setAllCols] = useState(false);
   const metricCols = allCols ? METRIC_COLUMNS : METRIC_COLUMNS.filter((m) => m.essential);
-  const { careerOvrMap, seasonOvr } = useGamePool();
-  // SZN = this season's OVR (active players who played it); OVR = the career OVR (everyone)
-  const sznOf = (p: Player) => (p.status === 'Active' ? seasonOvr?.ovr[playerKey(p)] : undefined);
+  // Career tables rate the whole career only: OVR (career greatness) and Skill (per-game quality across all time); the
+  // season OVR belongs to the Season tab (owner, 2026-12-05: "shouldn't it show career score?")
+  const { careerOvrMap } = useGamePool();
   const skillMap = useSkillRatings();
   const ratingOf = (key: string, p: Player) =>
-    key === 'car' ? careerOvrMap.get(playerKey(p)) : key === 'szn' ? sznOf(p) : key === 'skill' ? skillMap.get(playerKey(p))?.rating : undefined;
+    key === 'car' ? careerOvrMap.get(playerKey(p)) : key === 'skill' ? skillMap.get(playerKey(p))?.rating : undefined;
 
   const filteredPlayers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -165,7 +165,7 @@ function PlayerStatTable<T extends Player>({
     return [...filteredPlayers].sort((a, b) => dir * ((getter(a) || 0) - (getter(b) || 0)));
     // ratingOf reads the two rating maps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredPlayers, sort, columns, careerOvrMap, seasonOvr, skillMap]);
+  }, [filteredPlayers, sort, columns, careerOvrMap, skillMap]);
 
   if (filteredPlayers.length === 0) return null;
 
@@ -218,7 +218,6 @@ function PlayerStatTable<T extends Player>({
                 {metricCols.map((m) => (
                   <SortHeader key={m.key} k={m.key} label={m.label} tip={m.tip} sort={sort} onToggle={toggleSort} />
                 ))}
-                <SortHeader k="szn" label="SZN" tip="Season OVR (62–99): this season's line, ranked within the position among players who played it. Active players only" sort={sort} onToggle={toggleSort} />
                 <SortHeader k="car" label="OVR" tip="Career OVR (62–99): career production and awards, ranked within the position (active and retired)" sort={sort} onToggle={toggleSort} />
                 <SortHeader k="skill" label="Skill" tip="Skill rating: per-game skills graded against the position (S to F), ignores career length and awards" sort={sort} onToggle={toggleSort} />
               </tr>
@@ -282,7 +281,6 @@ function PlayerStatTable<T extends Player>({
                         />
                       </td>
                     ))}
-                    <td className="num font-display text-base font-bold tabular-nums">{sznOf(player) ?? '—'}</td>
                     <td className="num font-display text-base font-bold tabular-nums">{careerOvrMap.get(playerKey(player)) ?? '—'}</td>
                     <td className="num">
                       <SkillCell overall={skillMap.get(playerKey(player))} />
@@ -297,7 +295,7 @@ function PlayerStatTable<T extends Player>({
 
       {children}
 
-      <PlayerCardLayer slot={cardSlot} />
+      <PlayerCardLayer slot={cardSlot} career />
     </>
   );
 }

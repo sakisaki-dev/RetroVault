@@ -25,7 +25,7 @@ import { matchPlayer } from './PlayerSearchSelect';
 import { openInCompFinder } from './stats/comps/compFinderLink';
 import { parseHash } from './stats/hub/hashRoute';
 import { isPhone, usePhone } from '@/hooks/usePhone';
-import { pushRecent, readRecent } from '@/utils/playerSearch';
+import { buildSearchIndex, pushRecent, readRecent } from '@/utils/playerSearch';
 import { PEEK_ACTION_EVENT, peekProps } from '@/components/peek/peekProps';
 import PlayerSearchSheet, { type SheetGroup } from './search/PlayerSearchSheet';
 import './quickSearch.css';
@@ -194,6 +194,19 @@ const QuickSearchPhone = () => {
   const { league, legends, ovrMap } = useGamePool();
   useOpenTriggers(setOpen);
   const pool = useMemo(() => [...league, ...legends], [league, legends]);
+  // The sheet's index is built while the page is idle, so the first tap on search never waits on it (a ~100 ms stall
+  // at the start of the slide)
+  useEffect(() => {
+    if (!ovrMap.size) return;
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
+    const run = () => buildSearchIndex(pool, { ovr: ovrMap });
+    if (w.requestIdleCallback) {
+      const h = w.requestIdleCallback(run, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(h);
+    }
+    const t = window.setTimeout(run, 600);
+    return () => window.clearTimeout(t);
+  }, [pool, ovrMap]);
   const suggestions = useMemo((): SheetGroup[] => {
     const ovrOf = (p: Player) => ovrMap.get(playerKey(p)) ?? 0;
     const clubId = findNFLTeam(currentClub)?.id;

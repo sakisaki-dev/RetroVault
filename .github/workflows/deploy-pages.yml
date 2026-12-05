@@ -28,6 +28,7 @@ jobs:
       - run: npm ci
       # Stale or contradictory hand-written facts fail the deploy (warnings are only printed)
       - run: npm run audit
+      - run: npm run -s test:keyframes
       - run: npm run build
         env:
           BASE_PATH: /RetroVault/

@@ -14,6 +14,7 @@ import { GRID_ITEM, gridVars } from './grid';
 import { teamMark } from './visual/chartKit';
 import LeaderRadar from './visual/LeaderRadar';
 import { peekProps } from '@/components/peek/peekProps';
+import { barFill } from '@/utils/barFill';
 
 type Select = (p: Player) => void;
 
@@ -54,8 +55,8 @@ const RaceRow = ({ board, rank, value, player, max, onSelect }: { board: RecordB
         {/* Bar: team colour; length = share of the leader's mark */}
         <span aria-hidden="true" className="ml-6 block h-2 overflow-hidden rounded-sm bg-night/70">
           <span
-            className="block h-full rounded-r-[4px] motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out"
-            style={{ width: `${width}%`, background: fill, boxShadow: leader ? `0 0 0 1px hsl(var(--gold))` : undefined }}
+            className="block h-full rounded-r-[4px] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out"
+            style={{ ...barFill(width), background: fill, boxShadow: leader ? `0 0 0 1px hsl(var(--gold))` : undefined }}
           />
         </span>
       </button>

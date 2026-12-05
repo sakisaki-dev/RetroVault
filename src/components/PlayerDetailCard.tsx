@@ -53,6 +53,8 @@ const CardDesignsPanel = lazy(() => import('./player/CardDesignsPanel'));
 interface PlayerDetailCardProps {
   player: Player | null;
   onClose: () => void;
+  /** Opened from the Career tab: lead with the career rating, never this season's */
+  career?: boolean;
 }
 
 const fmt = (v: number | null, decimals = 0) => (v == null || !Number.isFinite(v) ? '—' : formatDecimal(v, decimals));
@@ -116,7 +118,7 @@ const RATING_CHIPS = [
 ] as const;
 
 /** Immersive, team-themed player page: broadcast banner, tabs for every stat, advanced metrics, career arc and comps. */
-const PlayerDetailCard = ({ player: selectedProp, onClose }: PlayerDetailCardProps) => {
+const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = false }: PlayerDetailCardProps) => {
   const { getAllPlayers, legends } = useLeague();
   const { ovrMap: officialOvr, careerOvrMap, ovrBasis } = useGamePool();
   const skillMap = useSkillRatings();
@@ -243,10 +245,11 @@ const PlayerDetailCard = ({ player: selectedProp, onClose }: PlayerDetailCardPro
     : [];
   const theme = teamThemeVars(team);
   const jerseyNumber = numberFor(player);
-  const ovr = overallRating(player, officialOvr);
-  // SZN (this season, active players) beside OVR (career); a retired player shows OVR only
+  // SZN (this season, active players) beside OVR (career); a retired player shows OVR only. From the Career tab the
+  // career rating leads and the season one is not shown
   const car = careerOvrMap.get(`${player.position}:${player.name}`) ?? null;
-  const seasonShown = ovrBasis.get(`${player.position}:${player.name}`) === 'season' && ovr != null;
+  const ovr = careerLens ? car : overallRating(player, officialOvr);
+  const seasonShown = !careerLens && ovrBasis.get(`${player.position}:${player.name}`) === 'season' && ovr != null;
   const score = leagueScore(player);
   const valueRow = valueBoard?.rows.find((r) => r.player.name === player.name) ?? null;
   const skill = skillMap.get(`${player.position}:${player.name}`) ?? null;

@@ -1,10 +1,9 @@
 import { useAutoReveal } from '@/components/motion/Reveal';
 import '@/styles/interact.css';
-import { Suspense, lazy, useEffect, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
 import BottomNav from '@/components/BottomNav';
-import PullToSearch from '@/components/PullToSearch';
 import { useBootClubColours } from '@/utils/bootClub';
 import SwipeNav from '@/components/SwipeNav';
 import AddToHomeScreen from '@/components/homescreen/AddToHomeScreen';
@@ -49,6 +48,8 @@ const TeamLabTab = lazy(() => import('@/components/teamlab/TeamLabTab'));
 
 /** Every page cascades in (useAutoReveal); Stats runs its own per sub-tab. */
 const OWN_REVEAL_TABS = new Set(['career']);
+/** The bottom bar's left-to-right order (then the More sheet's): a tab change slides in from the side it came from */
+const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'timeline', 'office'];
 
 const IndexContent = () => {
   useBootClubColours();
@@ -56,6 +57,14 @@ const IndexContent = () => {
   // The visible page lives in the URL hash (#stats/teams, #stats/deepdive?p=…) so it is linkable and Back works.
   const { route, target, navigate } = useHashRoute('games');
   const activeTab = route.tab;
+  // Direction of the last tab change (+1: to a tab further right, -1: further left, 0: unknown, a plain fade)
+  const viewRef = useRef({ tab: activeTab, dir: 0 });
+  if (viewRef.current.tab !== activeTab) {
+    const a = VIEW_ORDER.indexOf(viewRef.current.tab);
+    const b = VIEW_ORDER.indexOf(activeTab);
+    viewRef.current = { tab: activeTab, dir: a < 0 || b < 0 ? 0 : Math.sign(b - a) };
+  }
+  const viewStyle = { '--view-dir': viewRef.current.dir } as CSSProperties;
   const hub = useMemo(() => ({ route, target, navigate }), [route, target, navigate]);
   // "Deep Dive" requests (player card, Map, Stats search) open Stats › Deep Dive on that player; the view consumes the
   // pending request itself. Head-to-Head hand-offs open Stats › Head-to-Head.
@@ -86,6 +95,16 @@ const IndexContent = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The bottom bar's tabs are fetched once the page has settled, one after another, so a first tap never waits on a
+  // chunk (a blank, then a loader, then the page: the cold-switch snap)
+  useEffect(
+    () =>
+      whenSettled(() => {
+        const loads = [() => import('@/components/tabs/GamesTab'), () => import('@/components/tabs/CareerTab'), () => import('@/components/tabs/CollectionTab'), () => import('@/components/tabs/HallOfFameTab')];
+        loads.reduce<Promise<unknown>>((chain, load) => chain.then(() => load().catch(() => undefined)), Promise.resolve());
+      }),
+    [],
+  );
   // One-time pack gifts (collection.ts AUTO_GIFTS): granted once per device on the first load of a build that has them
   useEffect(() => {
     // the collection module (cards, packs, autographs) is not in the entry bundle: asked for once the page is up
@@ -140,7 +159,7 @@ const IndexContent = () => {
             {/* Tab changes are transitions (hashRoute), so the old tab stays until the new one is ready; it then
                 cross-fades in (.rv-view-in). The fallback only shows on a cold first load, after ~150 ms. */}
             <Suspense fallback={<TabFallback />}>
-              <div key={activeTab} ref={OWN_REVEAL_TABS.has(activeTab) ? undefined : scrollIn} className={OWN_REVEAL_TABS.has(activeTab) ? 'rv-view-in' : 'rv-view-in rv-view-fade'}>
+              <div key={activeTab} style={viewStyle} data-view-dir={viewRef.current.dir || undefined} ref={OWN_REVEAL_TABS.has(activeTab) ? undefined : scrollIn} className={OWN_REVEAL_TABS.has(activeTab) ? 'rv-view-in' : 'rv-view-in rv-view-fade'}>
                 {activeTab === 'career' && <CareerTab />}
                 {activeTab === 'lab' && <TeamLabTab />}
                 {activeTab === 'hof' && <HallOfFameTab />}
@@ -154,7 +173,6 @@ const IndexContent = () => {
           </main>
         </HubRouteContext.Provider>
 
-        <PullToSearch />
         <SwipeNav />
         <BottomNav activeTab={target.tab} onTabChange={(tab) => navigate({ tab })} onRoute={(to) => navigate(to)} />
         <AddToHomeScreen />
