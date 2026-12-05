@@ -5,6 +5,7 @@ import CrashScreen from "./components/CrashScreen";
 import "./index.css";
 import { installPressFeedback } from "./utils/motion";
 import { prewarmData } from "./utils/dataStore";
+import { installFreshBuild } from "./utils/freshBuild";
 
 // The first screen of any tab needs the league sheet, the extras and the sprite looks: they start downloading now, not when
 // the first tab chunk has loaded and rendered (dataStore.ts shares the request with the first reader)
@@ -38,6 +39,9 @@ const BootDone = () => {
 };
 
 // A render error shows what broke (and a reload button) instead of a blank page
+// An open copy (a Home Screen app kept in memory) moves to the newest build on its next return
+installFreshBuild();
+
 createRoot(document.getElementById("root")!).render(
   <CrashScreen>
     <App />
