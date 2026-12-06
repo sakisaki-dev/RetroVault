@@ -179,7 +179,7 @@ const IndexContent = () => {
         <LazyHost load={loadCeremony} wake={CEREMONY_WAKE} />
         <TributeHost />
         <RivalryHost onTimeline={() => navigate({ tab: 'timeline' })} />
-        <LazyHost load={loadQuickSearch} wake={QUICK_SEARCH_WAKE} wakeKey={quickSearchKey} />
+        <LazyHost load={loadQuickSearch} settle={2500} wake={QUICK_SEARCH_WAKE} wakeKey={quickSearchKey} />
         <LazyHost load={loadPeekLayer} wake={PEEK_WAKE} />
         <SpriteNameToast />
         <ScreensaverHost />
