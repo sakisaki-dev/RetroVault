@@ -9,6 +9,7 @@ import SwipeNav from '@/components/SwipeNav';
 import AddToHomeScreen from '@/components/homescreen/AddToHomeScreen';
 import TabFallback from '@/components/TabFallback';
 import LazyHost, { whenSettled } from '@/components/LazyHost';
+import PullToSearch from '@/components/PullToSearch';
 import { OPEN_PLAYER_CARD_EVENT } from '@/utils/playerCardLink';
 import { QUICK_SEARCH_EVENT } from '@/utils/quickSearchEvent';
 import { PLAY_CEREMONY_EVENT } from '@/utils/hallOfFameWatch';
@@ -172,6 +173,8 @@ const IndexContent = () => {
             </Suspense>
           </main>
         </HubRouteContext.Provider>
+
+        <PullToSearch />
 
         <SwipeNav />
         <BottomNav activeTab={target.tab} onTabChange={(tab) => navigate({ tab })} onRoute={(to) => navigate(to)} />
