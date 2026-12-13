@@ -15,6 +15,7 @@ import PlayoffHistory from '@/components/season/PlayoffHistory';
 import AroundTheLeague from '@/components/season/AroundTheLeague';
 import '@/components/season/season.css';
 import PixelLoader from '@/components/ui/PixelLoader';
+import { useTabRest } from '@/hooks/useDeferredStage';
 
 /**
  * The Season page. Its backbone is the design that lived on the Timeline as "Season games" (scoreboard, club splits,
@@ -87,6 +88,8 @@ const SeasonTab = () => {
     return [...(liveId ? [liveId] : []), ...ids].sort((a, b) => seasonNum(b) - seasonNum(a));
   }, [past, liveId]);
   const [picked, setPicked] = useState<string | null>(null);
+  // The scoreboard and splits open with the page; the sections under them follow its first frame (useTabRest)
+  const rest = useTabRest();
 
   if (live === undefined || liveSched === undefined || !schedule) {
     return <PixelLoader label="Season" what="the season" minHeight="60vh" className="container justify-start pt-[14vh]" />;
@@ -127,33 +130,37 @@ const SeasonTab = () => {
           <>
             <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
             <ClubSplits season={season} />
-            <GameLog season={season} />
-            <AroundTheLeague season={season} />
-            {isLive && <LiveSections.Players s={live!} lookup={lookup} />}
-            {/* a finished season the save still holds (pulled after its Super Bowl): its award ratings and leaders, final */}
-            {!isLive && live && shown === `Y${live.season}` && <LiveSections.Players s={live} lookup={lookup} final />}
-            {season.league && (
-              <div className="space-y-2">
-                <SectionTitle icon={BarChart3}>{season.season} by the numbers</SectionTitle>
-                <NumbersStrip season={season} />
-                <WeeklyChart season={season} />
-              </div>
+            {rest && (
+              <>
+                <GameLog season={season} />
+                <AroundTheLeague season={season} />
+                {isLive && <LiveSections.Players s={live!} lookup={lookup} />}
+                {/* a finished season the save still holds (pulled after its Super Bowl): its award ratings and leaders, final */}
+                {!isLive && live && shown === `Y${live.season}` && <LiveSections.Players s={live} lookup={lookup} final />}
+                {season.league && (
+                  <div className="space-y-2">
+                    <SectionTitle icon={BarChart3}>{season.season} by the numbers</SectionTitle>
+                    <NumbersStrip season={season} />
+                    <WeeklyChart season={season} />
+                  </div>
+                )}
+                <LeagueTable season={season} />
+                {!isLive && (
+                  <div className="space-y-2">
+                    <SectionTitle icon={Trophy}>Notable games</SectionTitle>
+                    <NotableGames season={season} />
+                  </div>
+                )}
+                {isLive && <LiveSections.Injuries s={live!} />}
+              </>
             )}
-            <LeagueTable season={season} />
-            {!isLive && (
-              <div className="space-y-2">
-                <SectionTitle icon={Trophy}>Notable games</SectionTitle>
-                <NotableGames season={season} />
-              </div>
-            )}
-            {isLive && <LiveSections.Injuries s={live!} />}
           </>
         ) : (
           <NoScores season={shown ?? 'This season'} available={options} onSeason={setPicked} />
         )}
       </section>
 
-      {(schedule.records.length > 0 || Object.keys(schedule.headToHead).length > 0 || !!live?.coachHistory?.length) && (
+      {rest && (schedule.records.length > 0 || Object.keys(schedule.headToHead).length > 0 || !!live?.coachHistory?.length) && (
         <section aria-labelledby="alltime-heading" className="space-y-4 rounded-xl border border-border/40 bg-card p-3 sm:p-4">
           <div>
             <h2 id="alltime-heading" className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide">
