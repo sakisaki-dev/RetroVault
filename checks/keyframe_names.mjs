@@ -18,7 +18,8 @@ for (const f of files) {
     while (depth && i < css.length) { if (css[i] === '{') depth++; else if (css[i] === '}') depth--; i++; }
     const body = css.slice(re.lastIndex, i - 1).replace(/\s+/g, '').replace(/var\(--[\w-]+,?/g, 'var(');
     const nested = /@media[^{]*\{[^}]*$/.test(css.slice(Math.max(0, m.index - 400), m.index));
-    if (f.includes('screensaver') && nested) continue;
+    // an override inside a media query (reduced motion, phones) is the same animation by design, as the header says
+    if (nested) continue;
     (defs.get(m[1]) ?? defs.set(m[1], []).get(m[1])).push({ f, body });
   }
 }

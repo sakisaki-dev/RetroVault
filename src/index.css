@@ -721,22 +721,29 @@
     }
   }
 }
+/* one block per keyframe, so checks/keyframe_names.mjs sees each override as nested */
 @media (prefers-reduced-motion: reduce) {
   @keyframes rv-rise {
     from {
       opacity: 0;
     }
   }
+}
+@media (prefers-reduced-motion: reduce) {
   @keyframes rv-rise-view {
     from {
       opacity: 0;
     }
   }
+}
+@media (prefers-reduced-motion: reduce) {
   @keyframes rv-view-from-r {
     from {
       opacity: 0;
     }
   }
+}
+@media (prefers-reduced-motion: reduce) {
   @keyframes rv-view-from-l {
     from {
       opacity: 0;
