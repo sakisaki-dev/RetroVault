@@ -30,7 +30,7 @@ import RivalsPanel from '@/components/frontoffice/RivalsPanel';
 import ClubOffice from '@/components/frontoffice/ClubOffice';
 import '@/components/frontoffice/frontoffice.css';
 import PixelLoader from '@/components/ui/PixelLoader';
-import { useTabRest } from '@/hooks/useDeferredStage';
+import { useDeferredStage } from '@/hooks/useDeferredStage';
 
 /** Arcade bests live in localStorage; re-read when another tab writes or this window regains focus. */
 const useArcadeBests = (): ArcadeBests => {
@@ -56,8 +56,11 @@ const FrontOfficeTab = () => {
   const arcade = useArcadeBests();
   const extras = usePlayerExtras();
   const [selected, setSelected] = useState<Player | null>(null);
-  // The coach's header, the club office and the cabinet open with the page; the rest follows its first frame
-  const rest = useTabRest();
+  // Only the coach's header (the one block on the first screen) opens with the page; the sections below it follow one per
+  // frame, top to bottom, while the page is already on screen. The whole page in one commit was a 1 s task on a phone
+  // (~30,000 px of sections, most of the page's elements): the club office, then the cabinet, advanced stats, franchise
+  // history and the rest each get their own task. Each is mounted a screen or more before the scroll reaches it.
+  const { stage } = useDeferredStage(!loading && !!content, 5);
 
   const model = useMemo(() => {
     if (!content) return null;
@@ -104,21 +107,20 @@ const FrontOfficeTab = () => {
   return (
     <div data-mo-stack className="rv-load-in container mx-auto space-y-8 px-4 py-6 sm:space-y-10 sm:py-8">
       <CoachHeader resume={resume} franchiseCount={franchiseCount} stintCount={stints.length} coach={coach} facts={facts} />
-      <ClubOffice players={players} onPlayerSelect={setSelected} coachName={coach?.name} />
-      <TrophyCabinet shelves={shelves} seasonByYear={rows.length ? seasonByYear : undefined} />
-      {rest && (
+      {stage >= 1 && <ClubOffice players={players} onPlayerSelect={setSelected} coachName={coach?.name} />}
+      {stage >= 2 && <TrophyCabinet shelves={shelves} seasonByYear={rows.length ? seasonByYear : undefined} />}
+      {stage >= 3 && coach && facts && analytics && <AdvancedStats analytics={analytics} facts={facts} coach={coach} rows={rows} />}
+      {stage >= 4 && <FranchiseHistory stints={stints} onPlayerSelect={setSelected} numberFor={numberFor} />}
+      {stage >= 5 && (
         <>
-          {coach && facts && analytics && <AdvancedStats analytics={analytics} facts={facts} coach={coach} rows={rows} />}
-          <FranchiseHistory stints={stints} onPlayerSelect={setSelected} numberFor={numberFor} />
           <Achievements items={achievements} />
           {(content.rivalries.length > 0 || nemeses.length > 0) && (
             <RivalsPanel rivalries={editionRotate(content.rivalries, content.edition, 'fo-rivals')} nemeses={nemeses} resume={resume} />
           )}
           {rows.length > 0 && <SeasonLog rows={rows} games={resume.games} />}
+          <SyncPanel />
         </>
       )}
-
-      <SyncPanel />
       <PlayerDetailCard player={selected} onClose={() => setSelected(null)} />
     </div>
   );

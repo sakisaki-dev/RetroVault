@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Player } from '@/types/player';
 import { useLeague } from '@/context/LeagueContext';
 import { useGamePool } from '@/utils/useOfficialOvr';
-import { normalizeName, usePlayerExtras } from '@/utils/playerExtras';
+import { normalizeName, usePlayerExtras, type IndexedExtras } from '@/utils/playerExtras';
 import { useCurrentClub } from '@/utils/club';
 import { createLabContext, dynastyPresets, type LabContext, type Lineup, type Preset } from '@/utils/teamLab';
 
@@ -61,7 +61,7 @@ export const useSavedTeams = () => {
   };
 };
 
-const readLegendsPref = () => {
+export const readLegendsPref = () => {
   try {
     return localStorage.getItem(LEGENDS_KEY) === '1';
   } catch {
@@ -84,6 +84,31 @@ export const useLegendsToggle = () => {
 
 // ---------- Engine context ----------
 
+const NO_LEGENDS: Player[] = [];
+
+// One build per visit: leaving the lab and coming back (or the idle warm-up before the first open) reuses the engine context and the
+// presets instead of profiling the whole league again. Same inputs, same object.
+let ctxSlot: { k: unknown[]; ctx: LabContext } | null = null;
+const sharedLabCtx = (league: Player[], legends: Player[], ovrMap: Map<string, number>): LabContext => {
+  const k = [league, legends, ovrMap];
+  if (ctxSlot && ctxSlot.k.every((x, i) => x === k[i])) return ctxSlot.ctx;
+  ctxSlot = { k, ctx: createLabContext(league, legends, ovrMap) };
+  return ctxSlot.ctx;
+};
+let presetSlot: { k: unknown[]; presets: Preset[] } | null = null;
+const sharedPresets = (ctx: LabContext, extras: IndexedExtras, club: string): Preset[] => {
+  const k = [ctx, extras, club];
+  if (presetSlot && presetSlot.k.every((x, i) => x === k[i])) return presetSlot.presets;
+  const history = (p: Player) => extras.franchises[normalizeName(p.name)] ?? [];
+  presetSlot = { k, presets: dynastyPresets(ctx, history, 5, club) };
+  return presetSlot.presets;
+};
+/** Idle warm-up entry (useWarmTeamLab.ts loads this module lazily and calls it once the league and ratings are in). */
+export const warmTeamLab = (league: Player[], legends: Player[], ovrMap: Map<string, number>, extras: IndexedExtras, club: string) => {
+  const ctx = sharedLabCtx(league, readLegendsPref() ? legends : NO_LEGENDS, ovrMap);
+  return () => sharedPresets(ctx, extras, club);
+};
+
 /**
  * The Team Lab engine context over the league (+ NFL legends when enabled), memoised per data load. `ready`
  * turns true once the league and the official OVRs (which wait for legends.json) have loaded.
@@ -98,14 +123,13 @@ export const useTeamLabContext = (includeLegends: boolean) => {
   const ready = !!careerData && loaded && league.length > 0;
 
   const ctx = useMemo<LabContext | null>(
-    () => (ready ? createLabContext(league, includeLegends ? legends : [], ovrMap) : null),
+    () => (ready ? sharedLabCtx(league, includeLegends ? legends : NO_LEGENDS, ovrMap) : null),
     [ready, league, legends, includeLegends, ovrMap],
   );
   const legendKeys = useMemo(() => new Set(legends.map((p) => `${p.position}:${p.name}`)), [legends]);
 
   // Dynasty presets come from league players only, so they don't depend on the legends toggle
-  const history = useCallback((p: Player) => extras.franchises[normalizeName(p.name)] ?? [], [extras]);
-  const presets = useMemo<Preset[]>(() => (ctx ? dynastyPresets(ctx, history, 5, club) : []), [ctx, history, club]);
+  const presets = useMemo<Preset[]>(() => (ctx ? sharedPresets(ctx, extras, club) : []), [ctx, extras, club]);
 
   return { ctx, ready, legendKeys, presets, club };
 };

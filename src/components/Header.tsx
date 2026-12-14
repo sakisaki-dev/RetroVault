@@ -14,6 +14,7 @@ import BrandMark from '@/components/brand/BrandMark';
 import CountUp from '@/components/brand/CountUp';
 import { reducedMotion } from '@/utils/motion';
 import { usePhone } from '@/hooks/usePhone';
+import { useWarmTeamLab } from '@/components/teamlab/useWarmTeamLab';
 
 interface HeaderProps {
   activeTab: string;
@@ -57,6 +58,7 @@ const Header = ({ activeTab, onTabChange }: HeaderProps) => {
   const { careerData, getAllPlayers, dataVersion } = useLeague();
   // the sprite index starts with the app, not with the first sprite that mounts
   useEffect(() => loadGameSprites(), []);
+  useWarmTeamLab();
   const season = useLeagueContent().content?.season;
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const headerRef = useRef<HTMLElement | null>(null);

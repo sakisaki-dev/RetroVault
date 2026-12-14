@@ -8,13 +8,18 @@ type Palette = Record<string, string>;
 const Grid = ({ rows, palette, px, title, className }: { rows: string[]; palette: Palette; px: number; title?: string; className?: string }) => {
   const w = Math.max(...rows.map((r) => r.length));
   const h = rows.length;
-  const rects: JSX.Element[] = [];
-  rows.forEach((row, y) =>
-    [...row].forEach((c, x) => {
+  // One path per colour (runs along a row merged): the Club office draws ~20 of these, ~1,000 rects, and every style recalculation walked them
+  const byColour = new Map<string, string>();
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; ) {
+      const c = row[x];
+      let run = 1;
+      while (row[x + run] === c) run++;
       const fill = palette[c];
-      if (fill) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={fill} />);
-    }),
-  );
+      if (fill) byColour.set(fill, `${byColour.get(fill) ?? ''}M${x} ${y}h${run}v1h-${run}z`);
+      x += run;
+    }
+  });
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -26,7 +31,9 @@ const Grid = ({ rows, palette, px, title, className }: { rows: string[]; palette
       aria-label={title}
       aria-hidden={title ? undefined : true}
     >
-      {rects}
+      {[...byColour].map(([fill, d]) => (
+        <path key={fill} d={d} fill={fill} />
+      ))}
     </svg>
   );
 };
