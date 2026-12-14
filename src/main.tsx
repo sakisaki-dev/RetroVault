@@ -4,6 +4,7 @@ import App from "./App.tsx";
 import CrashScreen from "./components/CrashScreen";
 import "./index.css";
 import { installPressFeedback } from "./utils/motion";
+import { installScrollPause } from "./utils/scrollPause";
 import { prewarmData } from "./utils/dataStore";
 import { installFreshBuild } from "./utils/freshBuild";
 
@@ -28,6 +29,7 @@ prewarmData([
 
 // Tap feedback for every button, chip, row and card (src/utils/motion.ts)
 installPressFeedback();
+installScrollPause();
 
 // The pre-JS vault loader in index.html leaves once React has committed its first screen (a frame later, so it has painted)
 const BootDone = () => {
