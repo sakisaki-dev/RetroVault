@@ -51,6 +51,8 @@ export interface GameSpriteProps {
   peek?: boolean;
   /** Name toast on hover / focus (components/hovername). Default: on for m and l sprites; pass true for a small one standing in a scene, false to opt out. */
   hoverName?: boolean;
+  /** On screen for sure (the screensaver's full-screen scenes): load now, no viewport wait or lazy image */
+  eager?: boolean;
   className?: string;
   style?: CSSProperties;
   // ---- v1 props, still read (other pages use them): kind 'face' = bust, 'body' = figure; pose → action; scale /
@@ -98,6 +100,8 @@ const useTicker = (on: boolean, fps: number) => {
  */
 const useProcessed = (src: string | undefined, paint: string | undefined, rows: number, cols: number, cx: number, foot: number, near = true): string | null => {
   const [out, setOut] = useState<{ key: string; url: string } | null>(null);
+  // a failed load (a dropped request, a network blip, a decode error) tries again, a little later each time
+  const [attempt, setAttempt] = useState(0);
   const plain = !!src && !paint && !rows && !cols;
   const key = src && !plain ? `${src}|${paint ?? ''}|${rows},${cols}|${cx},${foot}` : '';
   useEffect(() => {
@@ -105,6 +109,7 @@ const useProcessed = (src: string | undefined, paint: string | undefined, rows: 
     if (!key || !near) return;
     let live = true;
     let release: (() => void) | undefined;
+    let retry = 0;
     import('@/utils/gameKitPaint')
       .then((m) => {
         if (!live) return undefined;
@@ -113,12 +118,15 @@ const useProcessed = (src: string | undefined, paint: string | undefined, rows: 
         return h.promise;
       })
       .then((url) => live && url && setOut({ key, url }))
-      .catch(() => undefined);
+      .catch(() => {
+        if (live && attempt < 6) retry = window.setTimeout(() => live && setAttempt((a) => a + 1), 800 * (attempt + 1));
+      });
     return () => {
       live = false;
+      window.clearTimeout(retry);
       release?.();
     };
-  }, [key, near, src, paint, rows, cols, cx, foot]);
+  }, [key, near, src, paint, rows, cols, cx, foot, attempt]);
   if (plain) return src;
   return out && out.key === key ? out.url : null;
 };
@@ -156,7 +164,8 @@ const GameSprite = (props: GameSpriteProps) => {
     () => bodyFor(`${position ?? ''}:${name}`, (sprites?.looks ?? sprites?.regular?.skins)?.[name]),
     [sprites, position, name],
   );
-  const [boxRef, near] = useNearViewport();
+  const [boxRef, nearSeen] = useNearViewport();
+  const near = !!props.eager || nearSeen;
   const shaped = useProcessed(nfl?.src, nfl?.paint, nfl ? body.rows : 0, nfl ? body.cols : 0, nfl?.cx ?? 31.5, nfl?.foot ?? 58, near);
   // the sprite index is still loading: his box stands with its placeholder rather than collapsing
   const indexLoading = useSpritesLoading();
@@ -206,7 +215,7 @@ const GameSprite = (props: GameSpriteProps) => {
               onLoad={() => setLoadedSrc(src)}
               src={src}
               alt=""
-              loading="lazy"
+              loading={props.eager ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
               className="absolute max-w-none"
@@ -226,7 +235,7 @@ const GameSprite = (props: GameSpriteProps) => {
             onLoad={() => setLoadedSrc(src)}
             src={src}
             alt=""
-            loading="lazy"
+            loading={props.eager ? 'eager' : 'lazy'}
             decoding="async"
             draggable={false}
             className="absolute max-w-none transition-opacity duration-150 ease-out"
