@@ -29,6 +29,14 @@ interface Props {
   children: ReactNode;
 }
 
+// One sorted copy per league array: the search's index is cached on the array it is given, so a fresh sort per mount rebuilt it
+const SORTED = new WeakMap<Player[], Player[]>();
+const byLegacy = (players: Player[]) => {
+  let s = SORTED.get(players);
+  if (!s) SORTED.set(players, (s = [...players].sort((a, b) => b.careerLegacy - a.careerLegacy)));
+  return s;
+};
+
 const px = (v: string) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : 0;
@@ -47,7 +55,7 @@ const StatsHub = ({ sub, section, onSubChange, players, onOpenPlayer, onPrefetch
   // The sub-tab being switched to lights up at once (the switch itself renders as a transition; see hashRoute)
   const target = useHubTarget();
   const lit = target?.tab === 'career' && target.sub ? target.sub : sub;
-  const sorted = useMemo(() => [...players].sort((a, b) => b.careerLegacy - a.careerLegacy), [players]);
+  const sorted = useMemo(() => byLegacy(players), [players]);
 
   // Track the site header height (published by Header on <html>) and our own bar height.
   useLayoutEffect(() => {

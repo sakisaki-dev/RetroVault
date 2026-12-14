@@ -11,12 +11,22 @@ import StatsStadium from '../stats/visual/StatsStadium';
 import CrowdDivider from '../stats/visual/CrowdDivider';
 import '../stats/visual/statsArena.css';
 import { HEADLINE_IDS, LEADER_IDS, buildRecordBook, pickBoards } from '../stats/records';
+import DeferredSection from '@/components/ui/DeferredSection';
 import StatsHub from '../stats/hub/StatsHub';
 import { ClockPage, GraphsPage, HeadToHead, PlayerDeepDive, PlayersInsights, TeamRankingsTab, ViewLoading, prefetchStatsSub } from '../stats/hub/lazyViews';
 import { buildHash, useHubRoute, type StatsSub } from '../stats/hub/hashRoute';
 import { reducedMotion } from '@/utils/motion';
 import { usePhone } from '@/hooks/usePhone';
 import { cn } from '@/lib/utils';
+
+// The record book's top 10 per board, built once per league load: every visit to Stats re-sorted every board (~100 ms on a phone)
+const TOP_BOOKS = new WeakMap<object, ReturnType<typeof buildRecordBook>>();
+const topBook = (data: Parameters<typeof buildRecordBook>[0]) => {
+  if (!data) return buildRecordBook(data, 10);
+  let b = TOP_BOOKS.get(data);
+  if (!b) TOP_BOOKS.set(data, (b = buildRecordBook(data, 10)));
+  return b;
+};
 
 /**
  * In-page jumps on the Players sub-tab (each is linkable: #stats/players/<id>), in the page's top-to-bottom order so
@@ -136,7 +146,7 @@ const CareerTab = () => {
   const sub: StatsSub = route.sub ?? 'players';
   const phone = usePhone();
 
-  const book = useMemo(() => buildRecordBook(careerData, 10), [careerData]);
+  const book = useMemo(() => topBook(careerData), [careerData]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const players = useMemo(() => getAllPlayers(), [getAllPlayers, careerData]);
 
@@ -206,13 +216,19 @@ const CareerTab = () => {
 
           <CrowdDivider />
 
-          <RecordBook leaders={leaders} pace={book.pace} onSelect={setSelectedPlayer} />
+          <DeferredSection ids={['efficiency']} minHeight={1100}>
+            <RecordBook leaders={leaders} pace={book.pace} onSelect={setSelectedPlayer} />
+          </DeferredSection>
 
-          <PositionLeaders boards={book.boards} data={careerData} onSelect={setSelectedPlayer} />
+          <DeferredSection ids={['leaders']} minHeight={2400}>
+            <PositionLeaders boards={book.boards} data={careerData} onSelect={setSelectedPlayer} />
+          </DeferredSection>
 
           <CrowdDivider />
 
-          <StatTables data={careerData} />
+          <DeferredSection ids={['tables']} minHeight={3000}>
+            <StatTables data={careerData} />
+          </DeferredSection>
         </div>
       )}
 

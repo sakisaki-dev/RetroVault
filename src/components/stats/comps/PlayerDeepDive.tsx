@@ -20,8 +20,10 @@ import Chips from '../analytics/Chips';
 import { usePrefersReducedMotion } from '../analytics/viz';
 import { buildRecordBook, keyOf } from '../records';
 import CompMap from './CompMap';
-import { familiesFor, familyOfPlayer } from '@/config/families';
+import { familiesFor, familiesForAsync, familyOfPlayer } from '@/config/families';
 import { buildShapeMap } from '../visual/shapeMap';
+import { afterPaint } from '@/hooks/useDeferredStage';
+import DeferredSection from '@/components/ui/DeferredSection';
 import DdAdvanced from './DdAdvanced';
 import DdCareer, { type PosStat } from './DdCareer';
 import DdEmpty from './DdEmpty';
@@ -91,6 +93,11 @@ const cachedMap = (model: PositionModel, mode: SimilarityMode) => {
   if (!m) byMode.set(mode, (m = buildSimilarityMap(model, mode)));
   return m;
 };
+const SHAPE_CACHE = new WeakMap<object, ReturnType<typeof buildShapeMap>>();
+const shapeCached = (fams: NonNullable<ReturnType<typeof familiesFor>>) => {
+  if (!SHAPE_CACHE.has(fams)) SHAPE_CACHE.set(fams, buildShapeMap(fams));
+  return SHAPE_CACHE.get(fams) ?? null;
+};
 const BOARD_CACHE = new WeakMap<AdvContext, Map<Position, ReturnType<typeof evaluatePosition>>>();
 const cachedBoards = (players: Player[], position: Position, ctx: AdvContext) => {
   let byPos = BOARD_CACHE.get(ctx);
@@ -110,6 +117,109 @@ const pctIn = (vals: number[], v: number) => {
     else if (x === v) eq++;
   });
   return (100 * (below + eq / 2)) / vals.length;
+};
+
+/** Records & awards: the league record book is built when this section mounts, not with the page. */
+const RecordsLazy = ({ getBook, ...rest }: { getBook: () => ReturnType<typeof buildRecordBook> } & Omit<React.ComponentProps<typeof DdRecords>, 'book'>) => (
+  <DdRecords {...rest} book={getBook()} />
+);
+
+/**
+ * The Neighbourhood map. Its all-pairs similarity map (an O(n^2) distance table and an eigen-solve over every qualifier
+ * at his position) is the heaviest computation on the page, so it is built when this section mounts (DeferredSection:
+ * near the viewport), cached per model and mode; the families map only once the Families view is chosen.
+ */
+const MapSection = ({
+  player,
+  model,
+  fams,
+  mapMode,
+  setMapMode,
+  famView,
+  setFamView,
+  insufficient,
+  ovrMap,
+  mapComps,
+  overlay,
+  wide,
+  onPick,
+}: {
+  player: Player;
+  model: PositionModel;
+  fams: ReturnType<typeof familiesFor>;
+  mapMode: SimilarityMode;
+  setMapMode: (m: SimilarityMode) => void;
+  famView: boolean;
+  setFamView: (v: boolean) => void;
+  insufficient: boolean;
+  ovrMap: Map<string, number>;
+  mapComps: ReturnType<typeof similarPlayers>;
+  overlay: { player: Player } | undefined;
+  wide: boolean;
+  onPick: (p: Player) => void;
+}) => {
+  const canMap = !!model && model.axes >= MIN_RADAR_AXES && model.pool.length >= 3;
+  const simMap = useMemo(() => (canMap ? cachedMap(model, mapMode) : null), [canMap, model, mapMode]);
+  const famOption = !!fams?.shaped && fams.vectors.length >= 3;
+  const shapeMap = useMemo(() => (fams && famView ? shapeCached(fams) : null), [fams, famView]);
+  const shownMap = famView && shapeMap ? shapeMap : simMap;
+  return (
+    <>
+            {canMap && !insufficient ? (
+              <div className="glass-card space-y-2 p-3 sm:p-4">
+                <Chips
+                  label="Map distance"
+                  value={famView && shapeMap ? 'family' : mapMode}
+                  onChange={(v) => {
+                    if (v === 'family') setFamView(true);
+                    else {
+                      setFamView(false);
+                      setMapMode(v);
+                    }
+                  }}
+                  options={[
+                    { value: 'style', label: 'Plays like' },
+                    { value: 'level', label: 'Closest overall' },
+                    ...(famOption ? [{ value: 'family' as const, label: 'Families' }] : []),
+                  ]}
+                />
+                <CompMap
+                  map={shownMap ?? simMap!}
+                  zones={famView && !!shapeMap}
+                  nnLabel={famView && shapeMap ? 'Closest shape' : undefined}
+                  ovrMap={ovrMap}
+                  selectedKey={keyOf(player)}
+                  topComps={mapComps}
+                  overlayKey={overlay && !overlay.player.isRealLegend ? keyOf(overlay.player) : ''}
+                  onPick={onPick}
+                  quickLookWith={player ?? undefined}
+                  wide={wide}
+                  focusZoom={wide ? 1.8 : 1.6}
+                />
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer font-semibold hover:text-foreground">How this map works</summary>
+                  <p className="mt-1.5">
+                    Every league {player.position} is placed by classical multidimensional scaling of the {mapMode === 'style' ? 'style (shape correlation)' : 'level + style'} distance between
+                    each pair, using the same z-scored rates as the comps ({model.features.map((f) => f.label).join(', ')}). The two axes keep {Math.round(simMap!.explained * 100)}% of the
+                    spread; they have no units. Dot size = official OVR, gold ring = Hall of Famer, faded = under {SIM_MIN_GAMES} games, grey lines join nearest neighbours, gold lines run
+                    to his top 5 comps. Drag to pan, pinch or use the buttons to zoom; Tab through dots and press Enter to dive into a player.
+                  </p>
+                  <p className="mt-1.5">
+                    Families: places every {player.position} by play-style shape instead (his style percentiles with his overall level taken out, so how he plays, not how good
+                    he is) and shades a zone for each {player.position} family: k-means clusters of those shapes, named by rule from a fixed label table. Tap or hover a zone or legend entry to
+                    highlight it; tap one to list its members. Same families as the League Landscape family map.
+                  </p>
+                </details>
+              </div>
+            ) : (
+              <p className="glass-card p-4 text-sm text-muted-foreground">
+                {insufficient
+                  ? `Not enough of ${player.name}'s rates are on record to place him on the map.`
+                  : `${player.position}s have ${model.features.length === 1 ? `a single style rate (${model.features[0].label})` : 'too few style rates'}, so there is no 2-D map for this position.`}
+              </p>
+            )}
+    </>
+  );
 };
 
 /**
@@ -133,6 +243,10 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
   });
   // No default player: without a key (link, request or pick) the page shows the search-first empty state.
   const player = byKey.get(selKey);
+  // The hero paints first; the sections below it follow one frame later (see the memoised computations below)
+  const [readyKey, setReadyKey] = useState('');
+  useEffect(() => afterPaint(() => setReadyKey(selKey)), [selKey]);
+  const lowerReady = readyKey === selKey;
   const topRef = useRef<HTMLDivElement | null>(null);
 
   const choose = useCallback(
@@ -169,19 +283,29 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
   const [sectionReq, setSectionReq] = useState<string | null>(() => takeDeepDiveSection());
   useEffect(() => onCompFinderRequest(() => setSectionReq(takeDeepDiveSection())), []);
   useEffect(() => {
-    if (!sectionReq || !byKey.has(selKey)) return;
+    if (!sectionReq || !byKey.has(selKey) || !lowerReady) return;
     const t = window.setTimeout(() => {
       scrollToSection(sectionReq, false);
       setSectionReq(null);
     }, 120);
     return () => window.clearTimeout(t);
-  }, [sectionReq, selKey, byKey]);
+  }, [sectionReq, selKey, byKey, lowerReady]);
 
   // ---------- Memoised league / position computations ----------
-  const models = useMemo(() => new Map(POSITIONS.map((pos) => [pos, buildPositionModel(players, pos)] as const)), [players]);
-  const ctx = useMemo(() => buildContext(players), [players]);
+  // One position model, built when a player at that position is shown (the other positions are never needed for him)
+  const modelCache = useMemo(() => new Map<Position, ReturnType<typeof buildPositionModel>>(), [players]);
+  const modelOf = (pos: Position) => {
+    let m = modelCache.get(pos);
+    if (!m) modelCache.set(pos, (m = buildPositionModel(players, pos)));
+    return m;
+  };
+  const ctx = useMemo(() => (lowerReady ? buildContext(players) : null), [players, lowerReady]);
   // Every qualifier per board: the Record book chips rank from these lists and their pop-ups show the same order.
-  const book = useMemo(() => buildRecordBook(data ?? null, Infinity), [data]);
+  // Built when the Records section mounts (it is far down the page and the build sorts the league for every board)
+  const getBook = useMemo(() => {
+    let b: ReturnType<typeof buildRecordBook> | null = null;
+    return () => (b ??= buildRecordBook(data ?? null, Infinity));
+  }, [data]);
   const posValues = useMemo(() => {
     const m = new Map<Position, { dom: number[]; tt: number[]; tpg: number[] }>();
     POSITIONS.forEach((pos) => {
@@ -197,25 +321,37 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
   const [famView, setFamView] = useState(false);
 
   const position = player?.position ?? 'QB';
-  const model = models.get(position)!;
-  const boards = useMemo(() => cachedBoards(players, position, ctx), [players, position, ctx]);
-  const simMap = useMemo(() => (model && model.axes >= MIN_RADAR_AXES && model.pool.length >= 3 ? cachedMap(model, mapMode) : null), [model, mapMode]);
-  const fams = useMemo(() => familiesFor(players, position), [players, position]);
-  const shapeMap = useMemo(() => (fams ? buildShapeMap(fams) : null), [fams]);
-  const shownMap = famView && shapeMap ? shapeMap : simMap;
+  const model = useMemo(() => modelOf(position), [modelCache, position]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (ctx ? cachedBoards(players, position, ctx) : null), [players, position, ctx]);
+  // Families (k-means over every qualifier at his position) are built after the page's first paint: the hero's family
+  // chip and the Families map option appear a moment later, nothing waits for them
+  const [famsRaw, setFams] = useState<ReturnType<typeof familiesFor>>(null);
+  useEffect(() => {
+    let alive = true;
+    const cancel = afterPaint(() => {
+      familiesForAsync(players, position).then((f) => alive && setFams(f));
+    });
+    return () => {
+      alive = false;
+      cancel();
+    };
+  }, [players, position]);
+  const fams = famsRaw && famsRaw.position === position ? famsRaw : null;
+  // The hero's family link exists when the position has shaped families; the map itself is built when the Neighbourhood mounts
+  const famAvail = !!fams?.shaped && fams.vectors.length >= 3;
 
   const grades = useMemo(() => (player ? playerSkillGrades(players, player) : null), [players, player]);
   // Comps: top 10 in each mode (cards show 3 per mode, the numbered list 10 in the chosen mode, the map 5).
   const compSets = useMemo(
-    () => (player ? (['style', 'level'] as const).map((mode) => ({ mode, comps: similarPlayers(players, player, 10, mode).filter((c) => c.similarity > 0) })) : []),
-    [players, player],
+    () => (player && lowerReady ? (['style', 'level'] as const).map((mode) => ({ mode, comps: similarPlayers(players, player, 10, mode).filter((c) => c.similarity > 0) })) : []),
+    [players, player, lowerReady],
   );
   const topSets = useMemo(() => compSets.map((s) => ({ mode: s.mode, comps: s.comps.slice(0, 3) })), [compSets]);
   // Style needs 4+ shared rates; positions with fewer (OL) fall back to closest overall.
   const listMode: SimilarityMode = model && model.features.length < 4 ? 'level' : mapMode;
   const listComps = compSets.find((s) => s.mode === listMode)?.comps ?? [];
   // Real NFL comps: the Real-life comps lists, and the same players (once each) as a second group on the hexagon list.
-  const realSets = useMemo(() => (player ? realCompSets(players, legends, player) : []), [players, legends, player]);
+  const realSets = useMemo(() => (player && lowerReady ? realCompSets(players, legends, player) : []), [players, legends, player, lowerReady]);
   const realComps = useMemo(() => uniqueRealComps(realSets), [realSets]);
   // Overlay key: "POS:Name" for a league comp, "nfl:POS:Name" for a real one (names can repeat across the two pools).
   const [overlayKey, setOverlayKey] = useState('');
@@ -370,7 +506,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
         onOpenCard={() => onSelect(player)}
         family={fams?.shaped ? familyOfPlayer(fams, player) : null}
         onFamily={
-          shapeMap
+          famAvail
             ? () => {
                 setFamView(true);
                 scrollToSection('dd-map', !reduced);
@@ -391,6 +527,8 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
         </aside>
 
         <div key={keyOf(player)} className="min-w-0 space-y-8">
+          {!lowerReady && <div style={{ minHeight: 900 }} aria-hidden="true" />}
+          {lowerReady && <>
           <DdSection id="dd-ratings" index={0} title="Skill ratings" icon={Gauge} kicker={`Letter grades by percentile among ${player.position}s with ${SIM_MIN_GAMES}+ games (S = top 8%). Same grades as Build-a-Legend.`}>
             <DdSkillsSwitch player={player} car={car} players={players} seasonOvr={seasonOvr} onOpenPlayer={(p) => choose(keyOf(p))} />
           </DdSection>
@@ -426,63 +564,27 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
             icon={ChartScatter}
             kicker="Zoomed in on him among every league player at his position. Closer = plays more alike."
           >
-            {simMap && !insufficient ? (
-              <div className="glass-card space-y-2 p-3 sm:p-4">
-                <Chips
-                  label="Map distance"
-                  value={famView && shapeMap ? 'family' : mapMode}
-                  onChange={(v) => {
-                    if (v === 'family') setFamView(true);
-                    else {
-                      setFamView(false);
-                      setMapMode(v);
-                    }
-                  }}
-                  options={[
-                    { value: 'style', label: 'Plays like' },
-                    { value: 'level', label: 'Closest overall' },
-                    ...(shapeMap ? [{ value: 'family' as const, label: 'Families' }] : []),
-                  ]}
-                />
-                <CompMap
-                  map={shownMap ?? simMap}
-                  zones={famView && !!shapeMap}
-                  nnLabel={famView && shapeMap ? 'Closest shape' : undefined}
-                  ovrMap={ovrMap}
-                  selectedKey={keyOf(player)}
-                  topComps={mapComps}
-                  overlayKey={overlay && !overlay.player.isRealLegend ? keyOf(overlay.player) : ''}
-                  onPick={(p) => choose(keyOf(p))}
-                  quickLookWith={player ?? undefined}
-                  wide={wide}
-                  focusZoom={wide ? 1.8 : 1.6}
-                />
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer font-semibold hover:text-foreground">How this map works</summary>
-                  <p className="mt-1.5">
-                    Every league {player.position} is placed by classical multidimensional scaling of the {mapMode === 'style' ? 'style (shape correlation)' : 'level + style'} distance between
-                    each pair, using the same z-scored rates as the comps ({model.features.map((f) => f.label).join(', ')}). The two axes keep {Math.round(simMap.explained * 100)}% of the
-                    spread; they have no units. Dot size = official OVR, gold ring = Hall of Famer, faded = under {SIM_MIN_GAMES} games, grey lines join nearest neighbours, gold lines run
-                    to his top 5 comps. Drag to pan, pinch or use the buttons to zoom; Tab through dots and press Enter to dive into a player.
-                  </p>
-                  <p className="mt-1.5">
-                    Families: places every {player.position} by play-style shape instead (his style percentiles with his overall level taken out, so how he plays, not how good
-                    he is) and shades a zone for each {player.position} family: k-means clusters of those shapes, named by rule from a fixed label table. Tap or hover a zone or legend entry to
-                    highlight it; tap one to list its members. Same families as the League Landscape family map.
-                  </p>
-                </details>
-              </div>
-            ) : (
-              <p className="glass-card p-4 text-sm text-muted-foreground">
-                {insufficient
-                  ? `Not enough of ${player.name}'s rates are on record to place him on the map.`
-                  : `${player.position}s have ${model.features.length === 1 ? `a single style rate (${model.features[0].label})` : 'too few style rates'}, so there is no 2-D map for this position.`}
-              </p>
-            )}
+            <DeferredSection ids={[]} minHeight={560}>
+              <MapSection
+                player={player}
+                model={model}
+                fams={fams}
+                mapMode={mapMode}
+                setMapMode={setMapMode}
+                famView={famView}
+                setFamView={setFamView}
+                insufficient={insufficient}
+                ovrMap={ovrMap}
+                mapComps={mapComps}
+                overlay={overlay}
+                wide={wide}
+                onPick={(p) => choose(keyOf(p))}
+              />
+            </DeferredSection>
           </DdSection>
 
           <DdSection id="dd-advanced" index={3} title="Advanced profile" icon={Activity} kicker="Every advanced metric for his position: percentile, + index (100 = average qualifier) and rank among qualifiers.">
-            <DdAdvanced player={player} boards={boards} />
+            {boards && <DdAdvanced player={player} boards={boards} />}
           </DdSection>
 
           <DdSection
@@ -500,8 +602,11 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
           </DdSection>
 
           <DdSection id="dd-records" index={7} title="Records & awards" icon={Medal}>
-            <DdRecords player={player} book={book} ovr={car} onOpenPlayer={(p) => choose(keyOf(p))} />
+            <DeferredSection ids={[]} minHeight={320}>
+              <RecordsLazy player={player} getBook={getBook} ovr={car} onOpenPlayer={(p) => choose(keyOf(p))} />
+            </DeferredSection>
           </DdSection>
+          </>}
         </div>
       </div>
     </div>
