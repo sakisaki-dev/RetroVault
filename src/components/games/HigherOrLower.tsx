@@ -23,6 +23,9 @@ import {
 import { ClubLogo, playerClub, splitName, useReducedMotion } from './stageKit';
 import HowToStrip from './HowToStrip';
 import GameSprite from '../GameSprite';
+import { useFieldArt } from '@/components/teamlab/fieldArt';
+import { useMedia } from '@/components/teamlab/useMedia';
+import { useCurrentClub } from '@/utils/club';
 import './higherLower.css';
 
 interface Round {
@@ -130,6 +133,17 @@ const Fighter = ({
   );
 };
 
+/** Desktop arena's crowd band: the stadium crowd painted to the current club (CSS dots without the private art). */
+const HolCrowd = () => {
+  const club = useCurrentClub() ?? 'Eagles';
+  const art = useFieldArt(club, 'night');
+  return (
+    <div className={cn('hl-crowd', art.crowd && 'hl-crowd--art')} style={art.crowd ? { backgroundImage: `url(${art.crowd})` } : undefined} aria-hidden="true">
+      <span className="hl-crowd-rail" />
+    </div>
+  );
+};
+
 const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<string, number> }) => {
   const reduced = useReducedMotion();
   const rollMs = reduced ? 0 : ROLL_MS;
@@ -145,6 +159,8 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
   const [confetti, setConfetti] = useState<number | false>(false);
   const [run, setRun] = useState<Won[]>([]);
   const nextRef = useRef<HTMLButtonElement>(null);
+  // Desktop: a full-width arena under a crowd band (phones keep the compact stage)
+  const wide = useMedia('(min-width: 1100px)');
 
   const answer = useCallback(
     (guessHigher: boolean) => {
@@ -260,6 +276,7 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
       </div>
 
       <div className="hl-arena">
+        {wide && <HolCrowd />}
         <div className="hl-cat" key={`cat-${roundNo}`}>
           <span className="hl-cat-k">{/career/i.test(category.label) ? 'Stat' : 'Career'}</span>
           <span className="hl-cat-v">{category.label}</span>
