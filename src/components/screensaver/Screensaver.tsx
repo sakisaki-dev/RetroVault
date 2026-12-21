@@ -1918,8 +1918,33 @@ const PaScene = ({ np, club }: { np: NowPlaying; club: string }) => {
  * scoreboard, standing on two steel legs at the bottom edge and cut off by the right edge: the cover on the replay
  * panel, HOME the song, AWAY the artist, the time into the track on the game clock, in muted stadium colours
  */
-const NowPlayingCard = ({ np }: { np: NowPlaying }) => {
+const NowPlayingCard = ({ np, scene }: { np: NowPlaying; scene: number }) => {
   const [, tick] = useState(0);
+  // the tower lowers out of sight in a scene that has something under it, and rises again in the next one that's clear
+  const ref = useRef<HTMLDivElement>(null);
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    let lowered = false;
+    const check = () => {
+      const el = ref.current;
+      if (!el) return;
+      // the tower's own box, wherever its lowering transition has got to
+      const cs = getComputedStyle(el);
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = window.innerWidth - parseFloat(cs.right) - w;
+      const top = window.innerHeight - parseFloat(cs.bottom) - h;
+      const under = sceneUnder(new DOMRect(left, top, w, h));
+      if (under) lowered = true;
+      setDown(lowered);
+    };
+    const first = window.setTimeout(check, 1400);
+    const iv = window.setInterval(check, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(iv);
+    };
+  }, [scene]);
   useEffect(() => {
     if (!np.playing) return;
     const t = window.setInterval(() => tick((n) => n + 1), 1000);
@@ -1930,7 +1955,7 @@ const NowPlayingCard = ({ np }: { np: NowPlaying }) => {
   const from = np.duration ? Math.min(1, np.progress / np.duration) : 0;
   const rest = Math.max(0, np.duration - np.progress);
   return (
-    <div className={np.playing ? 'sv-tower' : 'sv-tower sv-tower--paused'}>
+    <div ref={ref} className={`sv-tower${np.playing ? '' : ' sv-tower--paused'}${down ? ' sv-tower--down' : ''}`}>
       <span className="sv-tower__lamps" aria-hidden="true">
         <i />
         <i />
@@ -2209,7 +2234,10 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
   const sleepMin = useSaverSleep();
   const night = useSaverNight();
   const [resting, setResting] = useState(() => night && isNightRest());
-  const nowPlaying = useNowPlaying(!resting);
+  const liveNp = useNowPlaying(!resting);
+  // dev only: ?saverNp shows a made-up song on the tower, to check what it covers in each scene
+  const [fakeNp] = useState<NowPlaying | null>(() => (import.meta.env.DEV && new URLSearchParams(location.search).has('saverNp') ? { title: 'Paper Planes', artist: 'M.I.A.', album: 'Kala', art: null, url: null, playing: true, progress: 60000, duration: 204000, at: Date.now() } : null));
+  const nowPlaying = liveNp ?? fakeNp;
   const onPa = scenes[idx]?.kind === 'pa';
   const paIdle = onPa && !nowPlaying;
   // a 3 s fade to black, then nothing is drawn at all
@@ -2428,7 +2456,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
       <div className="sv-chrome" aria-hidden="true" hidden={asleep}>
         <Brand scene={idx} />
         <Corner onWeather={setWeather} scene={idx} />
-        {nowPlaying && !onPa && <NowPlayingCard np={nowPlaying} />}
+        {nowPlaying && !onPa && <NowPlayingCard np={nowPlaying} scene={idx} />}
         <span key={idx} className="sv-progress" style={{ '--sv-dur': `${SCENE_MS}ms` } as CSSProperties} />
       </div>
       <p className={hint ? 'sv-hint' : 'sv-hint sv-hint--gone'}>Move the mouse or press any key to return</p>
