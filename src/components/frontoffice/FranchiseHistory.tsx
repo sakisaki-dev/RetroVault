@@ -10,6 +10,7 @@ import CoachStand from './CoachStand';
 import { FinishTag } from './SeasonLog';
 import { staggerStyle, teamVars, yearSpan } from './shared';
 import { peekProps } from '@/components/peek/peekProps';
+import NumText from '@/components/motion/NumText';
 
 interface FranchiseHistoryProps {
   stints: Stint[];
@@ -66,8 +67,8 @@ const FranchiseHistory = ({ stints, onPlayerSelect, numberFor }: FranchiseHistor
                 {s.record ? (
                   <>
                     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <span className="font-display text-lg text-foreground">{seasonRecord(s.record)}</span>
-                      <span className="font-display text-gold">{fmtPct(s.record.pct)}</span>
+                      <span className="font-display text-lg text-foreground"><NumText text={seasonRecord(s.record)} /></span>
+                      <span className="font-display text-gold"><NumText text={fmtPct(s.record.pct)} /></span>
                       <span className="text-muted-foreground">
                         · {s.seasons!.length} {s.seasons!.length === 1 ? 'season' : 'seasons'} · {s.record.titles}{' '}
                         {s.record.titles === 1 ? 'title' : 'titles'}

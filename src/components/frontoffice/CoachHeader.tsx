@@ -8,6 +8,7 @@ import type { CoachInfo } from '@/utils/leagueContent';
 import { usePhone } from '@/hooks/usePhone';
 import CoachStand from './CoachStand';
 import { staggerStyle, teamVars, yearSpan } from './shared';
+import NumText from '@/components/motion/NumText';
 
 const readName = () => {
   try {
@@ -216,7 +217,7 @@ const CoachHeader = ({ resume, franchiseCount, stintCount, coach, facts = null }
                 {coach.stars != null && <Stars value={coach.stars} />}
                 {coach.gamesPlayed != null && (
                   <span>
-                    <b className="font-display text-base text-foreground">{coach.gamesPlayed.toLocaleString()}</b> games
+                    <b className="font-display text-base text-foreground"><CountUp value={coach.gamesPlayed} /></b> games
                   </span>
                 )}
               </p>
@@ -253,8 +254,8 @@ const CoachHeader = ({ resume, franchiseCount, stintCount, coach, facts = null }
               <div key={it.label} className="fo-strip__item">
                 <dt>{it.label}</dt>
                 <dd>
-                  <span className="fo-strip__value">{it.value}</span>
-                  {it.sub && <span className="fo-strip__sub">{it.sub}</span>}
+                  <span className="fo-strip__value"><NumText text={it.value} /></span>
+                  {it.sub && <span className="fo-strip__sub"><NumText text={it.sub} /></span>}
                 </dd>
               </div>
             ))}
@@ -266,7 +267,7 @@ const CoachHeader = ({ resume, franchiseCount, stintCount, coach, facts = null }
             <li key={l.label} className="fo-lamp stagger-in" style={staggerStyle(i + 1)}>
               <span className="fo-lamp__label">{l.label}</span>
               <span className="fo-lamp__value">{l.value}</span>
-              <span className="fo-lamp__sub">{l.sub}</span>
+              <span className="fo-lamp__sub"><NumText text={l.sub} /></span>
             </li>
           ))}
         </ul>

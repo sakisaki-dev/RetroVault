@@ -1,0 +1,22 @@
+/*
+ * Front Office motion (the NFL edition's vocabulary: src/hooks/motion.css, src/components/motion/Reveal.tsx). The page's
+ * blocks already rise in as they scroll into view (useAutoReveal marks each one data-mo="go"); inside them the bars grow,
+ * the LED meters and level pips light one by one, and the payroll fades in. All of it plays once, as transform and
+ * opacity only, under the "no preference" query: reduced motion (the OS or the site's switch) shows the finished page.
+ * The elements keep their layout; only `scale` and `opacity` run, so nothing reflows.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-mo='go'], [data-mo='seen']) :is(.fo-progress > span, .fo-minibar > span, .fo-gauge__fill, .fo-gauge__over, .fo-stack, .fo-chart__plot > svg) {
+    transform-origin: 0 50%;
+    animation: mo-grow var(--mo-dur-grow) var(--ease-out) 180ms backwards;
+  }
+  :is([data-mo='go'], [data-mo='seen']) .fo-chart__plot > svg { animation-duration: 1100ms; }
+  :is([data-mo='go'], [data-mo='seen']) :is(.fo-chart__band, .fo-payroll > li, .fo-grade) {
+    animation: mo-fade var(--mo-dur) var(--ease-out) 180ms backwards;
+  }
+  :is([data-mo='go'], [data-mo='seen']) :is(.fo-leds span.is-on, .fo-pips span.is-on) {
+    animation: mo-pop var(--mo-dur-quick) var(--ease-out) calc(220ms + var(--j, 0) * 45ms) backwards;
+  }
+  .fo-leds span:nth-child(1) { --j: 0; } .fo-leds span:nth-child(2) { --j: 1; } .fo-leds span:nth-child(3) { --j: 2; } .fo-leds span:nth-child(4) { --j: 3; } .fo-leds span:nth-child(5) { --j: 4; } .fo-leds span:nth-child(6) { --j: 5; } .fo-leds span:nth-child(7) { --j: 6; } .fo-leds span:nth-child(8) { --j: 7; } .fo-leds span:nth-child(9) { --j: 8; } .fo-leds span:nth-child(10) { --j: 9; } .fo-leds span:nth-child(11) { --j: 10; } .fo-leds span:nth-child(12) { --j: 11; } .fo-leds span:nth-child(13) { --j: 12; } .fo-leds span:nth-child(14) { --j: 13; } .fo-leds span:nth-child(15) { --j: 14; } .fo-leds span:nth-child(16) { --j: 15; } .fo-leds span:nth-child(17) { --j: 16; } .fo-leds span:nth-child(18) { --j: 17; } .fo-leds span:nth-child(19) { --j: 18; } .fo-leds span:nth-child(20) { --j: 19; } 
+  .fo-pips span:nth-child(1) { --j: 0; } .fo-pips span:nth-child(2) { --j: 1; } .fo-pips span:nth-child(3) { --j: 2; } .fo-pips span:nth-child(4) { --j: 3; } .fo-pips span:nth-child(5) { --j: 4; } .fo-pips span:nth-child(6) { --j: 5; } .fo-pips span:nth-child(7) { --j: 6; } .fo-pips span:nth-child(8) { --j: 7; } .fo-pips span:nth-child(9) { --j: 8; } .fo-pips span:nth-child(10) { --j: 9; } .fo-pips span:nth-child(11) { --j: 10; } .fo-pips span:nth-child(12) { --j: 11; } .fo-pips span:nth-child(13) { --j: 12; } .fo-pips span:nth-child(14) { --j: 13; } .fo-pips span:nth-child(15) { --j: 14; } .fo-pips span:nth-child(16) { --j: 15; } .fo-pips span:nth-child(17) { --j: 16; } .fo-pips span:nth-child(18) { --j: 17; } .fo-pips span:nth-child(19) { --j: 18; } .fo-pips span:nth-child(20) { --j: 19; } 
+}
