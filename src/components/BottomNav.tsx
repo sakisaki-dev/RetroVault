@@ -1,5 +1,5 @@
 import { requestSection } from '@/utils/sectionLink';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { NowPlayingStrip } from '@/components/nowplaying/NowPlaying';
 import {
   ArrowLeftRight,
@@ -619,4 +619,4 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
   );
 };
 
-export default BottomNav;
+export default memo(BottomNav);

@@ -5,7 +5,8 @@ import InLeague from '@/components/InLeague';
 import { cn } from '@/lib/utils';
 import { awardPack } from '@/utils/collection';
 import { useLeagueContent } from '@/utils/leagueContent';
-import { bannerTeamOf, usePlayerExtras } from '@/utils/playerExtras';
+import { bannerTeamOf, extrasCoreLoaded, usePlayerExtras } from '@/utils/playerExtras';
+import PixelLoader from '@/components/ui/PixelLoader';
 import { ArcadeButton, Confetti, CountUp, TeamLogo } from './ArcadeUI';
 import HowToStrip from './HowToStrip';
 import { getTeamTextColor } from '@/utils/teamColors';
@@ -13,7 +14,6 @@ import './sixDegrees.css';
 import GameBanner from './GameBanner';
 import { loadGameStat, playerKey, saveGameStat, teamStyle, teamVars, type GamePlayer, useRatingTag } from './gameUtils';
 import {
-  buildSixDegreesGraph,
   edgeBetween,
   hintNeighbors,
   makePuzzle,
@@ -22,8 +22,10 @@ import {
   shortestPath,
   type LinkKind,
   type SixDegEdge,
+  type SixDegGraph,
   type SixDegPuzzle,
 } from './sixDegreesGraph';
+import { buildSixDegreesGraphAsync, lastGraphFor } from './sixDegreesAsync';
 
 const BEST_KEY = 'sixdeg:best';
 const RECENT_TARGETS = 6;
@@ -94,11 +96,30 @@ const Token = ({ p, label, ovr, tone, className }: { p: GamePlayer; label: strin
   );
 };
 
+/**
+ * The graph is built once everything it reads has arrived (league content and the extras), in a worker, with the cabinet
+ * loader up meanwhile. It used to be rebuilt on the main thread as each piece landed, freezing the page for seconds each
+ * time, and the round was re-dealt after each.
+ */
 const SixDegrees = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap?: Map<string, number> }) => {
-  const { content } = useLeagueContent();
+  const { content, loading } = useLeagueContent();
   const extras = usePlayerExtras();
+  const ready = !loading && extrasCoreLoaded();
+  const [graph, setGraph] = useState<SixDegGraph | null>(() => (content ? lastGraphFor(players, content) : null));
+  useEffect(() => {
+    if (!ready || (graph && lastGraphFor(players, content) === graph)) return;
+    let alive = true;
+    buildSixDegreesGraphAsync({ players, content, extras }).then((g) => alive && setGraph(g));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, players, content]);
+  if (!graph) return <PixelLoader label="Linking" what="the players" minHeight={320} />;
+  return <SixDegreesGame graph={graph} ovrMap={ovrMap} />;
+};
 
-  const graph = useMemo(() => buildSixDegreesGraph({ players, content, extras }), [players, content, extras]);
+const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<string, number> }) => {
   const pickable = useMemo(() => [...graph.nodes].sort((a, b) => a.name.localeCompare(b.name)), [graph]);
 
   const [streak, setStreak] = useState(0);

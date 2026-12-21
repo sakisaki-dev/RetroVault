@@ -144,6 +144,12 @@ const CareerTab = () => {
   const cardSlot = useNewSlot<Player | null>(null);
   const setSelectedPlayer = cardSlot.set;
   const sub: StatsSub = route.sub ?? 'players';
+  // Closing the Deep Dive (Back, its X, the swipe): the page under it returns on a quick 220 ms entrance on touch, not the
+  // 460 ms page slide (NFL 2be8d0da2). Held for as long as that page stays, so a later re-render never changes a running
+  // animation's length.
+  const diveRef = useRef({ sub, back: false });
+  if (diveRef.current.sub !== sub) diveRef.current = { sub, back: diveRef.current.sub === 'deepdive' };
+  const diveBack = diveRef.current.back ? 'dive' : undefined;
   const phone = usePhone();
 
   const book = useMemo(() => topBook(careerData), [careerData]);
@@ -175,7 +181,7 @@ const CareerTab = () => {
       {/* Each sub-tab cross-fades in with a short rise (.rv-view-in). The switch is a transition (hashRoute), and the
           Suspense below stays mounted, so the old sub-tab stays up until a lazy one has loaded. */}
       {sub === 'players' && (
-        <div className="rv-view-in stats-arena container flex flex-col gap-10 py-6 sm:py-8">
+        <div data-back={diveBack} className="rv-view-in stats-arena container flex flex-col gap-10 py-6 sm:py-8">
           {/* The opener: a night stadium (jumbotron counts, the record holders on the turf, the live chase) */}
           <StatsStadium data={careerData} book={book} headline={headline} onSelect={setSelectedPlayer} />
           <nav aria-label="On this page" className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm max-sm:hidden">
@@ -233,7 +239,7 @@ const CareerTab = () => {
       )}
 
       <Suspense fallback={<ViewLoading label={sub} />}>
-      <div key={sub} className={sub === 'players' ? undefined : 'rv-view-in'}>
+      <div key={sub} data-back={diveBack} className={sub === 'players' ? undefined : 'rv-view-in'}>
       {sub === 'teams' && <TeamRankingsTab />}
 
       {/* Graph Builder full page (src/components/stats/graph); the URL's gx / gy / pos… are the chart. */}

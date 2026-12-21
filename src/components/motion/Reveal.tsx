@@ -158,30 +158,5 @@ export const useAutoReveal = <T extends HTMLElement>(): RefCallback<T> =>
 /** `--i` for a stagger. */
 export const stag = (i: number, gap?: number): CSSProperties => ({ ['--i' as string]: i, ...(gap ? { ['--mo-gap' as string]: `${gap}ms` } : {}) });
 
-/**
- * A figure that counts up from 0 the first time it is on screen. The final text holds the width (no layout shift) and
- * is what a screen reader and a reduced-motion viewer get.
- */
-export const ViewCount = ({ value, decimals = 0, prefix = '', suffix = '', duration = 700, className }: { value: number; decimals?: number; prefix?: string; suffix?: string; duration?: number; className?: string }) => {
-  const [ready] = useState(motionOk);
-  const [seen, setSeen] = useState(false);
-  const [el, setEl] = useState<HTMLSpanElement | null>(null);
-  useEffect(() => {
-    if (!el || !ready) return;
-    const o = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && (setSeen(true), o.disconnect()), { threshold: 0.2 });
-    o.observe(el);
-    return () => o.disconnect();
-  }, [el, ready]);
-  const final = `${prefix}${value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`;
-  if (!ready) return <span className={className}>{final}</span>;
-  return (
-    <span ref={setEl} className={`mo-count ${className ?? ''}`} data-live={seen ? '1' : '0'} aria-label={final}>
-      <span className="mo-count__size" aria-hidden={seen}>{final}</span>
-      {seen && (
-        <span className="mo-count__live" aria-hidden>
-          {prefix}<CountUp value={value} decimals={decimals} duration={duration} />{suffix}
-        </span>
-      )}
-    </span>
-  );
-};
+/** A figure that counts up the first time it is on screen: CountUp (components/brand/CountUp.tsx), kept under this name. */
+export const ViewCount = CountUp;

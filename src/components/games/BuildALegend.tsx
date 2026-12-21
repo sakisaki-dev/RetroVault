@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import AutoLogo from '@/components/brand/AutoLogo';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import type { Player, Position } from '@/types/player';
 import InLeague from '@/components/InLeague';
@@ -487,7 +488,7 @@ const ClubCell = ({ club }: { club: string }) => {
   const st = teamStyle(club);
   return (
     <div className="bal-clubcell" style={teamVars(st)}>
-      {t ? <img src={t.logoUrl} alt="" loading="lazy" /> : <b>FA</b>}
+      {t ? <AutoLogo src={t.logoUrl} alt="" loading="lazy" /> : <b>FA</b>}
       <span>{st.abbr}</span>
     </div>
   );

@@ -170,6 +170,9 @@ export const loadPlayerExtras = (): Promise<IndexedExtras> => {
   return inflight;
 };
 
+/** True once the core extras file is in (read during render; the hook re-renders when it lands). */
+export const extrasCoreLoaded = (): boolean => cache !== null;
+
 /** React hook: empty extras until loaded, then the indexed file contents. */
 export const usePlayerExtras = (): IndexedExtras => {
   const [extras, setExtras] = useState<IndexedExtras>(cache ?? EMPTY_INDEXED);

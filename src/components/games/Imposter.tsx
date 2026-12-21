@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AutoLogo from '@/components/brand/AutoLogo';
 import { awardPack } from '@/utils/collection';
 import PlayerDetailCard from '@/components/PlayerDetailCard';
 import { isHallOfFamer } from '@/config/stats';
@@ -223,7 +224,7 @@ const Imposter = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap?: Map<str
                   <span className="imp-placard" aria-hidden="true">
                     {i + 1}
                   </span>
-                  {look.team && <img className="imp-logo" src={look.team.logoUrl} alt="" aria-hidden="true" loading="lazy" />}
+                  {look.team && <AutoLogo className="imp-logo" src={look.team.logoUrl} alt="" aria-hidden="true" loading="lazy" />}
                   <span className="imp-num" aria-hidden="true">
                     {numberFor(p)}
                   </span>
