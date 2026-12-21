@@ -12,7 +12,6 @@ import { SEASON_PANES, SEASON_PANE_EVENT, clearSeasonJump, goSeasonSection, hash
 import { reducedMotion } from '@/utils/motion';
 import { FullTable, PowerLadder, SeasonJumbo } from '@/components/season/NflSeason';
 import SeasonClubWall from '@/components/season/SeasonClubWall';
-import { HighlightReel } from '@/components/season/NflSeasonExtras';
 import SeasonLeaders from '@/components/season/SeasonLeaders';
 import GameSheet from '@/components/game/GameSheet';
 import { PowerAdvanced } from '@/components/teams/TeamAdvanced';
@@ -26,7 +25,6 @@ import { GameLog, GameRecords, NoScores, SectionTitle } from '@/components/seaso
 import { AwardRaces, InjuryReport, Leaders, type PlayerLookup } from '@/components/season/LivePanels';
 import { HeadToHeadGrid } from '@/components/season/scheduleParts';
 import PlayoffHistory from '@/components/season/PlayoffHistory';
-import AroundTheLeague from '@/components/season/AroundTheLeague';
 import '@/components/season/season.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useTabRest } from '@/hooks/useDeferredStage';
@@ -227,19 +225,12 @@ const SeasonTab = () => {
               {shownPane === 'scores' && (
                 <>
                   <SeasonJumbo season={season} live={isLive || !season.superBowl} />
+                  {/* the coached club's season sits right under the champion banner (owner: "move this section right underneath the champion banner") */}
+                  <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
+                  <ClubSplits season={season} />
                   {rest && (
                     <>
-                      {!isLive && (
-                        <div className="sx-block">
-                          <HighlightReel season={season} />
-                        </div>
-                      )}
-                      <Later step={1}>
-                        <AroundTheLeague season={season} />
-                      </Later>
                       <Later step={2}>
-                        <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
-                        <ClubSplits season={season} />
                         <GameLog season={season} />
                       </Later>
                     </>
