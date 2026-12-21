@@ -7,7 +7,7 @@ import { parseRoll, parseSnapshot, rollAutograph, type AutographRoll, type Autog
 
 /** Old cosmetic ids after the 2026-11-27 rework: an unlocked old reward grants its replacement (same unlock id). */
 export const LEGACY_COSMETICS: Record<'binder' | 'back', Record<string, string>> = {
-  binder: { 'gold-leaf': 'ball', marble: 'locker' },
+  binder: { 'gold-leaf': 'ball' },
   back: { gold: 'field', black: 'wax' },
 };
 
