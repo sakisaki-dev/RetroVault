@@ -1,5 +1,6 @@
 import type { Player, Position } from '@/types/player';
 import { playerKey, type GamePlayer } from '@/config/ovr';
+import { rand } from './rng';
 
 /**
  * Over/Under Lines: pure prop + line generation and bet settlement (no React, no storage).
@@ -137,7 +138,7 @@ const stepFor = (v: number, kind: Kind) => {
  * step and hooked (k·step + 0.5). The line is guaranteed to be strictly on the chosen side, so the
  * answer is never a push.
  */
-export const makeLine = (actual: number, kind: Kind, level: OULevel, rng: () => number = Math.random): number => {
+export const makeLine = (actual: number, kind: Kind, level: OULevel, rng: () => number = rand): number => {
   let side = rng() < 0.5 ? 1 : -1;
   const step = stepFor(actual, kind);
   const [lo, hiRaw] = JITTER[level];
@@ -190,7 +191,7 @@ export const makeSlip = (
   level: OULevel,
   opts: { ovrMap?: Map<string, number>; n?: number; rng?: () => number; avoid?: Set<string> } = {},
 ): OUProp[] | null => {
-  const { ovrMap, n = SLIP_SIZE, rng = Math.random, avoid } = opts;
+  const { ovrMap, n = SLIP_SIZE, rng = rand, avoid } = opts;
   const out: OUProp[] = [];
   const usedStats = new Set<string>();
   let legends = 0;
