@@ -5,6 +5,7 @@ import { reducedMotion } from '@/utils/motion';
 import { bannerTeamOf } from '@/utils/playerExtras';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { bodyFor, rolePose } from '@/config/bodyTypes';
+import { useFigureNumber } from '@/utils/jerseys';
 import { REGULAR_POSE, SPRITE_BASELINE, SPRITE_BUST, faceFor, nflSpriteFor, useGameSprites, useSpritesLoading, type BodyPose, type FaceSubject, type SpriteAction } from '@/utils/gameSprites';
 
 /**
@@ -26,6 +27,10 @@ import { REGULAR_POSE, SPRITE_BASELINE, SPRITE_BUST, faceFor, nflSpriteFor, useG
  *   Sizes in use: s for list rows, search, slabs, the formation and team photos; m for banners, Hall of Fame busts,
  *   game cards and the Deep Dive on a phone; l for the Deep Dive hero and the player card stage.
  *
+ * JERSEY NUMBER: a regular-game figure wears his card number on the chest (utils/jerseys.ts useFigureNumber; gameSpriteArt.ts
+ * numberLayer): the club's number colour, solid 4 x 7 digits, on jersey pixels only. A player with no number shows none.
+ * The NFL save's sprites carry the numbers the game drew.
+ *
  * `action` picks a pose with meaning (gameSprites.ts SpriteAction); the regular game's celebrate, run and stiff arm
  * animate, nothing cycles at random, and reduced motion shows the first frame.
  */
@@ -41,6 +46,11 @@ export interface GameSpriteProps {
   action?: SpriteAction;
   /** A real NFL legend: his save sprite, for the arcade games only (never league pages or the Collection) */
   legend?: boolean;
+  /**
+   * Face the other way (the right side of a head-to-head, a duel). Never mirror a figure with CSS: the number on his chest
+   * would read backwards. The figure is flipped here and his number drawn the right way round.
+   */
+  flip?: boolean;
   /** A small tag when the kit isn't his club's (an unpainted neutral kit, another club's kit) */
   showKit?: boolean;
   /**
@@ -138,11 +148,12 @@ const useProcessed = (src: string | undefined, paint: string | undefined, rows: 
 const px = (extra?: CSSProperties): CSSProperties => ({ imageRendering: 'pixelated', ...extra });
 
 const GameSprite = (props: GameSpriteProps) => {
-  const { player, team, legend = false, showKit = false, peek = false, className, style } = props;
+  const { player, team, legend = false, showKit = false, peek = false, flip = false, className, style } = props;
   const kind = props.kind === 'face' ? 'bust' : props.kind === 'body' || !props.kind ? 'figure' : props.kind;
   const size: SpriteSize = props.size ?? (kind === 'bust' ? sizeOf(props.scale) : sizeOf(props.nflScale ?? props.scale)) ?? 'm';
   const action: SpriteAction = props.action ?? (props.pose ? LEGACY_ACTION[props.pose] ?? 'idle' : 'idle');
   const sprites = useGameSprites();
+  const number = useFigureNumber(kind === 'figure' ? player : undefined, legend);
   const club = team ?? bannerTeamOf(player);
   const { name, position, spriteSkin, gameFace } = player;
   const current = player.team;
@@ -180,9 +191,9 @@ const GameSprite = (props: GameSpriteProps) => {
     const face = faceFor({ name, position, spriteSkin, gameFace }, r.skins);
     if (kind === 'helmet') return [r.art.helmetImage(r, club)];
     if (kind === 'bust') return [r.art.facePortrait(r, face, club)];
-    const frames = r.art.bodyFrames(r, face, club, REGULAR_POSE[action]);
+    const frames = r.art.bodyFrames(r, face, club, REGULAR_POSE[action], number, flip);
     return action === 'idle' ? frames.slice(0, 1) : frames;
-  }, [sprites, nfl, legend, kind, club, action, name, position, spriteSkin, gameFace]);
+  }, [sprites, nfl, legend, kind, club, action, name, position, spriteSkin, gameFace, number, flip]);
 
   // off screen (a long list, a scrolled-away scene) the frames stop: no re-render per tick for figures nobody sees
   const tick = useTicker(regular.length > 1 && near, action === 'run' ? 10 : 6);
@@ -191,6 +202,10 @@ const GameSprite = (props: GameSpriteProps) => {
   const hoverOn = (props.hoverName ?? size !== 's') && kind !== 'helmet' && !!name;
   const hoverAttrs = hoverOn ? { 'data-hover-name': name, 'data-hover-pos': position ?? '', 'data-hover-club': club ?? '' } : {};
   const peekAttrs = { ...(peekKey ? { 'data-player-key': peekKey, 'data-peek-through': '' } : {}), ...hoverAttrs };
+
+  // a figure from the NFL save, a bust or a helmet faces the other way as a whole; a regular figure flips its own pixels
+  // (its number is a separate layer that stays the right way round)
+  const mirror: CSSProperties | undefined = flip ? { transform: 'scaleX(-1)' } : undefined;
 
   const kitTag = (() => {
     if (!showKit || !nfl) return null;
@@ -207,7 +222,7 @@ const GameSprite = (props: GameSpriteProps) => {
     const src = shaped;
     if (kind === 'bust') {
       return (
-        <span ref={boxRef} aria-hidden="true" {...peekAttrs} className={cn(cls, 'overflow-hidden')} style={{ width: BUST.w * u, height: BUST.h * u, ...style }}>
+        <span ref={boxRef} aria-hidden="true" {...peekAttrs} className={cn(cls, 'overflow-hidden')} style={{ width: BUST.w * u, height: BUST.h * u, ...mirror, ...style }}>
           {!(src && loadedSrc === src) && <SpritePlaceholder bust still={!near} />}
           {src && (
             <img
@@ -227,7 +242,7 @@ const GameSprite = (props: GameSpriteProps) => {
       );
     }
     return (
-      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...style }}>
+      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...mirror, ...style }}>
         {!(src && loadedSrc === src) && <SpritePlaceholder still={!near} />}
         {src && (
           <img
@@ -252,11 +267,11 @@ const GameSprite = (props: GameSpriteProps) => {
     // no sprite yet, and one may still come: hold his box (helmets and legends draw nothing)
     if (!indexLoading || kind === 'helmet' || legend) return null;
     return kind === 'bust' ? (
-      <span ref={boxRef} aria-hidden="true" {...peekAttrs} className={cn(cls, 'overflow-hidden')} style={{ width: BUST.w * u, height: BUST.h * u, ...style }}>
+      <span ref={boxRef} aria-hidden="true" {...peekAttrs} className={cn(cls, 'overflow-hidden')} style={{ width: BUST.w * u, height: BUST.h * u, ...mirror, ...style }}>
         <SpritePlaceholder bust still={!near} />
       </span>
     ) : (
-      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...style }}>
+      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...mirror, ...style }}>
         <SpritePlaceholder still={!near} />
       </span>
     );
@@ -264,6 +279,7 @@ const GameSprite = (props: GameSpriteProps) => {
   const img = regular[tick % regular.length];
   if (kind === 'figure') {
     const s = 3 * u;
+    const place = { width: img.w * s, height: img.h * s, left: Math.round(32 * u - (img.cx ?? img.w / 2) * s), top: BASELINE * u - ((img.foot ?? img.h - 1) + 1) * s };
     return (
       <span aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...style }}>
         <img
@@ -271,13 +287,15 @@ const GameSprite = (props: GameSpriteProps) => {
           alt=""
           draggable={false}
           className="absolute max-w-none"
-          style={px({ width: img.w * s, height: img.h * s, left: Math.round(32 * u - (img.cx ?? img.w / 2) * s), top: BASELINE * u - ((img.foot ?? img.h - 1) + 1) * s })}
+          style={px({ ...place, ...(flip ? { transform: 'scaleX(-1)' } : null) })}
         />
+        {/* his number: its own layer over the chest, never mirrored, so it reads left to right facing either way */}
+        {img.num && <img src={img.num} alt="" draggable={false} className="absolute max-w-none" data-jersey-number={number} style={px(place)} />}
       </span>
     );
   }
   return (
-    <span aria-hidden="true" {...peekAttrs} className={cls} style={{ width: img.w * u, height: img.h * u, ...style }}>
+    <span aria-hidden="true" {...peekAttrs} className={cls} style={{ width: img.w * u, height: img.h * u, ...mirror, ...style }}>
       <img src={img.src} alt="" draggable={false} className="absolute left-0 top-0 max-w-none" style={px({ width: img.w * u, height: img.h * u })} />
     </span>
   );

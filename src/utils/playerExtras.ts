@@ -55,6 +55,8 @@ export interface PlayerExtras {
   legacyTeams?: Record<string, string>;
   /** player name -> the clubs that retired his number (owner), the first numbering him; absent = his best-known club */
   retiredBy?: Record<string, string[]>;
+  /** "POS:Name" -> the jersey number the game's save printed on him (only the real players the game imported have one) */
+  jerseyNumbers?: Record<string, number>;
 }
 
 const EMPTY: PlayerExtras = { realNflCareer: {}, cards: {}, formerNames: {}, family: {}, franchises: {}, stints: {}, signatureTeams: {}, legacyTeams: {}, retiredBy: {} };
@@ -107,6 +109,7 @@ export interface IndexedExtras {
   signatureTeams: Record<string, string>;
   legacyTeams: Record<string, string>;
   retiredBy: Record<string, string[]>;
+  jerseyNumbers: Record<string, number>;
 }
 
 const CONFIDENCE = new Set<StintConfidence>(['confirmed', 'strong', 'likely', 'ambiguous']);
@@ -140,6 +143,7 @@ const toIndexed = (raw: Partial<PlayerExtras>): IndexedExtras => ({
   stints: normalizeStints(raw.stints),
   signatureTeams: Object.fromEntries(Object.entries(reindex<unknown>(raw.signatureTeams)).filter((e): e is [string, string] => typeof e[1] === 'string')),
   legacyTeams: Object.fromEntries(Object.entries(reindex<unknown>(raw.legacyTeams)).filter((e): e is [string, string] => typeof e[1] === 'string')),
+  jerseyNumbers: Object.fromEntries(Object.entries(raw.jerseyNumbers ?? {}).filter((e): e is [string, number] => Number.isInteger(e[1]) && e[1] >= 0 && e[1] <= 99)),
   retiredBy: Object.fromEntries(
     Object.entries(reindex<unknown>(raw.retiredBy)).filter((e): e is [string, string[]] => Array.isArray(e[1]) && e[1].every((t) => typeof t === 'string') && e[1].length > 0),
   ),

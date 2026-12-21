@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import type { Player, Position } from '@/types/player';
-import { useLeague } from '@/context/LeagueContext';
+import { useLeague, useLeagueOptional } from '@/context/LeagueContext';
 import { isHallOfFamer } from '@/config/stats';
 import { JERSEY_OVERRIDES, LEGEND_NUMBERS, RETIRED_OVERRIDES, type RetiredNumberEntry } from '@/config/jerseys';
 import { findNFLTeam, getNFLTeamById } from './nflTeams';
@@ -157,6 +157,9 @@ export const withHomeClubs = <P extends JerseyPlayer>(players: P[], extras: Inde
   return { players: out, also };
 };
 
+/** "POS:Name" -> the number the game's save printed on him (public/data/player-extras.json jerseyNumbers) */
+export type SavedNumbers = Record<string, number>;
+
 /** A number another club retired for a Hall of Famer it doesn't number (retired by more than one club). */
 type Reserved = Map<string, Map<number, { name: string; position: Position; playerKey: string }>>;
 
@@ -165,9 +168,9 @@ type Reserved = Map<string, Map<number, { name: string; position: Position; play
  * number (nobody there gets it) and hangs it in its rafters. Reserving a number can move another player's number,
  * so repeat until nothing changes.
  */
-export const buildJerseyIndexWithAlso = (players: JerseyPlayer[], also: Map<string, string[]>): JerseyIndex => {
+export const buildJerseyIndexWithAlso = (players: JerseyPlayer[], also: Map<string, string[]>, saved: SavedNumbers = {}): JerseyIndex => {
   let reserved: Reserved = new Map();
-  let index = buildJerseyIndex(players, reserved);
+  let index = buildJerseyIndex(players, reserved, saved);
   for (let pass = 0; pass < 4 && also.size; pass++) {
     const next: Reserved = new Map();
     players.forEach((p) => {
@@ -183,13 +186,15 @@ export const buildJerseyIndexWithAlso = (players: JerseyPlayer[], also: Map<stri
     const same = JSON.stringify([...next].map(([k, m]) => [k, [...m.keys()]])) === JSON.stringify([...reserved].map(([k, m]) => [k, [...m.keys()]]));
     reserved = next;
     if (same && pass > 0) break;
-    index = buildJerseyIndex(players, reserved);
+    index = buildJerseyIndex(players, reserved, saved);
   }
   return index;
 };
 
 /** Full assignment + retirements for a set of league players. Pure. */
-export const buildJerseyIndex = (players: JerseyPlayer[], reserved: Reserved = new Map()): JerseyIndex => {
+export const buildJerseyIndex = (players: JerseyPlayer[], reserved: Reserved = new Map(), saved: SavedNumbers = {}): JerseyIndex => {
+  // config overrides first, then the number the game's save printed on him (player-extras jerseyNumbers)
+  const wanted = (key: string): number | undefined => (isValidNumber(JERSEY_OVERRIDES[key]) ? JERSEY_OVERRIDES[key] : isValidNumber(saved[key]) ? saved[key] : undefined);
   const numbers = new Map<string, number>();
   const retired = new Map<string, RetiredNumber[]>();
   const retiredByPlayer = new Map<string, RetiredNumber>();
@@ -255,7 +260,7 @@ export const buildJerseyIndex = (players: JerseyPlayer[], reserved: Reserved = n
 
     // 2. Everyone else, by priority.
     const isHof = (p: JerseyPlayer) => isFranchise && isHallOfFamer({ careerLegacy: p.careerLegacy ?? 0, inducted: p.inducted });
-    const rank = (p: JerseyPlayer) => (isValidNumber(JERSEY_OVERRIDES[jerseyKey(p)]) ? 0 : isHof(p) ? 1 : 2);
+    const rank = (p: JerseyPlayer) => (wanted(jerseyKey(p)) !== undefined ? 0 : isHof(p) ? 1 : 2);
     const ordered = pool
       .filter((p) => !configFor.has(jerseyKey(p)))
       .sort((a, b) => {
@@ -271,9 +276,9 @@ export const buildJerseyIndex = (players: JerseyPlayer[], reserved: Reserved = n
     ordered.forEach((p) => {
       const key = jerseyKey(p);
       if (numbers.has(key) && taken.get(numbers.get(key)!) === key) return; // duplicate row
-      const override = JERSEY_OVERRIDES[key];
+      const override = wanted(key);
       let n: number | undefined;
-      if (isValidNumber(override)) {
+      if (override !== undefined) {
         if (!taken.has(override)) n = override;
         else console.warn(`[jerseys] ${label}: ${key} wants #${override}, already taken by ${taken.get(override)}.`);
       }
@@ -329,7 +334,7 @@ export const useJerseyNumbers = () => {
   const index = useMemo(() => {
     if (cached && cached.source === getAllPlayers && cached.version === dataVersion && cached.extras === extras) return cached.index;
     const homes = withHomeClubs(getAllPlayers(), extras);
-    const built = buildJerseyIndexWithAlso(homes.players, homes.also);
+    const built = buildJerseyIndexWithAlso(homes.players, homes.also, extras.jerseyNumbers);
     cached = { source: getAllPlayers, version: dataVersion, extras, index: built };
     return built;
   }, [getAllPlayers, dataVersion, extras]);
@@ -349,4 +354,29 @@ export const useJerseyNumbers = () => {
   );
 
   return { index, numbers: index.numbers, numberFor, retiredFor, retiredInfo };
+};
+
+/**
+ * The number a figure wears on his chest: the one on his player card (the league's jersey index), or undefined when he
+ * has none (not a league player, or no league above). A real NFL legend wears his real number (LEGEND_NUMBERS) or none.
+ */
+export const useFigureNumber = (p: { name?: string; position?: string } | undefined, legend = false): number | undefined => {
+  const league = useLeagueOptional();
+  const extras = usePlayerExtras();
+  const getAll = league?.getAllPlayers;
+  const version = league?.dataVersion;
+  const index = useMemo(() => {
+    if (!getAll) return null;
+    if (cached && cached.source === getAll && cached.version === version && cached.extras === extras) return cached.index;
+    const homes = withHomeClubs(getAll(), extras);
+    const built = buildJerseyIndexWithAlso(homes.players, homes.also, extras.jerseyNumbers);
+    cached = { source: getAll, version: version ?? 0, extras, index: built };
+    return built;
+  }, [getAll, version, extras]);
+  if (!p?.name || !p.position) return undefined;
+  if (legend) {
+    const n = LEGEND_NUMBERS[p.name];
+    return isValidNumber(n) ? n : undefined;
+  }
+  return index?.numbers.get(jerseyKey({ name: p.name, position: p.position as Position }));
 };

@@ -248,6 +248,9 @@ export const LeagueProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 };
 
+/** The league when a provider is above, else null (a figure drawn outside the app's pages shows no jersey number). */
+export const useLeagueOptional = () => useContext(LeagueContext);
+
 export const useLeague = () => {
   const context = useContext(LeagueContext);
   if (!context) {
