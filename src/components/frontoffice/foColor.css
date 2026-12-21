@@ -1,0 +1,131 @@
+/*
+ * Front Office colour pass. Layout, text and data are untouched; this file only adds hue.
+ * --fo-club (set on the page root from currentClub()) is the coach's current club colour; every section gets its own
+ * accent (--k, an HSL triplet) matched by its heading id, the same idea as the Timeline History pane's sec('#hex').
+ * Only colour, border-colour, background, box-shadow and text-shadow change, so the motion in foMotion.css is unaffected.
+ */
+html body section[aria-labelledby='fo-office'] { --k: var(--fo-club, 43 100% 58%); }
+html body section[aria-labelledby='fo-cabinet'] { --k: 43 100% 60%; }
+html body section[aria-labelledby='fo-advanced'] { --k: 205 100% 66%; }
+html body section[aria-labelledby='fo-history'] { --k: 262 85% 74%; }
+html body section[aria-labelledby='fo-achievements'] { --k: 152 65% 55%; }
+html body section[aria-labelledby='fo-rivals'] { --k: 355 90% 68%; }
+html body section[aria-labelledby='sync-title'] { --k: 174 70% 52%; }
+
+/* Section headings: coloured title, a square pip and a rule that fades out in the section's colour */
+html body :is(section[aria-labelledby='fo-office'], section[aria-labelledby='fo-cabinet'], section[aria-labelledby='fo-advanced'], section[aria-labelledby='fo-history'], section[aria-labelledby='fo-achievements'], section[aria-labelledby='fo-rivals'], section[aria-labelledby='sync-title']) .section-title {
+  color: hsl(var(--k));
+  text-shadow: 0 0 22px hsl(var(--k) / 0.35);
+}
+html body :is(section[aria-labelledby='fo-office'], section[aria-labelledby='fo-cabinet'], section[aria-labelledby='fo-advanced'], section[aria-labelledby='fo-history'], section[aria-labelledby='fo-achievements'], section[aria-labelledby='fo-rivals'], section[aria-labelledby='sync-title']) .section-title::after {
+  height: 3px;
+  background: linear-gradient(90deg, hsl(var(--k) / 0.85), hsl(var(--k) / 0.25) 55%, transparent);
+}
+html body :is(section[aria-labelledby='fo-office'], section[aria-labelledby='fo-cabinet'], section[aria-labelledby='fo-advanced'], section[aria-labelledby='fo-history'], section[aria-labelledby='fo-achievements'], section[aria-labelledby='fo-rivals'], section[aria-labelledby='sync-title']) .section-title::before {
+  content: '';
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  background: hsl(var(--k));
+  box-shadow: 0 0 10px hsl(var(--k) / 0.7);
+}
+
+/* Hero: club colour runs along the top, the scoreboard strip and the lamps take the club's tones */
+html body .fo-hero {
+  box-shadow: var(--shadow-card), inset 0 -3px 0 hsl(var(--fo-team) / 0.55), inset 0 0 60px hsl(var(--fo-team) / 0.12);
+  border-color: hsl(var(--fo-team) / 0.45);
+}
+html body .fo-strip { border-color: hsl(var(--fo-team) / 0.55); box-shadow: inset 4px 0 0 hsl(var(--fo-team)), 0 6px 20px hsl(228 60% 2% / 0.5); }
+html body .fo-strip__item:nth-child(4n + 1) .fo-strip__value { color: hsl(var(--gold)); }
+html body .fo-strip__item:nth-child(4n + 2) .fo-strip__value { color: hsl(152 65% 62%); }
+html body .fo-strip__item:nth-child(4n + 3) .fo-strip__value { color: hsl(205 100% 72%); }
+html body .fo-strip__item:nth-child(4n) .fo-strip__value { color: hsl(330 90% 74%); }
+html body .fo-strip__sub { color: hsl(var(--fo-club, var(--gold))); }
+
+/* Lamps cycle through six hues (--lk); the glow, border and value follow */
+html body .fo-lamp { --lk: 43 100% 60%; border-color: hsl(var(--lk) / 0.45); box-shadow: inset 0 0 22px hsl(var(--lk) / 0.16), 0 0 0 1px hsl(var(--lk) / 0.08); }
+html body .fo-lamp:nth-child(6n + 2) { --lk: 152 65% 58%; }
+html body .fo-lamp:nth-child(6n + 3) { --lk: 205 100% 68%; }
+html body .fo-lamp:nth-child(6n + 4) { --lk: 330 90% 72%; }
+html body .fo-lamp:nth-child(6n + 5) { --lk: 24 95% 62%; }
+html body .fo-lamp:nth-child(6n) { --lk: 262 85% 76%; }
+html body .fo-lamp__value { color: hsl(var(--lk)); text-shadow: 0 0 18px hsl(var(--lk) / 0.4); }
+html body .fo-lamp__label { color: hsl(var(--lk) / 0.85); }
+
+/* Panels: a coloured top edge and corner wash in the section's accent */
+html body :is(section[aria-labelledby='fo-office'], section[aria-labelledby='fo-cabinet']).fo-panel,
+html body .fo-adv {
+  border-color: hsl(var(--k) / 0.4);
+  border-top: 3px solid hsl(var(--k));
+}
+html body section[aria-labelledby='fo-office'].fo-cabinet {
+  background: radial-gradient(90% 40% at 0% 0%, hsl(var(--k) / 0.16), transparent 70%), linear-gradient(180deg, hsl(226 40% 10%), hsl(228 47% 6%));
+}
+html body section[aria-labelledby='fo-cabinet'].fo-cabinet {
+  background: radial-gradient(80% 45% at 50% 0%, hsl(var(--k) / 0.16), transparent 70%), linear-gradient(180deg, hsl(226 40% 10%), hsl(228 47% 6%));
+}
+html body section[aria-labelledby='fo-advanced'] .fo-adv {
+  background: radial-gradient(70% 45% at 100% 0%, hsl(var(--k) / 0.14), transparent 70%), radial-gradient(60% 40% at 0% 100%, hsl(262 85% 70% / 0.07), transparent 70%), linear-gradient(180deg, hsl(226 40% 10%), hsl(228 47% 6%));
+}
+
+/* Club office desks: the club's colours replace the neutral gold, the rule and border carry it */
+html body .fo-desk { border-color: hsl(var(--fo-team) / 0.4); }
+html body .fo-desk.is-neutral {
+  background: linear-gradient(135deg, hsl(var(--fo-team) / 0.2) 0%, transparent 42%), hsl(228 45% 8% / 0.9);
+}
+html body .fo-desk.is-neutral .fo-desk__rule { background: linear-gradient(180deg, hsl(var(--fo-team) / 0.65), hsl(var(--fo-team) / 0.3) 45%, hsl(228 47% 4%)); }
+html body .fo-desk__title { color: hsl(var(--cb-ink, var(--gold))); }
+html body section[aria-labelledby='fo-office'] .fo-desk:nth-of-type(n) .fo-label { color: hsl(var(--fo-team) / 1); filter: brightness(1.35) saturate(0.9); }
+
+/* Gauges, LED and pip meters: green to gold to orange as they fill, over-cap in red */
+html body .fo-gauge__fill { background: linear-gradient(90deg, hsl(152 65% 48%), hsl(var(--gold)) 70%, hsl(24 95% 56%)); }
+html body .fo-gauge__read b { color: hsl(var(--fo-club, var(--gold))); }
+html body .fo-leds span.is-on:nth-child(-n + 8),
+html body .fo-pips span.is-on:nth-child(-n + 4) { background: hsl(152 65% 52%); }
+html body .fo-leds span.is-on:nth-child(n + 9):nth-child(-n + 14),
+html body .fo-pips span.is-on:nth-child(n + 5):nth-child(-n + 7) { background: hsl(var(--gold)); }
+html body .fo-leds span.is-on:nth-child(n + 15),
+html body .fo-pips span.is-on:nth-child(n + 8) { background: hsl(24 95% 58%); }
+html body .fo-progress > span { background: linear-gradient(90deg, hsl(152 65% 50%), hsl(var(--gold))); box-shadow: 0 0 8px hsl(152 65% 50% / 0.5); }
+
+/* Trophies: gold glow, club-coloured shelf edges */
+html body .fo-shelf { border-color: hsl(var(--fo-team) / 0.45); box-shadow: inset 0 1px 0 hsl(var(--fo-team) / 0.35); }
+html body .fo-trophy svg { filter: drop-shadow(0 0 6px hsl(var(--gold) / 0.35)) drop-shadow(0 4px 6px hsl(228 60% 2% / 0.7)); }
+html body .fo-trophy__year { color: hsl(var(--gold) / 0.9); }
+html body .fo-plaque { box-shadow: 0 0 10px hsl(var(--gold) / 0.12); }
+
+/* Advanced stats: each group has its own hue (--g) for title, pip and big numbers */
+html body .fo-group { --g: 43 100% 60%; }
+html body .fo-group:nth-of-type(6n + 2) { --g: 205 100% 68%; }
+html body .fo-group:nth-of-type(6n + 3) { --g: 152 65% 58%; }
+html body .fo-group:nth-of-type(6n + 4) { --g: 330 90% 72%; }
+html body .fo-group:nth-of-type(6n + 5) { --g: 24 95% 62%; }
+html body .fo-group:nth-of-type(6n) { --g: 262 85% 76%; }
+html body .fo-group__title { color: hsl(var(--g)); }
+html body .fo-group__title::before { background: hsl(var(--g)); }
+html body .fo-group .fo-big { color: hsl(var(--g)); text-shadow: 0 0 16px hsl(var(--g) / 0.3); }
+html body .fo-chart__band { filter: saturate(1.35); }
+html body .fo-minibar { background: hsl(var(--fo-team, var(--sky)) / 0.14); }
+
+/* Achievements: one hue per group; unlocked cards glow in it, locked ones keep a faint tint */
+html body .fo-badge { --bk: 43 100% 60%; border-color: hsl(var(--bk) / 0.22); }
+html body .fo-badge[data-group='Dynasty'] { --bk: 43 100% 60%; }
+html body .fo-badge[data-group='Big game'] { --bk: 355 90% 68%; }
+html body .fo-badge[data-group='Roster'] { --bk: 205 100% 68%; }
+html body .fo-badge[data-group='Arcade'] { --bk: 152 65% 56%; }
+html body .fo-badge--on {
+  border-color: hsl(var(--bk) / 0.55);
+  background: radial-gradient(90% 70% at 0% 0%, hsl(var(--bk) / 0.2), transparent 60%), hsl(var(--card));
+  box-shadow: inset 0 2px 0 hsl(var(--bk) / 0.7);
+}
+html body .fo-badge--on .fo-medal {
+  background: radial-gradient(circle at 35% 30%, hsl(var(--bk) / 0.55), hsl(var(--bk)) 45%, hsl(var(--bk) / 0.55));
+  box-shadow: 0 0 0 2px hsl(var(--bk) / 0.55), 0 0 18px hsl(var(--bk) / 0.45);
+}
+html body .fo-badge:not(.fo-badge--on) .fo-medal { color: hsl(var(--bk) / 0.7); box-shadow: inset 0 0 0 2px hsl(var(--bk) / 0.3); }
+
+/* Rivals: the "teams that beat you" panel in the section's red, the season log and sync strip with their own edges */
+html body .fo-nem { border-color: hsl(var(--k) / 0.4); border-top: 3px solid hsl(var(--k)); background: radial-gradient(80% 30% at 100% 0%, hsl(var(--k) / 0.12), transparent 70%), hsl(var(--card)); }
+html body .fo-log { border-color: hsl(205 100% 66% / 0.3); }
+html body .fo-log > summary { color: hsl(205 100% 74%); }
+html body section[aria-labelledby='sync-title'] { border-color: hsl(var(--k) / 0.4); border-top: 3px solid hsl(var(--k)); background: radial-gradient(70% 40% at 0% 0%, hsl(var(--k) / 0.12), transparent 70%), hsl(var(--card)); }

@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
 import { useLeagueContent } from '@/utils/leagueContent';
 import { editionRotate } from '@/utils/edition';
+import { useCurrentClub } from '@/utils/club';
+import { findNFLTeam } from '@/utils/nflTeams';
 import { useJerseyNumbers } from '@/utils/jerseys';
 import {
-  buildAchievements,
   buildCabinet,
   buildCoachFacts,
   buildNemeses,
   buildResume,
   buildStints,
-  readArcadeBests,
   seasonRows,
-  type ArcadeBests,
 } from '@/utils/frontOffice';
 import { usePlayerExtras } from '@/utils/playerExtras';
 import PlayerDetailCard from '@/components/PlayerDetailCard';
@@ -25,36 +24,31 @@ import SyncPanel from '@/components/frontoffice/SyncPanel';
 import { buildCoachAnalytics } from '@/utils/coachAnalytics';
 import FranchiseHistory from '@/components/frontoffice/FranchiseHistory';
 import TrophyCabinet from '@/components/frontoffice/TrophyCabinet';
-import Achievements from '@/components/frontoffice/Achievements';
 import RivalsPanel from '@/components/frontoffice/RivalsPanel';
 import ClubOffice from '@/components/frontoffice/ClubOffice';
 import '@/components/frontoffice/frontoffice.css';
 import '@/components/frontoffice/foMotion.css';
+import '@/components/frontoffice/foColor.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useDeferredStage } from '@/hooks/useDeferredStage';
 
-/** Arcade bests live in localStorage; re-read when another tab writes or this window regains focus. */
-const useArcadeBests = (): ArcadeBests => {
-  const [bests, setBests] = useState(readArcadeBests);
-  useEffect(() => {
-    const refresh = () => setBests(readArcadeBests());
-    const onStorage = (e: StorageEvent) => (!e.key || e.key.startsWith('retroVault:games:')) && refresh();
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
-  return bests;
+/** The current club's primary as an HSL triplet, lifted so it reads on the dark page (near-black clubs borrow their secondary). */
+const clubTriplet = (club: string | null): string => {
+  const t = club ? findNFLTeam(club) : null;
+  if (!t) return '43 100% 58%';
+  const pick = (c: string) => c.split(' ').map((x) => parseFloat(x));
+  let [h, sat, l] = pick(t.primaryColor);
+  if (l <= 14) [h, sat, l] = pick(t.secondaryColor);
+  return `${h} ${Math.min(Math.max(sat, 45), 90)}% ${Math.min(Math.max(l, 52), 66)}%`;
 };
 
 const FrontOfficeTab = () => {
+  const club = useCurrentClub();
+  const clubVar = useMemo(() => ({ ['--fo-club' as string]: clubTriplet(club) }) as React.CSSProperties, [club]);
   const { content, loading } = useLeagueContent();
   const { getAllPlayers } = useLeague();
   const players = useMemo(() => getAllPlayers(), [getAllPlayers]);
   const { numberFor } = useJerseyNumbers();
-  const arcade = useArcadeBests();
   const extras = usePlayerExtras();
   const [selected, setSelected] = useState<Player | null>(null);
   // Only the coach's header (the one block on the first screen) opens with the page; the sections below it follow one per
@@ -80,11 +74,6 @@ const FrontOfficeTab = () => {
     };
   }, [content, players, extras.stints]);
 
-  const achievements = useMemo(
-    () => (content && model ? buildAchievements(content, model.resume, players, arcade) : []),
-    [content, model, players, arcade],
-  );
-
   if (loading) {
     return <PixelLoader label="Office" what="the front office" minHeight="60vh" className="container justify-start pt-[14vh]" />;
   }
@@ -106,7 +95,7 @@ const FrontOfficeTab = () => {
   const franchiseCount = rows.length ? new Set(stints.map((s) => s.team)).size : resume.franchises.length;
 
   return (
-    <div data-mo-stack className="rv-load-in container mx-auto space-y-8 px-4 py-6 sm:space-y-10 sm:py-8">
+    <div data-mo-stack style={clubVar} className="rv-load-in container mx-auto space-y-8 px-4 py-6 sm:space-y-10 sm:py-8">
       <CoachHeader resume={resume} franchiseCount={franchiseCount} stintCount={stints.length} coach={coach} facts={facts} />
       {stage >= 1 && <ClubOffice players={players} onPlayerSelect={setSelected} coachName={coach?.name} />}
       {stage >= 2 && <TrophyCabinet shelves={shelves} seasonByYear={rows.length ? seasonByYear : undefined} />}
@@ -114,7 +103,6 @@ const FrontOfficeTab = () => {
       {stage >= 4 && <FranchiseHistory stints={stints} onPlayerSelect={setSelected} numberFor={numberFor} />}
       {stage >= 5 && (
         <>
-          <Achievements items={achievements} />
           {(content.rivalries.length > 0 || nemeses.length > 0) && (
             <RivalsPanel rivalries={editionRotate(content.rivalries, content.edition, 'fo-rivals')} nemeses={nemeses} resume={resume} />
           )}

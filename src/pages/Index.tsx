@@ -75,7 +75,7 @@ const IndexContent = () => {
   }, []);
   const scrollIn = useAutoReveal<HTMLDivElement>();
   // The visible page lives in the URL hash (#stats/teams, #stats/deepdive?p=…) so it is linkable and Back works.
-  const { route, target, navigate } = useHashRoute('games', (tab) => TAB_CHUNKS[tab]?.loaded === true);
+  const { route, target, navigate } = useHashRoute('season', (tab) => TAB_CHUNKS[tab]?.loaded === true);
   const activeTab = route.tab;
   // Direction of the last tab change (+1: to a tab further right, -1: further left, 0: unknown, a plain fade)
   const viewRef = useRef({ tab: activeTab, dir: 0, back: false });

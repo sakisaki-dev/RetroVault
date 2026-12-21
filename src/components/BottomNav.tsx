@@ -43,7 +43,7 @@ import { primeKeyboard } from '@/utils/primeKeyboard';
 
 /*
  * Phone navigation (below 640px; the top nav takes over from there): a fixed bottom tab bar with the four main
- * tabs and a "More" sheet for Season, Team Lab, Timeline, Front Office and the performance-mode switch. It publishes its
+ * tabs and a "More" sheet for Team Lab, Timeline, Front Office and the performance-mode switch. It publishes its
  * height as --bottom-nav-h so the page, toasts and docked sheets clear it (index.css).
  *
  * Gestures (touch or pen; a mouse or keyboard gets the plain buttons):
@@ -57,8 +57,9 @@ import { primeKeyboard } from '@/utils/primeKeyboard';
  * each page's own section links.
  */
 const MAIN = [
-  { value: 'games', label: 'Arcade', Icon: Gamepad2 },
+  { value: 'season', label: 'Season', Icon: Radio },
   { value: 'career', label: 'Stats', Icon: BarChart3 },
+  { value: 'games', label: 'Arcade', Icon: Gamepad2 },
   { value: 'collection', label: 'Collection', Icon: Layers },
   { value: 'hof', label: 'Hall of Fame', short: 'HOF', Icon: Crown },
 ] as const;
@@ -80,7 +81,6 @@ const TAB_COLOR: Record<string, string> = {
 };
 const colorOf = (id: string | null | undefined) => (id && TAB_COLOR[id]) || '#f1c35c';
 const MORE = [
-  { value: 'season', label: 'Season', blurb: 'Live standings, leaders and the award race', Icon: Radio },
   { value: 'lab', label: 'Team Lab', blurb: 'Build a lineup and get a scouting report', Icon: Users },
   { value: 'timeline', label: 'Timeline', blurb: 'Eras, storylines and what changed', Icon: CalendarRange },
   { value: 'office', label: 'Front Office', blurb: "The coach's record, seasons and rivals", Icon: Briefcase },
@@ -112,6 +112,14 @@ const SECTIONS: Record<string, { title: string; items: Section[] }> = {
       { id: 'sixdeg', label: 'Six Degrees', Icon: Radar, section: 'sixdeg' },
       { id: 'ou', label: 'Over / Under', Icon: Gauge, section: 'ou' },
       { id: 'build', label: 'Build-a-Legend', Icon: Star, section: 'build' },
+    ],
+  },
+  season: {
+    title: 'Season',
+    items: [
+      { id: 'standings', label: 'Table', Icon: Layers, anchor: 'season-standings' },
+      { id: 'leaders', label: 'Leaders', Icon: Star, anchor: 'season-leaders' },
+      { id: 'race', label: 'Award race', Icon: Trophy, anchor: 'sz-race-panel' },
     ],
   },
   career: {
@@ -617,7 +625,7 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
           className="rounded-t-2xl border-line bg-popover px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6"
         >
           <SheetTitle className="flex min-h-[44px] items-center pr-14 font-display text-xl font-extrabold uppercase italic">More</SheetTitle>
-          <SheetDescription className="sr-only">Season, Team Lab, Timeline, Front Office and settings</SheetDescription>
+          <SheetDescription className="sr-only">Team Lab, Timeline, Front Office and settings</SheetDescription>
           <ul className="mt-2 space-y-2">
             {MORE.map(({ value, label, blurb, Icon }) => (
               <li key={value}>

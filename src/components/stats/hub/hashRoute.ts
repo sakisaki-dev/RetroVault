@@ -145,7 +145,7 @@ export const lastNavDir = () => navDir;
 /** A page opened on top of the one you were on (not a bar tab): it always enters from the right */
 const isDeeper = (r: Route) => r.tab === 'career' && r.sub === 'deepdive';
 /** The bottom bar's left-to-right order: a tab change slides in from the side of the tab it came from */
-export const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'timeline', 'office'];
+export const VIEW_ORDER = ['season', 'career', 'games', 'collection', 'hof', 'lab', 'timeline', 'office'];
 const VIEW_ORDER_OF = (tab: string) => VIEW_ORDER.indexOf(tab);
 type ViewTransitionDoc = Document & {
   startViewTransition?: (cb: () => void) => { finished: Promise<unknown>; updateCallbackDone: Promise<unknown> };

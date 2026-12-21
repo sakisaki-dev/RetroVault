@@ -170,7 +170,7 @@ const RivalsPanel = ({ rivalries, nemeses, resume }: RivalsPanelProps) => {
         </div>
       )}
       {nemeses.length > 0 && (
-        <div className="fo-panel space-y-3 p-4 sm:p-5">
+        <div className="fo-panel fo-nem space-y-3 p-4 sm:p-5">
           <div>
             <h3 className="font-display text-lg uppercase">Teams that beat you</h3>
             <p className="text-xs text-muted-foreground">Every Super Bowl loss, with your full head-to-head against that team.</p>

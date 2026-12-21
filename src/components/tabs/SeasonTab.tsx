@@ -12,21 +12,19 @@ import { SEASON_PANES, SEASON_PANE_EVENT, clearSeasonJump, goSeasonSection, hash
 import { reducedMotion } from '@/utils/motion';
 import { FullTable, PowerLadder, SeasonJumbo } from '@/components/season/NflSeason';
 import SeasonClubWall from '@/components/season/SeasonClubWall';
-import { HighlightReel } from '@/components/season/NflSeasonExtras';
 import SeasonLeaders from '@/components/season/SeasonLeaders';
 import GameSheet from '@/components/game/GameSheet';
 import { PowerAdvanced } from '@/components/teams/TeamAdvanced';
 import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
 import { scheduleSeasons, useSchedule } from '@/utils/schedule';
-import { SEASON_WEEKS, playedThrough, awardRaces, leaderBoards, liveSeasonView, recordText, scheduleWeeks, seasonEntries, useLiveSchedule, useLiveSeason, type LiveSeason, type SeasonView } from '@/utils/seasonLive';
+import { SEASON_WEEKS, playedThrough, awardRaces, liveSeasonView, recordText, scheduleWeeks, seasonEntries, useLiveSchedule, useLiveSeason, type LiveSeason, type SeasonView } from '@/utils/seasonLive';
 import { ClubSplits, SeasonScoreboard } from '@/components/season/SeasonScoreboard';
 import { NumbersStrip, WeeklyChart } from '@/components/season/SeasonByNumbers';
 import { GameLog, GameRecords, NoScores, SectionTitle } from '@/components/season/SeasonGames';
-import { AwardRaces, InjuryReport, Leaders, type PlayerLookup } from '@/components/season/LivePanels';
+import { AwardRaces, InjuryReport, type PlayerLookup } from '@/components/season/LivePanels';
 import { HeadToHeadGrid } from '@/components/season/scheduleParts';
 import PlayoffHistory from '@/components/season/PlayoffHistory';
-import AroundTheLeague from '@/components/season/AroundTheLeague';
 import '@/components/season/season.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useTabRest } from '@/hooks/useDeferredStage';
@@ -70,16 +68,12 @@ const perfectWatch = (s: LiveSeason, view: SeasonView) => {
 };
 
 const LiveSections = {
-  /** Between the game log and the league table: the award race and the leaders */
+  /** The award race (the season-so-far leaders board is gone: owner "remove this section") */
   Players: ({ s, lookup, final = false }: { s: LiveSeason; lookup: PlayerLookup; final?: boolean }) => {
     const entries = useMemo(() => seasonEntries(s), [s]);
     const races = useMemo(() => awardRaces(s, entries), [s, entries]);
-    const boards = useMemo(() => leaderBoards(entries), [entries]);
     return (
-      <>
-        <AwardRaces races={races} lookup={lookup} weeksPlayed={Math.max(0, Math.min(s.week, SEASON_WEEKS + 1) - 1)} final={final} />
-        <Leaders boards={boards} lookup={lookup} />
-      </>
+      <AwardRaces races={races} lookup={lookup} weeksPlayed={Math.max(0, Math.min(s.week, SEASON_WEEKS + 1) - 1)} final={final} />
     );
   },
   Injuries: ({ s }: { s: LiveSeason }) => {
@@ -227,19 +221,12 @@ const SeasonTab = () => {
               {shownPane === 'scores' && (
                 <>
                   <SeasonJumbo season={season} live={isLive || !season.superBowl} />
+                  {/* the coached club's season sits right under the champion banner (owner: "move this section right underneath the champion banner") */}
+                  <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
+                  <ClubSplits season={season} />
                   {rest && (
                     <>
-                      {!isLive && (
-                        <div className="sx-block">
-                          <HighlightReel season={season} />
-                        </div>
-                      )}
-                      <Later step={1}>
-                        <AroundTheLeague season={season} />
-                      </Later>
                       <Later step={2}>
-                        <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
-                        <ClubSplits season={season} />
                         <GameLog season={season} />
                       </Later>
                     </>
