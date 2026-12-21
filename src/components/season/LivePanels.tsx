@@ -134,44 +134,19 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
   );
 };
 
-export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { races: AwardRace[]; lookup: PlayerLookup; weeksPlayed: number; final?: boolean }) => {
-  const [id, setId] = useState(races[0]?.id);
-  const race = races.find((r) => r.id === id) ?? races[0];
-  if (!race) return null;
+/** One award's race: the rule line, the turf track, the ranked cards and the rating note (shown under that award's tab in Leaders). */
+export const RaceBody = ({ race, lookup, weeksPlayed, final = false }: { race: AwardRace; lookup: PlayerLookup; weeksPlayed: number; final?: boolean }) => {
   const top = race.rows[0]?.total ?? 0;
   const max = Math.max(1, ...race.rows.map((r) => r.parts.filter((p) => p.value > 0).reduce((t, p) => t + p.value, 0)));
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle icon={Crown}>{final ? 'Award race · final ratings' : 'Award race · projected'}</SectionTitle>
-        <div role="tablist" aria-label="Award" className="flex w-full max-w-full overflow-x-auto rounded-lg bg-secondary/50 p-0.5 sm:w-auto text-xs font-semibold">
-          {races.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              role="tab"
-              id={`sz-tab-${r.id}`}
-              aria-selected={r.id === race.id}
-              aria-controls="sz-race-panel"
-              onClick={() => setId(r.id)}
-              className={cn(
-                'min-h-[36px] flex-1 flex-shrink-0 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                r.id === race.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {r.short}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div id="sz-race-panel" role="tabpanel" aria-labelledby={`sz-tab-${race.id}`} className="space-y-2">
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          <span className="font-semibold text-[hsl(var(--gold))]">{race.label}.</span> {race.rule}.
-        </p>
-        {race.rows.length ? (
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
-            <RaceTrack race={race} lookup={lookup} />
-            <ol className="grid gap-2">
+    <div id="sz-race-panel" className="space-y-2">
+      <p className="text-[11px] leading-snug text-muted-foreground">
+        <span className="font-semibold text-[hsl(var(--gold))]">{race.label}.</span> {race.rule}.
+      </p>
+      {race.rows.length ? (
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
+          <RaceTrack race={race} lookup={lookup} />
+          <ol className="grid gap-2">
               {race.rows.map((r, i) => (
                 <li
                   key={r.entry.key}
@@ -212,7 +187,6 @@ export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { race
           (INTs + sacks + forced fumbles). One award per player: MVP and OPOY never the same player, a QB never OPOY, rookies (21) only Rookie of the Year. Counted: at
           least half his club's games.
         </p>
-      </div>
     </div>
   );
 };

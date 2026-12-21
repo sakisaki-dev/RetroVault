@@ -10,6 +10,8 @@ import FootballLoader from '@/components/motion/FootballLoader';
 import { Reveal, stag, useArrive } from '@/components/motion/Reveal';
 import CountUp from '@/components/brand/CountUp';
 import { LEADER_STATS as INK_STATS, useSeasonBoard, type AwardWin, type LeaderRow } from '@/utils/seasonBoards';
+import { RaceBody, type PlayerLookup } from './LivePanels';
+import type { AwardRace } from '@/utils/seasonLive';
 import { PlayerHit, PodiumStage, StarSprite } from './NflSeasonExtras';
 import { SectionTitle } from './SeasonGames';
 import './seasonLeaders.css';
@@ -24,10 +26,13 @@ const clubOf = (a: string) => findNFLTeam(a)?.name ?? a;
 
 const AWARDS: { id: string; label: string }[] = [
   { id: 'mvp', label: 'MVP' },
-  { id: 'sbmvp', label: 'Super Bowl MVP' },
   { id: 'opoy', label: 'Offensive POY' },
   { id: 'dpoy', label: 'Defensive POY' },
+  { id: 'sbmvp', label: 'Super Bowl MVP' },
+  { id: 'oroy', label: 'Offensive ROY' },
+  { id: 'droy', label: 'Defensive ROY' },
 ];
+const TAB: Record<string, string> = { mvp: 'MVP', opoy: 'OPOY', dpoy: 'DPOY', sbmvp: 'SB MVP', oroy: 'OROY', droy: 'DROY' };
 
 const GROUPS = [
   { id: 'pass', label: 'Passing' },
@@ -91,28 +96,42 @@ const Board = ({ stat, rows, i }: { stat: string; rows: LeaderRow[]; i: number }
   );
 };
 
-export const SeasonLeaders = ({ season, inProgress }: { season: number; inProgress: boolean }) => {
+export const SeasonLeaders = ({ season, inProgress, races, lookup, weeksPlayed = 0, final = false }: { season: number; inProgress: boolean; races?: AwardRace[]; lookup?: PlayerLookup; weeksPlayed?: number; final?: boolean }) => {
   const arrive = useArrive<HTMLDivElement>();
   const board = useSeasonBoard(season);
   const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('pass');
-  const wins = useMemo(() => AWARDS.flatMap((a) => (board?.awards[a.id] ?? []).map((w) => ({ ...a, w }))), [board]);
+  const [award, setAward] = useState<string | null>(null);
+  // one tab per award that has a winner or a race (race data exists for the save's own season only)
+  const tabs = useMemo(
+    () => AWARDS.map((a) => ({ ...a, wins: board?.awards[a.id] ?? [], race: races?.find((r) => r.id === a.id) })).filter((a) => a.wins.length || a.race?.rows.length),
+    [board, races],
+  );
   if (board === undefined) return <FootballLoader ready={false} minHeight={520} what="the season leaders" label="Leaders" />;
   if (!board) return null;
   const stats = INK_STATS.filter((s) => s.group === group && board.leaders[s.id]?.length);
-  const lead = wins[0]?.w.team ?? board.leaders.pyds?.[0]?.[3];
+  const cur = tabs.find((a) => a.id === award) ?? tabs[0];
+  const lead = cur?.wins[0]?.team ?? cur?.race?.rows[0]?.entry.team ?? board.leaders.pyds?.[0]?.[3];
   return (
     <div ref={arrive} id="season-leaders" className="sx-block sl">
       <SectionTitle kicker={inProgress ? `Through Y${board.through}` : 'Season end'} glyph={Star}>
-        {wins.length ? 'Leaders and awards' : 'Leaders'}
+        {tabs.length ? 'Leaders and awards' : 'Leaders'}
       </SectionTitle>
-      {wins.length > 0 ? (
-        <PodiumStage team={wins[0].w.team ? clubOf(wins[0].w.team) : ''}>
-          <Reveal as="ul" className="sl-awards" aria-label="Award winners">
-            {wins.map(({ id, label, w }, i) => (
-              <AwardPlate key={`${id}-${w.n}`} kind={id} label={label} w={w} i={i} />
-            ))}
-          </Reveal>
-        </PodiumStage>
+      {cur ? (
+        <>
+          <ArcadeToggle label="Award" size="sm" fill value={cur.id} onChange={(v) => setAward(String(v))} options={tabs.map((a) => ({ value: a.id, label: TAB[a.id] }))} />
+          <div key={cur.id} className="space-y-3">
+            {cur.wins.length > 0 && (
+              <PodiumStage team={lead ? clubOf(lead) : ''}>
+                <Reveal as="ul" className="sl-awards" aria-label="Award winners">
+                  {cur.wins.map((w, i) => (
+                    <AwardPlate key={`${cur.id}-${w.n}`} kind={cur.id} label={cur.label} w={w} i={i} />
+                  ))}
+                </Reveal>
+              </PodiumStage>
+            )}
+            {cur.race && lookup && <RaceBody race={cur.race} lookup={lookup} weeksPlayed={weeksPlayed} final={final} />}
+          </div>
+        </>
       ) : null /* no awards yet: nothing to show (owner, UX audit 1.13: hide empty panels) */}
       <div className="sl-tabs">
         <ArcadeToggle label="Stat group" size="sm" value={group} onChange={(v) => setGroup(v as typeof group)} options={GROUPS.map((g) => ({ value: g.id, label: g.label }))} />
