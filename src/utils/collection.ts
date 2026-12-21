@@ -47,6 +47,8 @@ export * from '@/config/cardTiers';
 
 export const STORAGE_KEY = 'retroVault:collection:v2';
 export const STORAGE_KEY_V1 = 'retroVault:collection';
+/** The binder as it was before the last restore / reset / unreadable-value reset (raw text, one slot). Not under "collection" so transfer codes skip it. */
+export const SAFETY_KEY = 'retroVault:safety:collection:v2';
 /** window CustomEvent fired after every write; detail is a CollectionChange. */
 export const CHANGE_EVENT = 'retroVault:collection';
 
@@ -550,7 +552,8 @@ const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >=
 const isFinish = (x: unknown): x is Finish => FINISHES.some((f) => f.key === x);
 const isPack = (x: unknown): x is PackType => SHELF_ORDER.includes(x as PackType);
 const isTier = (x: unknown): x is Tier => TIERS.some((t) => t.key === x);
-const KEY_RE = /^[A-Z]{2}:.+/;
+// Card keys are "POS:Name"; one-letter positions (kickers, punters) must pass too
+const KEY_RE = /^[A-Z]{1,4}:.+/;
 
 /** One variant entry (or a whole pre-variant card): needs a valid best finish. */
 const parseVariant = (x: unknown): VariantCard | null => {
@@ -772,6 +775,33 @@ const persist = (s: CollectionState) => {
   }
 };
 
+/**
+ * Copies the stored binder, byte for byte, to SAFETY_KEY before something replaces it whole. An empty binder never
+ * overwrites a copy that has cards; an unreadable value is kept too (it may be recoverable by hand).
+ */
+const keepSafetyCopy = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw) as { cards?: Record<string, unknown> } | null;
+    if (!d || typeof d !== 'object') return;
+    if (d.cards && typeof d.cards === 'object' && Object.keys(d.cards).length === 0) return;
+    localStorage.setItem(SAFETY_KEY, raw);
+  } catch {
+    // Unreadable text or storage unavailable: nothing to keep
+  }
+};
+
+/** The safety copy as a restorable backup (null when none, or when it no longer parses). */
+export const readSafetyCopy = () => {
+  try {
+    const raw = localStorage.getItem(SAFETY_KEY);
+    return raw ? readBackup(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 /** Current state; cached so useSyncExternalStore gets a stable snapshot between writes. */
 export const readCollection = (): CollectionState => {
   if (memory) return memory;
@@ -783,7 +813,8 @@ export const readCollection = (): CollectionState => {
       // A v1 binder written later (e.g. by a tab still running the old build) is ignored and removed
       if (localStorage.getItem(STORAGE_KEY_V1) != null) localStorage.removeItem(STORAGE_KEY_V1);
     } else {
-      // First run of v2, or a malformed v2 value (it is replaced with a fresh state)
+      // First run of v2, or a malformed v2 value (it is replaced with a fresh state; the old text is kept first)
+      keepSafetyCopy();
       // Drop the v1 binder (its cards were granted directly by game events)
       const hadV1 = localStorage.getItem(STORAGE_KEY_V1) != null;
       if (hadV1) localStorage.removeItem(STORAGE_KEY_V1);
@@ -1785,4 +1816,10 @@ export const readBackup = (text: string): { state: CollectionState; summary: Bac
 };
 
 /** Replaces the binder with a backup read by readBackup. */
-export const restoreCollection = (state: CollectionState) => write(state, { kind: 'other' });
+export const restoreCollection = (state: CollectionState): boolean => {
+  // an empty backup never replaces a binder that has cards; the old binder is kept first
+  if (!Object.keys(state.cards).length && Object.keys(readCollection().cards).length) return false;
+  keepSafetyCopy();
+  write(state, { kind: 'other' });
+  return true;
+};
