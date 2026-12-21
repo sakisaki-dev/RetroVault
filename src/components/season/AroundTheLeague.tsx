@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Globe2 } from 'lucide-react';
+import { Radio } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { PillScroller } from '@/components/controls';
 import type { RoundGame, SeasonView } from '@/utils/seasonLive';
-import ScoreBar, { WeatherIcons } from './ScoreBar';
+import { WeatherIcons } from './ScoreBar';
+import { ArcadeToggle, ScoreTile } from '@/components/arcade';
 import { SectionTitle } from './SeasonGames';
+import { openGame } from '@/components/game/GameSheet';
+import { listIn } from '@/components/motion/Reveal';
 
 /**
  * "Around the league": pick a week, see every game as the original lower-third score bar (both clubs' colours and
@@ -12,21 +14,26 @@ import { SectionTitle } from './SeasonGames';
  * stadium's weather. From schedule.json's games (past) or the save's league games (live). Rules only.
  */
 
-const GameBar = ({ g, week, coach }: { g: RoundGame; week: number; coach: boolean }) => {
+const GameBar = ({ g, week, coach, gameId }: { g: RoundGame; week: number; coach: boolean; gameId?: string }) => {
   const played = g.awayScore !== undefined && g.homeScore !== undefined;
   const tie = played && g.awayScore === g.homeScore;
   return (
-    <ScoreBar
-      away={g.away}
-      home={g.home}
-      awayScore={g.awayScore}
-      homeScore={g.homeScore}
-      coach={coach}
-      upcoming={!played}
-      kicker={`Week ${week} · ${played ? `Final${tie ? ' · Tie' : ''}` : 'To play'}`}
-      aside={played ? <span className="tabular-nums">{g.awayScore! + g.homeScore!} combined</span> : g.weather ? <WeatherIcons w={g.weather} /> : null}
-      srText={played ? `${g.away} ${g.awayScore} at ${g.home} ${g.homeScore}` : `${g.away} at ${g.home}, to play`}
-    />
+    <li className={cn('sx-game', coach && 'is-coach')}>
+      <ScoreTile
+        gameId={gameId}
+        away={{ club: g.away, score: g.awayScore }}
+        home={{ club: g.home, score: g.homeScore }}
+        footer={played ? `WEEK ${week} · FINAL${tie ? ' · TIE' : ''}` : `WEEK ${week} · TO PLAY`}
+        onClick={gameId ? () => openGame(gameId) : undefined}
+      />
+      <div className="sx-game__meta">
+        {played ? (
+          <>
+            <span className="tabular-nums">{g.awayScore! + g.homeScore!} pts</span>
+          </>
+        ) : g.weather ? <WeatherIcons w={g.weather} /> : <span>{g.away} at {g.home}</span>}
+      </div>
+    </li>
   );
 };
 
@@ -37,12 +44,19 @@ const AroundTheLeague = ({ season }: { season: SeasonView }) => {
   const week = weeks.find((w) => w.week === pick) ?? weeks.find((w) => w.week === lastPlayed) ?? weeks[weeks.length - 1];
   if (!weeks.length || !week) return null;
   return (
-    <div className="space-y-2">
-      <SectionTitle icon={Globe2}>Around the league</SectionTitle>
-      <PillScroller<number> label="Week" value={week.week} onChange={setPick} options={weeks.map((w) => ({ value: w.week, label: `Week ${w.week}` }))} />
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="sx-block">
+      <SectionTitle kicker={`Week ${week.week}`} glyph={Radio} right={
+        <ArcadeToggle
+          label="Week"
+          size="sm"
+          value={week.week}
+          onChange={(v) => setPick(Number(v))}
+          options={weeks.map((w) => ({ value: w.week, label: String(w.week) }))}
+        />
+      }>Around the league</SectionTitle>
+      <ul ref={listIn} className="sx-games">
         {week.games.map((g) => (
-          <GameBar key={`${g.away}-${g.home}`} g={g} week={week.week} coach={[g.away, g.home].some((t) => t === season.coachTeam || t === season.coachAbbr)} />
+          <GameBar key={`${g.away}-${g.home}`} gameId={`${season.season}_${week.week}_${g.away}_${g.home}`} g={g} week={week.week} coach={[g.away, g.home].some((t) => t === season.coachTeam || t === season.coachAbbr)} />
         ))}
       </ul>
     </div>

@@ -1,5 +1,8 @@
+import '@/components/stats/visual/recordShelves.css';
+import { InfoTip } from '@/components/ui/InfoTip';
+import './gameRecords.css';
 import { useMemo, useState, type ReactNode } from 'react';
-import { CalendarX2, ListOrdered, Trophy } from 'lucide-react';
+import { CalendarX2, ListOrdered, Trophy, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GameRecord } from '@/utils/schedule';
 import type { LogGame, SeasonTableRow, SeasonView } from '@/utils/seasonLive';
@@ -8,6 +11,11 @@ import TeamLogo from '@/components/timeline/TeamLogo';
 import ClubStrip from '@/components/brand/ClubStrip';
 import { useHubRoute } from '@/components/stats/hub/hashRoute';
 import { BOARD_BG, FormPips, LampGrid, Rating, RESULT_TEXT, ResultChip, ScoreSide, color, isResult, lampText, rate, roundLabel, signed } from './seasonGamesUi';
+import { displayName } from '@/utils/displayName';
+import { SectionHeader, PixelIcon, clubVars } from '@/components/arcade';
+import type { CSSProperties } from 'react';
+import { openClubSeason } from '@/utils/clubSeason';
+import { listIn } from '@/components/motion/Reveal';
 
 /**
  * The Season page's backbone, the design that lived on the Timeline as "Season games": the coached club's
@@ -87,7 +95,7 @@ export const GameLog = ({ season }: { season: ScheduleSeason }) => {
       <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
         <ListOrdered className="h-4 w-4" aria-hidden /> Week by week
       </h3>
-      <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Regular season">
+      <ol ref={listIn} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Regular season">
         {regular.map((g) => (
           <GameRow key={`${g.week}-${g.round}`} g={g} coachTeam={season.coachTeam} />
         ))}
@@ -97,7 +105,7 @@ export const GameLog = ({ season }: { season: ScheduleSeason }) => {
           <h4 className="flex items-center gap-1.5 pt-1 text-xs font-bold uppercase tracking-widest text-[hsl(45_100%_60%)]">
             <Trophy className="h-3.5 w-3.5" aria-hidden /> Playoffs {r.playoffs && <span className="tabular-nums">({r.playoffs})</span>}
           </h4>
-          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Playoffs">
+          <ol ref={listIn} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Playoffs">
             {playoffs.map((g) => (
               <GameRow key={`${g.week}-${g.round}`} g={g} coachTeam={season.coachTeam} />
             ))}
@@ -114,10 +122,8 @@ type TableView = 'power' | 'standings';
 /** Phones show one column set at a time; wider screens show both. */
 type ColumnSet = 'stats' | 'form';
 
-export const SectionTitle = ({ icon: Icon, children }: { icon: typeof Trophy; children: ReactNode }) => (
-  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-    <Icon className="h-4 w-4" aria-hidden /> {children}
-  </h3>
+export const SectionTitle = ({ children, kicker, club, glyph, right }: { icon?: unknown; glyph?: LucideIcon; children: ReactNode; kicker?: ReactNode; club?: string | null; right?: ReactNode }) => (
+  <SectionHeader as="h3" title={children} kicker={kicker} club={club} icon={glyph} right={right} />
 );
 
 export const Toggle = <T extends string>({
@@ -155,7 +161,7 @@ export const Toggle = <T extends string>({
 const stickyCell = 'sticky left-0 z-[1] bg-card';
 const coachCellBg = { background: 'linear-gradient(hsl(var(--primary) / 0.15), hsl(var(--primary) / 0.15)), hsl(var(--card))' };
 
-const TeamCell = ({ row, coach }: { row: TableRow; coach: boolean }) => {
+const TeamCell = ({ row, coach, year }: { row: TableRow; coach: boolean; year?: string }) => {
   const openTeam = useOpenTeam();
   return (
   <th scope="row" className={cn(stickyCell, 'px-2 py-1.5 text-left font-medium')} style={coach ? coachCellBg : undefined}>
@@ -216,7 +222,7 @@ const PowerTable = ({ season, cols }: { season: ScheduleSeason; cols: ColumnSet 
   const rows = useMemo(() => [...season.table].sort((a, b) => a.power - b.power), [season]);
   const st = only('stats', cols);
   return (
-    <table className="w-full text-sm">
+    <table className="rv-pin w-full text-sm">
       <caption className="sr-only">Power rankings, {season.season}</caption>
       <thead>
         <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -237,7 +243,7 @@ const PowerTable = ({ season, cols }: { season: ScheduleSeason; cols: ColumnSet 
           return (
             <tr key={r.abbr} className={rowClass(coach)} aria-current={coach ? 'true' : undefined}>
               <td className={cn(num, 'font-display font-bold')}>{r.power}</td>
-              <TeamCell row={r} coach={coach} />
+              <TeamCell row={r} coach={coach} year={season.season} />
               <td className={cn(num, 'font-semibold', st)}>{r.powerScore.toFixed(1)}</td>
               <td className={num}>{`${r.w}-${r.l}-${r.t}`}</td>
               <td className={cn(num, diffInk(r.diff), st)}>{signed(r.diff)}</td>
@@ -259,7 +265,7 @@ const RatingBar = ({ value, label }: { value?: number; label: string }) =>
     <span className="inline-flex items-center justify-end gap-1.5" role="img" aria-label={`${label} ${value} of 10`}>
       <span aria-hidden>{value}</span>
       <span aria-hidden className="relative hidden h-1.5 w-8 overflow-hidden rounded-full bg-black/40 sm:inline-block">
-        <span className="absolute inset-y-0 left-0 rounded-full bg-[hsl(var(--gold))]" style={{ width: `${value * 10}%` }} />
+        <span className="absolute inset-y-0 left-0 rounded-full bg-[hsl(var(--gold))] mo-grow" style={{ width: `${value * 10}%` }} />
       </span>
     </span>
   );
@@ -283,7 +289,7 @@ const StandingsTable = ({ season, cols }: { season: ScheduleSeason; cols: Column
   const ratings = season.table.some((r) => r.off !== undefined);
   const form = season.table.some((r) => !!r.last5);
   return (
-    <table className="w-full text-sm">
+    <table className="rv-pin w-full text-sm">
       <caption className="sr-only">Standings by division, {season.season}</caption>
       <thead>
         <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -313,10 +319,10 @@ const StandingsTable = ({ season, cols }: { season: ScheduleSeason; cols: Column
         </tr>
       </thead>
       {divisions.map((d) => (
-        <tbody key={d.name}>
+        <tbody key={displayName(d.name)}>
           <tr className="border-t border-border/50 bg-secondary/30">
             <th scope="colgroup" colSpan={11} className="px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-              {d.name}
+              {displayName(d.name)}
             </th>
           </tr>
           {d.rows.map((r) => {
@@ -324,7 +330,7 @@ const StandingsTable = ({ season, cols }: { season: ScheduleSeason; cols: Column
             return (
               <tr key={r.abbr} className={rowClass(coach)} aria-current={coach ? 'true' : undefined}>
                 <td className={cn(num, 'text-muted-foreground')}>{r.divisionRank ?? '—'}</td>
-                <TeamCell row={r} coach={coach} />
+                <TeamCell row={r} coach={coach} year={season.season} />
                 <td className={cn(num, 'font-semibold')}>{`${r.w}-${r.l}-${r.t}`}</td>
                 {points ? (
                   <>
@@ -391,16 +397,19 @@ export const LeagueTable = ({ season }: { season: ScheduleSeason }) => {
         </div>
       </div>
       {live && (
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          Records and offense / defense ratings as they stand in the save, week {season.live?.week} of {season.live?.weeks}. Points, strength of schedule and the power score
-          arrive with the season's weekly scores.
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          Week {season.live?.week} of {season.live?.weeks}, as in the save
+          <InfoTip>Records and offense / defense ratings as they stand in the save. Points, strength of schedule and the power score arrive with the season's weekly scores.</InfoTip>
         </p>
       )}
       {view === 'power' && (
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          Power score = 100 × win % + 1.5 × point differential per game + 40 × (strength of schedule − 0.5), regular season
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          Power score, regular season
+          <InfoTip>
+            Power score = 100 × win % + 1.5 × point differential per game + 40 × (strength of schedule − 0.5), regular season
           only. Strength of schedule is the average final win % of the clubs faced. Form and splits are regular season;
           one-score games were decided by 8 or fewer.
+          </InfoTip>
         </p>
       )}
       <div className="max-h-[560px] overflow-auto rounded-lg border border-border/40" tabIndex={0} aria-label={`League table, ${view}`}>
@@ -415,53 +424,43 @@ export const LeagueTable = ({ season }: { season: ScheduleSeason }) => {
 const spot = (p?: { season?: string; week?: number; round?: string }) =>
   p ? [p.season, p.round ?? (p.week ? `Week ${p.week}` : '')].filter(Boolean).join(' ') : '';
 
-/** The all-time game records as scoreboard lower-thirds: lamp kicker and figure, the game as a broadcast score bar. */
-export const GameRecords = ({ records }: { records: GameRecord[] }) => {
+/** The all-time game records as plaques in the record book's look: the figure, the two clubs with their logos and score, where it happened. */
+export const GameRecords = ({ records, title = 'Game records' }: { records: GameRecord[]; title?: string }) => {
   if (!records.length) return null;
   return (
-    <div className="space-y-2">
-      <SectionTitle icon={Trophy}>Game records</SectionTitle>
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="sx-block">
+      <SectionTitle kicker="All-time">{title}</SectionTitle>
+      <ul className="sx-plaques sx-plaques--auto" aria-label="Game records">
         {records.map((rec) => {
           const r = rec as StreakRecord;
           const isGame = !!(r.away && r.home && r.awayScore !== undefined && r.homeScore !== undefined);
           const label = r.id === 'coach-win-streak' ? 'Longest winning streak' : r.label;
           const where = isGame ? spot(r) : [spot(r.from), r.to ? `to ${spot(r.to)}` : ''].filter(Boolean).join(' ');
+          const lead = isGame ? (r.awayScore! > r.homeScore! ? r.away : r.home) : r.team;
           return (
-            <li key={r.id} className="relative overflow-hidden rounded-lg border border-[hsl(var(--line)/0.7)] shadow-[0_6px_18px_hsl(228_60%_2%/0.35)]" style={{ background: BOARD_BG }}>
-              <LampGrid />
-              <div className="relative flex items-end justify-between gap-2 px-3 pb-1.5 pt-2">
-                <div className="min-w-0">
-                  <p className="truncate font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">{label}</p>
-                  <p className={cn('font-display text-3xl font-bold tabular-nums leading-none', lampText)}>
-                    {r.value}
-                    {r.id === 'coach-win-streak' && <span className="ml-1 text-sm text-muted-foreground">games</span>}
-                  </p>
-                </div>
-                {where && <span className="flex-shrink-0 text-right font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">{where}</span>}
-              </div>
+            <li key={r.id} className="sx-plaque" style={clubVars(lead) as CSSProperties} role="group" aria-label={`${label}: ${r.value}`}>
+              <span className="sx-plaque__k"><PixelIcon name="trophy" size={12} />{label}</span>
+              <span className="sx-plaque__v">
+                {r.value}
+                {r.id === 'coach-win-streak' && <small className="ml-1 text-xs font-normal text-muted-foreground">games</small>}
+              </span>
               {isGame ? (
-                <>
-                  <p className="sr-only">
-                    {r.away} {r.awayScore} at {r.home} {r.homeScore}
-                  </p>
-                  <div className="relative flex items-stretch" aria-hidden>
-                    <ScoreSide team={r.away!} score={r.awayScore} won={r.awayScore! > r.homeScore!} />
-                    <span className="flex items-center bg-black/60 px-1.5 font-pixel text-[9px] text-muted-foreground">@</span>
-                    <ScoreSide team={r.home!} score={r.homeScore} won={r.homeScore! > r.awayScore!} align="right" />
-                  </div>
-                </>
+                [{ t: r.away!, sc: r.awayScore!, o: r.homeScore! }, { t: r.home!, sc: r.homeScore!, o: r.awayScore! }].map((x) => (
+                  <span key={x.t} className={cn('sx-plaque__side', x.sc > x.o ? 'is-win' : 'is-lose')}>
+                    <TeamLogo team={x.t} decorative className="h-6 w-6 flex-shrink-0" />
+                    <span className="min-w-0 truncate">{x.t}</span>
+                    <b>{x.sc}</b>
+                  </span>
+                ))
               ) : (
                 r.team && (
-                  <div
-                    className="relative flex items-center gap-2 px-3 py-1.5"
-                    style={{ background: `linear-gradient(90deg, ${color(r.team, 0.5)}, ${color(r.team, 0.08)})` }}
-                  >
-                    <TeamLogo team={r.team} decorative className="h-6 w-6 flex-shrink-0 drop-shadow" />
-                    <span className="truncate text-sm font-semibold uppercase tracking-wide">{r.team}</span>
-                  </div>
+                  <span className="sx-plaque__side">
+                    <TeamLogo team={r.team} decorative className="h-6 w-6 flex-shrink-0" />
+                    <span className="min-w-0 truncate">{r.team}</span>
+                  </span>
                 )
               )}
+              {where && <span className="sx-plaque__sub">{where}</span>}
             </li>
           );
         })}

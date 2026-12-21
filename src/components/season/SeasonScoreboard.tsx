@@ -1,4 +1,5 @@
 import { Crown, Home, Plane, Scale, Star, Swords, Target, TrendingDown, TrendingUp, Zap } from 'lucide-react';
+import { InfoTip } from '@/components/ui/InfoTip';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { CoachGame, CoachGameBrief, ScheduleSeason } from '@/utils/schedule';
@@ -18,6 +19,7 @@ import {
   signedDec,
   stars,
 } from './seasonGamesUi';
+import CountUp, { CountText } from '@/components/brand/CountUp';
 
 /**
  * The coached club's season as a stadium scoreboard: W / L / T lamps, the season line, a results ribbon from
@@ -30,7 +32,7 @@ const shortRound = (g: CoachGame) => (g.playoff ? SHORT_ROUND[g.round] ?? g.roun
 const Lamp = ({ label, value }: { label: string; value: number }) => (
   <div className="flex min-w-[3.5rem] flex-col items-center rounded-md border border-[hsl(var(--line)/0.8)] bg-black/50 px-2 pb-1 pt-1.5 sm:min-w-[4.5rem]">
     <span className="font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">{label}</span>
-    <span className={cn('font-pixel text-3xl leading-none tabular-nums sm:text-4xl', lampText)}>{value}</span>
+    <span className={cn('font-pixel-art text-3xl leading-none tabular-nums sm:text-4xl', lampText)}><CountUp value={value} /></span>
   </div>
 );
 
@@ -64,7 +66,7 @@ const ResultsRibbon = ({ season }: { season: ScheduleSeason }) => {
               <span
                 aria-hidden
                 className={cn(
-                  'flex h-7 w-full items-center justify-center rounded-[3px] font-pixel text-[9px] text-[hsl(228_47%_7%)]',
+                  'flex h-7 w-full items-center justify-center rounded-[3px] font-pixel-art text-[9px] text-[hsl(228_47%_7%)]',
                   g?.playoff && 'ring-1 ring-[hsl(var(--gold))] ring-offset-1 ring-offset-black',
                   r === 'W' && 'h-8',
                 )}
@@ -160,7 +162,7 @@ export const SeasonScoreboard = ({ season, status, badge }: { season: ScheduleSe
           {lamps.map((s) => (
             <div key={s.label} className="min-w-0 rounded-md border border-[hsl(var(--line)/0.6)] bg-black/40 px-2 py-1.5">
               <dt className="truncate font-pixel text-[8px] uppercase tracking-wider text-muted-foreground sm:text-[9px]">{s.label}</dt>
-              <dd className={cn('font-display text-xl font-bold tabular-nums leading-tight', lampText)}>{s.value}</dd>
+              <dd className={cn('font-display text-xl font-bold tabular-nums leading-tight', lampText)}>{typeof s.value === 'number' ? <CountUp value={s.value} /> : <CountText text={String(s.value)} />}</dd>
             </div>
           ))}
         </dl>
@@ -196,7 +198,7 @@ const VsLeague = ({ label, club, league, team, better }: { label: string; club: 
             <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-black/40">
               <span
                 aria-hidden
-                className="absolute inset-y-0 left-0 rounded-full ring-1 ring-inset ring-white/15"
+                className="absolute inset-y-0 left-0 rounded-full mo-grow ring-1 ring-inset ring-white/15"
                 style={{ width: `${(b.v / max) * 100}%`, background: b.fill }}
               />
             </span>
@@ -301,7 +303,7 @@ export const ClubSplits = ({ season }: { season: ScheduleSeason }) => {
               <VsLeague label="Points per game" club={d.ppg} league={season.league.ppg} team={team} better="higher" />
               <VsLeague label="Allowed per game" club={d.papg} league={season.league.ppg} team={team} better="lower" />
             </dl>
-            <p className="mt-2 text-[11px] text-muted-foreground">Club figures include the playoffs; the league average is per club per regular-season game.</p>
+            <p className="mt-2 text-[11px] text-muted-foreground">Club figures include playoffs<InfoTip className="ml-1 align-middle">The league average is per club per regular-season game.</InfoTip></p>
           </Panel>
         )}
         {(d.avgOppOff != null || d.avgOppDef != null) && (
