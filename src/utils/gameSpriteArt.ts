@@ -221,9 +221,9 @@ const lum = ([r, g, b]: RGB) => {
 const contrast = (a: RGB, b: RGB) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 /** The club's number colour, or the first of its other colours that reads on the jersey (white on white takes navy). */
-const numberInk = (team: string): { ink: RGB; stem: RGB } => {
+export const numberInk = (team: string, onJersey?: RGB): { ink: RGB; stem: RGB } => {
   const { u } = kitColors(team);
-  const jersey = rgbOf(u.jersey);
+  const jersey = onJersey ?? rgbOf(u.jersey);
   const cands = [u.number, u.numberOutline, u.trim, u.pants, '#000000', '#ffffff'].map(rgbOf);
   const ink = cands.find((c) => contrast(c, jersey) >= 3) ?? cands[0];
   // rows 1-2 of each digit (the chest band's rows) take the number's shade, as the game draws them

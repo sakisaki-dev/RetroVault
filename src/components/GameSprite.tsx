@@ -108,12 +108,12 @@ const useTicker = (on: boolean, fps: number) => {
  * (config/bodyTypes.ts) pixel for pixel (gameKitPaint.ts processSprite, cached per file x club x body). Null until
  * ready; the plain file when there is nothing to do.
  */
-const useProcessed = (src: string | undefined, paint: string | undefined, rows: number, cols: number, cx: number, foot: number, near = true): string | null => {
+const useProcessed = (src: string | undefined, paint: string | undefined, rows: number, cols: number, cx: number, foot: number, near = true, number?: number, numberClub?: string, flip?: boolean): string | null => {
   const [out, setOut] = useState<{ key: string; url: string } | null>(null);
   // a failed load (a dropped request, a network blip, a decode error) tries again, a little later each time
   const [attempt, setAttempt] = useState(0);
-  const plain = !!src && !paint && !rows && !cols;
-  const key = src && !plain ? `${src}|${paint ?? ''}|${rows},${cols}|${cx},${foot}` : '';
+  const plain = !!src && !paint && !rows && !cols && number === undefined && !flip;
+  const key = src && !plain ? `${src}|${paint ?? ''}|${rows},${cols}|${cx},${foot}|${number ?? ''}|${number !== undefined ? numberClub ?? '' : ''}|${flip ? 'f' : ''}` : '';
   useEffect(() => {
     // not near the screen yet (a long list, a collapsed panel): its files are not asked for until it is
     if (!key || !near) return;
@@ -123,7 +123,7 @@ const useProcessed = (src: string | undefined, paint: string | undefined, rows: 
     import('@/utils/gameKitPaint')
       .then((m) => {
         if (!live) return undefined;
-        const h = m.processSpriteHeld(src!, { paint, rows, cols, cx, foot });
+        const h = m.processSpriteHeld(src!, { paint, rows, cols, cx, foot, number, numberClub, flip });
         release = h.release;
         return h.promise;
       })
@@ -136,7 +136,7 @@ const useProcessed = (src: string | undefined, paint: string | undefined, rows: 
       window.clearTimeout(retry);
       release?.();
     };
-  }, [key, near, src, paint, rows, cols, cx, foot, attempt]);
+  }, [key, near, src, paint, rows, cols, cx, foot, attempt, number, numberClub, flip]);
   if (plain) return src;
   return out && out.key === key ? out.url : null;
 };
@@ -177,7 +177,7 @@ const GameSprite = (props: GameSpriteProps) => {
   );
   const [boxRef, nearSeen] = useNearViewport();
   const near = !!props.eager || nearSeen;
-  const shaped = useProcessed(nfl?.src, nfl?.paint, nfl ? body.rows : 0, nfl ? body.cols : 0, nfl?.cx ?? 31.5, nfl?.foot ?? 58, near);
+  const shaped = useProcessed(nfl?.src, nfl?.paint, nfl ? body.rows : 0, nfl ? body.cols : 0, nfl?.cx ?? 31.5, nfl?.foot ?? 58, near, kind === 'figure' ? number : undefined, club ?? '', kind === 'figure' ? flip : false);
   // the sprite index is still loading: his box stands with its placeholder rather than collapsing
   const indexLoading = useSpritesLoading();
   const [loadedSrc, setLoadedSrc] = useState('');
@@ -206,6 +206,9 @@ const GameSprite = (props: GameSpriteProps) => {
   // a figure from the NFL save, a bust or a helmet faces the other way as a whole; a regular figure flips its own pixels
   // (its number is a separate layer that stays the right way round)
   const mirror: CSSProperties | undefined = flip ? { transform: 'scaleX(-1)' } : undefined;
+  // a real-sprite figure is flipped in its pixels (useProcessed), with his number drawn after, so it never needs the CSS mirror
+  const figureMirror = kind === 'figure' ? undefined : mirror;
+  const cxs = nfl ? (flip && kind === 'figure' ? 63 - nfl.cx : nfl.cx) : 0;
 
   const kitTag = (() => {
     if (!showKit || !nfl) return null;
@@ -242,7 +245,7 @@ const GameSprite = (props: GameSpriteProps) => {
       );
     }
     return (
-      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...mirror, ...style }}>
+      <span ref={boxRef} aria-hidden="true" data-unit={u} {...peekAttrs} className={cls} style={{ width: 64 * u, height: 64 * u, ...figureMirror, ...style }}>
         {!(src && loadedSrc === src) && <SpritePlaceholder still={!near} />}
         {src && (
           <img
@@ -255,7 +258,7 @@ const GameSprite = (props: GameSpriteProps) => {
             draggable={false}
             className="absolute max-w-none transition-opacity duration-150 ease-out"
             // centred on his legs and stood on the baseline, not on the canvas
-            style={px({ width: 64 * u, height: 64 * u, left: Math.round((32 - nfl.cx) * u), top: (BASELINE - 1 - nfl.foot) * u, opacity: loadedSrc === src ? 1 : 0 })}
+            style={px({ width: 64 * u, height: 64 * u, left: Math.round((32 - cxs) * u), top: (BASELINE - 1 - nfl.foot) * u, opacity: loadedSrc === src ? 1 : 0 })}
           />
         )}
         {tag}
