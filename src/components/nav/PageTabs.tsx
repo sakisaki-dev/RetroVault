@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { poseThumb } from '@/utils/swipeSlide';
 import './pageTabs.css';
 
 /*
@@ -35,6 +36,7 @@ export const PageTabs = <T extends string>({ tabs, value, onChange, label, onPre
   const thumb = useRef<HTMLSpanElement | null>(null);
   const nav = useRef<HTMLElement | null>(null);
   const placed = useRef(false);
+  const navW = useRef(0);
   const cur = Math.max(0, tabs.findIndex((t) => t.value === value));
   useLayoutEffect(() => {
     const place = () => {
@@ -42,9 +44,30 @@ export const PageTabs = <T extends string>({ tabs, value, onChange, label, onPre
       const th = thumb.current;
       if (!b || !th) return;
       if (!placed.current) th.style.transition = 'none'; // no slide in from the left edge on mount
-      th.style.width = `${b.offsetWidth}px`;
+      // UX audit 3.9: the pill keeps one layout width (the tab's, re-taken when the bar resizes) and scaleX does the rest,
+      // so a tap never animates `width`. It is an empty element, so scaling distorts nothing but its 6px corners.
+      const base = parseFloat(th.dataset.bw || '');
+      const resized = !(base > 0) || navW.current !== nav.current?.offsetWidth;
+      if (resized) {
+        th.style.transition = 'none';
+        th.dataset.bw = String(b.offsetWidth);
+        th.style.width = `${b.offsetWidth}px`;
+        navW.current = nav.current?.offsetWidth ?? 0;
+      }
       th.style.height = `${b.offsetHeight}px`;
-      th.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+      // The tab's place in the list, summed up its offsetParent chain: while the items animate in, WebKit makes each <li>
+      // the tab's offsetParent, and a bare offsetLeft read 0 (the pill sat on the first tab after a direct link)
+      let x = 0;
+      let y = 0;
+      for (let e: HTMLElement | null = b; e && e !== b.parentElement?.parentElement; e = e.offsetParent as HTMLElement | null) {
+        x += e.offsetLeft;
+        y += e.offsetTop;
+      }
+      poseThumb(th, x, y, b.offsetWidth);
+      if (resized && placed.current) {
+        void th.offsetWidth;
+        th.style.transition = '';
+      }
       th.style.opacity = '1';
       if (!placed.current) {
         void th.offsetWidth;
@@ -53,10 +76,24 @@ export const PageTabs = <T extends string>({ tabs, value, onChange, label, onPre
       }
     };
     place();
-    if (typeof ResizeObserver === 'undefined' || !nav.current) return;
+    // Opened straight on a later tab (a link, a reload, Back), the bar can be measured before it is laid out (every tab
+    // at 0) and the pill stayed on the first tab. Place it again once layout and the web fonts have settled.
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(place);
+    });
+    let live = true;
+    document.fonts?.ready.then(() => live && place());
+    if (typeof ResizeObserver === 'undefined' || !nav.current) return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+    };
     const ro = new ResizeObserver(place);
     ro.observe(nav.current);
-    return () => ro.disconnect();
+    return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [cur, tabs.length]);
   return (
     <nav ref={nav} aria-label={label} data-swipe-nav className={cn('pt min-w-0 flex-1', className)}>
@@ -89,7 +126,7 @@ export const PageTabs = <T extends string>({ tabs, value, onChange, label, onPre
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                     e.preventDefault();
-                    onChange(t.value);
+                                    onChange(t.value);
                   }}
                   className={cls}
                 >

@@ -220,7 +220,7 @@ export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordB
             };
           });
   const chip = (on: boolean) =>
-    cn('rounded-full border px-3 py-1 font-display text-xs font-bold uppercase tracking-wide', on ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground');
+    cn('flex-1 rounded-full border px-3 py-1.5 text-center font-display text-xs font-bold uppercase tracking-wide', on ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground');
   return (
     <section id="record-book" aria-labelledby="record-book-title" className="scroll-mt-20 space-y-3">
       <h2 id="record-book-title" className="section-title text-2xl">
@@ -241,7 +241,7 @@ export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordB
         games played for Skura&apos;s club: gold when it is still the best anywhere, red when someone in the league has beaten it. Career strips run
         from #5 to the record. Seasons cover every season since {clubFile?.seasonsFrom ?? 'the first snapshot'} for the players tracked then.
       </SectionIntro>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Career or season records">
+      <div className="flex gap-2" role="group" aria-label="Career or season records">
         <button type="button" className={chip(scope === 'career')} aria-pressed={scope === 'career'} onClick={() => setScope('career')}>
           Career
         </button>
