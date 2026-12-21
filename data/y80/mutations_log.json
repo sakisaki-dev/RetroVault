@@ -1868,6 +1868,15 @@
     "story": 4
    },
    "changed": 4
+  },
+  {
+   "id": "2026-12-21-save-y98-careers",
+   "dir": "data/uploads/2026-12-21-save-y98-careers",
+   "applied_at": "2026-12-21T13:52:44-08:00",
+   "mutations": {
+    "stats": 1
+   },
+   "changed": 1
   }
  ]
 }

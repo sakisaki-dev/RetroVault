@@ -1,7 +1,7 @@
 {
- "_about": "Each player's career clock read from the game's save (scripts/save_read.py --careers), written only by a save.careers upload mutation and replaced whole by each: born (age in season Y = Y - born), delay (retirement delays), signed (the season of the coach's last transaction with him: signed, re-signed or traded either way), club (his last club), left (retired or cut) and, for a retiree, last_games (his final season's games), ages (every age a save recorded, by season: the game sometimes holds a veteran's age, so born is the earliest season any save implies). scripts/infer_stints.py uses them as hard limits on each career. Never hand-edit.",
+ "_about": "Each player's career clock read from the game's save (scripts/save_read.py --careers), written only by a save.careers upload mutation and replaced whole by each: born (age in season Y = Y - born), delay (retirement delays), signed (the season of the coach's last transaction with him: signed, re-signed or traded either way), club (his last club), left (retired or cut) and, for a retiree, last_games (his final season's games), number (his jersey number), ages (every age a save recorded, by season: the game sometimes holds a veteran's age, so born is the earliest season any save implies). scripts/infer_stints.py uses them as hard limits on each career. Never hand-edit.",
  "id": "Y98",
- "upload": "2026-11-21-save-y98-careers",
+ "upload": "2026-12-21-save-y98-careers",
  "players": {
   "DB:A.T. Hoyer": {
    "born": 62,
@@ -474,7 +474,8 @@
    },
    "signed": 9,
    "club": "Dolphins",
-   "left": "retired"
+   "left": "retired",
+   "number": 1
   },
   "DB:Stephen Suh": {
    "born": 73,
@@ -1319,7 +1320,8 @@
    },
    "signed": 3,
    "club": "Vikings",
-   "left": "retired"
+   "left": "retired",
+   "number": 32
   },
   "LB:Phil Otton": {
    "born": 77,
@@ -2008,7 +2010,8 @@
    },
    "signed": 3,
    "club": "Vikings",
-   "left": "retired"
+   "left": "retired",
+   "number": 10
   },
   "QB:Dustin Milton": {
    "born": 56,
@@ -2091,7 +2094,8 @@
     "98": 121
    },
    "club": "Commanders",
-   "left": "retired"
+   "left": "retired",
+   "number": 5
   },
   "QB:Jimmy Tillery": {
    "born": 63,
@@ -2187,7 +2191,8 @@
    },
    "signed": 12,
    "club": "Packers",
-   "left": "retired"
+   "left": "retired",
+   "number": 8
   },
   "QB:Lukas Samuels": {
    "born": 72,
@@ -2488,7 +2493,8 @@
    },
    "signed": 11,
    "club": "Chargers",
-   "left": "retired"
+   "left": "retired",
+   "number": 20
   },
   "RB:Brendan Parham": {
    "born": 65,
@@ -2674,7 +2680,8 @@
    },
    "signed": 8,
    "club": "Dolphins",
-   "left": "retired"
+   "left": "retired",
+   "number": 0
   },
   "RB:Jay-Tee Dafney": {
    "born": 64,
@@ -3482,7 +3489,8 @@
    },
    "signed": 7,
    "club": "Dolphins",
-   "left": "retired"
+   "left": "retired",
+   "number": 85
   },
   "TE:Morgan Saltes": {
    "born": 63,
@@ -3920,7 +3928,8 @@
    },
    "signed": 7,
    "club": "Dolphins",
-   "left": "retired"
+   "left": "retired",
+   "number": 88
   },
   "WR:Clark Borom": {
    "born": 60,
@@ -4106,7 +4115,8 @@
    },
    "signed": 3,
    "club": "Vikings",
-   "left": "retired"
+   "left": "retired",
+   "number": 1
   },
   "WR:Kai Toure": {
    "born": 67,
