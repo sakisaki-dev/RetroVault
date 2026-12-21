@@ -11,6 +11,7 @@ import { Choice, FilterGroup, FilterSheet } from '@/components/controls';
 import { cn } from '@/lib/utils';
 import GameSprite from '../GameSprite';
 import { statureScale, useGameSprites } from '@/utils/gameSprites';
+import CountUp from '@/components/brand/CountUp';
 
 export interface GalleryItem {
   member: HofMember;
@@ -167,7 +168,7 @@ const HofGallery = ({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <HallHeading id="hof-gallery-title" kicker="The gallery" title="Every bust" className="mb-0" />
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {shown.length} of {items.length}
+          <CountUp value={shown.length} /> of {items.length}
           {classLabel ? ` · ${classLabel}` : ''}
         </p>
       </div>
@@ -214,7 +215,7 @@ const HofGallery = ({
       </div>
 
       {shown.length ? (
-        <ul className="grid grid-cols-2 gap-x-2.5 gap-y-4 pt-1 sm:grid-cols-3 sm:gap-x-3 sm:gap-y-5 lg:grid-cols-4 xl:grid-cols-5">
+        <ul key={`${pos}|${club}|${sort}|${classFilter}`} className="grid grid-cols-2 gap-x-2.5 gap-y-4 pt-1 sm:grid-cols-3 sm:gap-x-3 sm:gap-y-5 lg:grid-cols-4 xl:grid-cols-5">
           {shown.map((item, i) => (
             <li key={item.member.key} className="hof-reveal min-w-0" style={{ ['--i' as string]: Math.min(i, 20) }}>
               <GalleryTile item={item} index={i % 9} years={yearsOf(extras.stints[normalizeName(item.member.name)])} onOpen={onOpen} />
