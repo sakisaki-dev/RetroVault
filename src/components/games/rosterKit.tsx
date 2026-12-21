@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import AutoLogo from '@/components/brand/AutoLogo';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import { cn } from '@/lib/utils';
 import InLeague from '@/components/InLeague';
@@ -68,7 +69,7 @@ const splitName = (name: string) => {
 
 const Logo = ({ team, className }: { team: NFLTeam | null; className?: string }) =>
   team ? (
-    <img
+    <AutoLogo
       src={team.logoUrl}
       alt=""
       aria-hidden="true"
