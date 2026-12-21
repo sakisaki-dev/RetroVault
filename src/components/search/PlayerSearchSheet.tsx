@@ -10,6 +10,8 @@ import { bannerTeamOf, usePlayerExtras } from '@/utils/playerExtras';
 import { findNFLTeam, type NFLTeam } from '@/utils/nflTeams';
 import { clubsScore, searchTeams } from '@/utils/teamSearch';
 import { buildSearchIndex, keyOfPlayer, pushRecent, readRecent, searchPlayers, searchPlayersScored } from '@/utils/playerSearch';
+import { pushOverlay } from '@/utils/overlayHistory';
+import { displayName, firstAndLast } from '@/utils/displayName';
 import { useSwipeToDismiss } from '@/hooks/useSwipeToDismiss';
 import { warmPlayerCard } from '@/components/player/warmPlayerCard';
 import { PEEK_ACTION_EVENT, peekProps } from '@/components/peek/peekProps';
@@ -29,11 +31,17 @@ let sheetLocks = 0;
  * React's close render froze the shrink partway ("the search bar stutters stopping halfway", owner, 2026-12-12, on the
  * Home Screen app). A transform/opacity animation with literal keyframes runs on the GPU and keeps going through both.
  */
-const MORPH_EASE = 'cubic-bezier(0.3, 0.1, 0.1, 1)';
+// UX audit 3.3: the old curve (0.3,0.1,0.1,1) crawled through its first ~100 ms, so the morph looked late; this is
+// the strong ease-out of --ease-drawer (literal: WAAPI keyframes take plain values)
+const MORPH_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const pillTransform = (root: HTMLElement) => {
   const v = (k: string, d: string) => root.style.getPropertyValue(k).trim() || d;
   return `translate3d(${v('--m-x', '0px')}, ${v('--m-y', '100vh')}, 0) scale(${v('--m-sx', '1')}, ${v('--m-sy', '0.06')})`;
 };
+/** The close is quicker than the open and leaves on a steeper curve: no long soft tail (owner: "make the closing ... the
+ *  search faster quicker and smoother"). Keep in step with searchSheet.css (pill hand-off, backdrop). */
+const CLOSE_MS = 200;
+const CLOSE_EASE = 'cubic-bezier(0.3, 0, 0.2, 1)';
 const outAnims = new WeakMap<HTMLElement, Animation>();
 /** Typing pause after which the results move (a dimmed list until then) */
 const SETTLE_MS = 240;
@@ -51,8 +59,8 @@ const playOut = (root: HTMLElement | null): Animation | null => {
   root.style.pointerEvents = 'none';
   document.documentElement.dataset.searchClosing = kb ? 'kb' : '';
   const a = kb
-    ? m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: 260, easing: MORPH_EASE, fill: 'forwards' })
-    : m.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: pillTransform(root), opacity: 0 }], { duration: 440, easing: MORPH_EASE, fill: 'forwards' });
+    ? m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: CLOSE_MS, easing: CLOSE_EASE, fill: 'forwards' })
+    : m.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: pillTransform(root), opacity: 0 }], { duration: CLOSE_MS, easing: CLOSE_EASE, fill: 'forwards' });
   outAnims.set(m, a);
   return a;
 };
@@ -110,12 +118,18 @@ export interface PlayerSearchSheetProps {
   footer?: ReactNode;
   /** Clubs matching the query lead the results (the header search); picking one calls this */
   onPickTeam?: (team: NFLTeam) => void;
+  /**
+   * Warm-up: rendered once while closed and invisible (the host does it after the page has been quiet), with none of the
+   * open's side effects (no lock, animation, focus or Back entry), so the first real tap finds the code compiled, the
+   * fonts laid out and the suggestions' rows built. Never together with `open`.
+   */
+  warm?: boolean;
 }
 
 const teamVars = (team?: string): CSSProperties => {
   const t = findNFLTeam(team);
   return {
-    '--ss-1': t ? `hsl(${t.primaryColor})` : 'hsl(var(--line))',
+    '--ss-1': t ? `hsl(${t.primaryColor})` : 'hsl(var(--gold))',
     '--ss-2': t ? `hsl(${t.secondaryColor})` : 'hsl(var(--muted-foreground))',
   } as CSSProperties;
 };
@@ -135,10 +149,7 @@ const RowSprite = ({ p }: { p: Player }) => {
   return on ? <GameSprite player={p} kind="figure" size="s" legend={p.isRealLegend} /> : null;
 };
 
-const splitName = (name: string) => {
-  const i = name.indexOf(' ');
-  return i < 0 ? { first: '', last: name } : { first: name.slice(0, i), last: name.slice(i + 1) };
-};
+const splitName = (rawName: string) => firstAndLast(rawName);
 
 interface RowProps {
   player: Player;
@@ -166,7 +177,7 @@ const Row = memo(({ player: p, number, ovr, grade, showActive, peek, first, sele
         aria-current={selected ? 'true' : undefined}
         onPointerDown={() => warmPlayerCard(p)}
         onClick={() => onPick(p)}
-        aria-label={`${p.name}, ${p.position}${team ? `, ${team.fullName}` : ''}${ovr != null ? `, ${ovrLabelOf(p)} ${ovr}` : ''}`}
+        aria-label={`${displayName(p.name)}, ${p.position}${team ? `, ${team.fullName}` : ''}${ovr != null ? `, ${ovrLabelOf(p)} ${ovr}` : ''}`}
         {...(peek ? peekProps(p) : {})}
       >
         <span className="ss-logo" aria-hidden="true">
@@ -240,18 +251,27 @@ interface ListProps {
  * a row that was already there and moved glides from its old spot to the new one, and rows that are new drop in one
  * after another (the first ones after the window has grown, on open). Transform and opacity animations only (WAAPI),
  * keyed by data-k; offsetTop ignores transforms, so an animation in flight never skews the next measure.
+ * The desktop search (QuickPlayerSearch) uses it too, on cmdk items keyed by data-value, with a shorter open delay.
  */
-const usePlaces = (box: { current: HTMLElement | null }) => {
+export const usePlaces = (
+  box: { current: HTMLElement | null },
+  { sel = 'li[data-k]', keyOf = (li: HTMLElement) => li.dataset.k ?? '', openDelay = 100 }: { sel?: string; keyOf?: (el: HTMLElement) => string; openDelay?: number } = {},
+) => {
   const prev = useRef<Map<string, number> | null>(null);
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
+    // Gone (a closed dialog): the next open cascades in again
+    if (!el) {
+      prev.current = null;
+      return;
+    }
     const now = new Map<string, number>();
     const calm = reducedMotion();
     const opening = prev.current == null;
     let fresh = 0;
-    el.querySelectorAll<HTMLElement>('li[data-k]').forEach((li) => {
-      const k = li.dataset.k!;
+    el.querySelectorAll<HTMLElement>(sel).forEach((li) => {
+      const k = keyOf(li);
+      if (!k) return;
       const top = li.offsetTop;
       now.set(k, top);
       if (calm || typeof li.animate !== 'function') return;
@@ -261,11 +281,12 @@ const usePlaces = (box: { current: HTMLElement | null }) => {
         // On open the rows still drop in one after another; after that a newcomer just fades in while the rows that
         // stay glide (owner picked "Pause, then glide", 2026-12-14: results "flying in all the time" was distracting)
         if (opening) {
-          if (i < 14)
+          // UX audit 3.3: 30 ms apart, the first six only (was 55 ms apart, 14 rows: the last landed at +1.4 s)
+          if (i < 6)
             li.animate([{ opacity: 0, transform: 'translate3d(0, -12px, 0)' }, { opacity: 1, transform: 'none' }], {
-              duration: 420,
-              delay: 320 + i * 55,
-              easing: 'cubic-bezier(0.3, 0.1, 0.1, 1)',
+              duration: 220,
+              delay: openDelay + i * 30,
+              easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
               fill: 'backwards',
             });
         } else li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 90, easing: 'ease-out', fill: 'backwards' });
@@ -409,7 +430,10 @@ const PlayerSearchSheet = (props: PlayerSearchSheetProps) => {
   const [shown, setShown] = useState(props.open);
   if (props.open && !shown) setShown(true);
   if (!shown) return null;
-  return <Sheet {...props} onGone={() => setShown(false)} />;
+  const warm = !!props.warm && !props.open && !shown;
+  if (!shown && !warm) return null;
+  // Keyed: the warm copy is dropped and the real one mounted fresh (all its mount effects run) the moment it opens
+  return <Sheet key={warm ? 'warm' : 'live'} {...props} warm={warm} onGone={() => setShown(false)} />;
 };
 
 const Sheet = ({
@@ -426,6 +450,7 @@ const Sheet = ({
   selectedKey,
   footer,
   onPickTeam,
+  warm,
   onGone,
 }: PlayerSearchSheetProps & { onGone: () => void }) => {
   const [query, setQuery] = useState('');
@@ -437,7 +462,7 @@ const Sheet = ({
   // (owner's recording, 2026-12-05). The screen's own height never changes.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || warm) return;
     const H = Math.round(Math.max(window.screen?.height ?? 0, window.innerHeight));
     const W = window.innerWidth;
     root.style.setProperty('--ss-travel', `${H + 40}px`);
@@ -452,7 +477,7 @@ const Sheet = ({
     root.style.setProperty('--m-sy', `${(r.height / H).toFixed(4)}`);
     const m = root.querySelector<HTMLElement>('.ss-morph');
     if (m && typeof m.animate === 'function' && !reducedMotion()) {
-      const a = m.animate([{ transform: pillTransform(root) }, { transform: 'none' }], { duration: 560, easing: MORPH_EASE, fill: 'backwards' });
+      const a = m.animate([{ transform: pillTransform(root) }, { transform: 'none' }], { duration: 400, easing: MORPH_EASE, fill: 'backwards' });
       a.finished.then(() => setReady(true), () => {});
     }
     const html = document.documentElement;
@@ -497,7 +522,34 @@ const Sheet = ({
     // so it never holds the first frames of the shrink
     requestAnimationFrame(() => startTransition(() => closeRef.current()));
   }).current;
-  const swipeRef = useSwipeToDismiss<HTMLDivElement>({ onDismiss: () => closeRef.current(), enabled: open, backdrop: () => backdropRef.current });
+  // Swiped away: the sheet and its dim have already left with the finger, so the page is itself again in this frame
+  // (taps, the scroll lock, the pill), and React's close follows in a transition. Waiting on that render kept the page
+  // dark and frozen for a beat after the sheet had gone (owner: the search "dragging down has it stop halfway")
+  const swipeRef = useSwipeToDismiss<HTMLDivElement>({
+    onDismiss: () => {
+      const r = rootRef.current;
+      if (r) {
+        r.style.pointerEvents = 'none';
+        r.style.visibility = 'hidden';
+      }
+      document.documentElement.dataset.searchClosing = '';
+      unlock();
+      requestAnimationFrame(() => startTransition(() => closeRef.current()));
+    },
+    enabled: open,
+    backdrop: () => backdropRef.current,
+    // The window's surface (.ss-morph) is the whole screen tall while the panel ends at the keyboard: slide over the
+    // surface's height, or its lower part stayed on screen until the sheet was hidden (the swipe "stops halfway")
+    extent: () => rootRef.current?.querySelector<HTMLElement>('.ss-morph')?.offsetHeight ?? 0,
+    // Released to close: the keyboard drops now, alongside the slide out, not after it. The sheet keeps its size while it
+    // leaves, and the pill fades back in with it.
+    onRelease: () => {
+      const r = rootRef.current;
+      if (r) r.dataset.leaving = '';
+      document.documentElement.dataset.searchClosing = '';
+      inputRef.current?.blur();
+    },
+  });
 
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
@@ -517,7 +569,7 @@ const Sheet = ({
   }, [open]);
 
   useEffect(() => {
-    if (ready) return;
+    if (ready || warm) return;
     const panel = panelRef.current;
     const done = () => setReady(true);
     const t = window.setTimeout(done, 620);
@@ -543,7 +595,7 @@ const Sheet = ({
     const apply = () => {
       raf = 0;
       // Closing: keep the size it has. Refitting while the keyboard drops grew the sheet under its own slide down
-      if (el.dataset.state === 'closed') return;
+      if (el.dataset.state === 'closed' || 'leaving' in el.dataset) return;
       // Keyboard up: the close fades in place instead of shrinking down under the keyboard as it drops
       const kb = window.innerHeight - vv.height > 120;
       if (kb !== ('kb' in el.dataset)) {
@@ -580,6 +632,7 @@ const Sheet = ({
     }
   }).current;
   useEffect(() => {
+    if (warm) return;
     sheetLocks += 1;
     lockHeld.current = true;
     document.documentElement.style.overflow = 'hidden';
@@ -594,6 +647,7 @@ const Sheet = ({
     if (!r) return;
     r.style.pointerEvents = '';
     r.style.visibility = '';
+    delete r.dataset.leaving;
     const m = r.querySelector<HTMLElement>('.ss-morph');
     const out = m ? outAnims.get(m) : undefined;
     if (m && out) {
@@ -609,6 +663,12 @@ const Sheet = ({
     }
   }, [open]);
 
+  // Phones: the system Back (the edge swipe) closes the sheet like Cancel, as every other sheet does
+  useEffect(() => {
+    if (!open) return;
+    return pushOverlay(close);
+  }, [open]);
+
   // A quick-look action (open card, Deep Dive...) takes over: close
   useEffect(() => {
     const on = () => closeRef.current();
@@ -618,7 +678,7 @@ const Sheet = ({
 
   // Closing: slide away (or, after a swipe, just go: the swipe already moved it out)
   useEffect(() => {
-    if (open) return;
+    if (open || warm) return;
     inputRef.current?.blur();
     const panel = panelRef.current;
     if (!panel || panel.dataset.swiped !== undefined || reducedMotion()) {
@@ -682,7 +742,13 @@ const Sheet = ({
   }, [query, deferredQuery, pos]);
 
   return (
-    <div ref={rootRef} className="ss-root" data-state={open ? 'open' : 'closed'}>
+    <div
+      ref={rootRef}
+      className="ss-root"
+      data-state={open ? 'open' : 'closed'}
+      // The warm copy: laid out (fonts, rows) but never painted, never tappable, hidden from assistive tech
+      {...(warm ? { 'aria-hidden': true, style: { visibility: 'hidden', pointerEvents: 'none' } as CSSProperties } : null)}
+    >
       <div ref={backdropRef} className="ss-backdrop" aria-hidden="true" />
       <div
         ref={(n) => {

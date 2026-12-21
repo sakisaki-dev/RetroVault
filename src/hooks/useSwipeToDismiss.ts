@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type Ref } from 'react';
+import { tick } from '@/utils/haptics';
 import { dur, ease, isMobileMotion } from '@/utils/motion';
 import { reducedMotion } from '@/utils/motion';
 
@@ -36,6 +37,14 @@ export interface SwipeOptions {
    * exit from there) instead of sliding it the rest of the way out first
    */
   handoff?: boolean;
+  /** The release has decided to close: runs before the slide out starts (drop a keyboard so it leaves with the sheet) */
+  onRelease?: () => void;
+  /**
+   * How far the element's drawing reaches below its own top, when that is more than its box (the search sheet's surface
+   * is the whole screen tall while its box ends at the keyboard). The slide out and the backdrop's fade run over this
+   * distance, so nothing of it is left on screen when the glide ends.
+   */
+  extent?: () => number;
 }
 
 const CLOSE_FRACTION = 0.28; // of the element's visible height
@@ -61,10 +70,10 @@ const scrolledDown = (el: HTMLElement) => {
   return oy === 'auto' || oy === 'scroll' || oy === 'overlay';
 };
 
-export const useSwipeToDismiss = <T extends HTMLElement>({ onDismiss, enabled = true, down = true, right = false, backdrop, reveal, handoff = false }: SwipeOptions) => {
+export const useSwipeToDismiss = <T extends HTMLElement>({ onDismiss, enabled = true, down = true, right = false, backdrop, reveal, handoff = false, onRelease, extent }: SwipeOptions) => {
   const [el, setEl] = useState<T | null>(null);
-  const opts = useRef({ onDismiss, backdrop, reveal, handoff });
-  opts.current = { onDismiss, backdrop, reveal, handoff };
+  const opts = useRef({ onDismiss, backdrop, reveal, handoff, onRelease, extent });
+  opts.current = { onDismiss, backdrop, reveal, handoff, onRelease, extent };
 
   useEffect(() => {
     if (!el || !enabled) return;
@@ -198,7 +207,7 @@ export const useSwipeToDismiss = <T extends HTMLElement>({ onDismiss, enabled = 
       vel = 0;
       velX = 0;
       const r = el.getBoundingClientRect();
-      height = Math.min(r.height, window.innerHeight) || 1;
+      height = Math.max(Math.min(r.height, window.innerHeight), opts.current.extent?.() ?? 0) || 1;
       width = Math.min(r.width, window.innerWidth) || 1;
       still = reducedMotion();
       state = 'pending';
@@ -271,6 +280,8 @@ export const useSwipeToDismiss = <T extends HTMLElement>({ onDismiss, enabled = 
       // Tells the dialog's exit to fade from here rather than replay its own slide (index.css, .dlg-anim)
       el.dataset.swiped = '';
       leaving = true;
+      tick();
+      opts.current.onRelease?.();
       if (still) {
         reset();
         opts.current.onDismiss();

@@ -68,3 +68,20 @@ export const useQuiet = (): boolean => {
   useEffect(() => whenQuiet(() => setQuiet(true)), []);
   return quiet;
 };
+
+/**
+ * True for one window once the page has been quiet, then false for good: a host renders its hidden warm copy during it
+ * (the search sheet: PlayerSearchSheet `warm`, the desktop dialog's grades), so the first tap finds everything compiled,
+ * laid out and graded. The window stays open a moment so the grades built in it have landed before it closes.
+ */
+export const useWarmWindow = (): boolean => {
+  const [on, setOn] = useState(false);
+  const [over, setOver] = useState(false);
+  useEffect(() => whenQuiet(() => setOn(true)), []);
+  useEffect(() => {
+    if (!on) return;
+    const t = window.setTimeout(() => setOver(true), 1200);
+    return () => window.clearTimeout(t);
+  }, [on]);
+  return on && !over;
+};
