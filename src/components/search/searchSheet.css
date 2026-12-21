@@ -23,10 +23,12 @@
   bottom: auto;
   height: var(--m-h, 100vh);
   background: rgb(4 7 18 / 0.7);
-  animation: ssheet-fade var(--dur-sheet-open) var(--ease-out) both;
+  /* backwards, not both: a held fill would pin the dim at full, over the swipe's own fade (useSwipeToDismiss writes the
+     opacity inline as the sheet follows the finger), so the page stayed dark until the unmount and then popped back */
+  animation: ssheet-fade var(--dur-sheet-open) var(--ease-out) backwards;
 }
 .ss-root[data-state='closed'] .ss-backdrop {
-  animation: ssheet-fade-out 300ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: ssheet-fade-out 200ms cubic-bezier(0.3, 0, 0.2, 1) both;
 }
 
 .ss-panel {
@@ -58,13 +60,15 @@
 .ss-top,
 .ss-scroll {
   position: relative;
-  animation: ssheet-content-in 360ms cubic-bezier(0.25, 0.1, 0.25, 1) 200ms both;
+  /* UX audit 3.3: content starts at 60 ms (was held 200 ms behind the morph) */
+  animation: ssheet-content-in 260ms cubic-bezier(0.32, 0.72, 0, 1) 60ms both;
 }
 .ss-root[data-state='closed'] :is(.ss-top, .ss-scroll) {
-  animation: ssheet-content-out 100ms ease-in both;
+  /* UX audit 3.10: exit curve eases out (duration untouched) */
+  animation: ssheet-content-out 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* Closed with the keyboard up: the window fades where it is while the keyboard drops (shrinking into the pill sent it
-   down behind the keyboard, which read as stopping halfway); the fade itself is a Web Animation */
+/* Closed with the keyboard up: the window fades where it is while the keyboard drops. Shrinking into the pill sent it
+   down behind the keyboard, which read as stopping halfway and then going on */
 .ss-root[data-state='closed'][data-kb] .ss-morph {
   transform-origin: 50% 40%;
 }
@@ -76,15 +80,15 @@
 html[data-search-open] .bnav__search {
   opacity: 0;
 }
-/* Closing: the pill fades back in as the surface fades into it (the last ~40% of the 440 ms shrink), so the hand-off
+/* Closing: the pill fades back in as the surface fades into it (the last ~40% of the 260 ms shrink; UX audit 3.3), so the hand-off
    happens on the compositor instead of waiting for React to unmount the window */
 html[data-search-open][data-search-closing] .bnav__search {
   opacity: 1;
-  transition: opacity 180ms ease-out 260ms;
+  transition: opacity 110ms ease-out 90ms;
 }
 /* the keyboard-up close is a 260 ms fade in place: the pill comes back alongside it */
 html[data-search-open][data-search-closing='kb'] .bnav__search {
-  transition-delay: 80ms;
+  transition-delay: 60ms;
 }
 @keyframes ssheet-content-in {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
@@ -244,8 +248,12 @@ html[data-search-open][data-search-closing='kb'] .bnav__search {
   padding: 0;
   list-style: none;
 }
+/* A flex item's min-width is auto: one row's nowrap content (sprite + name + badges) pushed its li past the list at 320 px
+   and the scroller cut the row's right edge. Rows may shrink; their text truncates. */
+.ss-list > li { min-width: 0; }
 /* Rows never fade in: the list is simply there, as typed. No content-visibility: on iOS it held the scroll while each
    row was drawn as it came in (freezes mid-scroll in the owner's recording) */
+.ss-row, .ss-team { --ss-1: hsl(var(--gold)); min-width: 0; }
 .ss-row {
   position: relative;
   display: flex;
@@ -451,13 +459,14 @@ html[data-search-open][data-search-closing='kb'] .bnav__search {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* No `from`: a backdrop already faded by a swipe goes on from where it is */
 @keyframes ssheet-fade-out {
-  from { opacity: 1; }
   to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ss-morph,
-  .ss-root[data-state='closed'] .ss-morph { animation: none; }
+  .ss-root[data-state='closed'] .ss-morph,
+  .ss-root[data-state='closed'][data-kb] .ss-morph { animation: none; }
   .ss-top,
   .ss-scroll { animation: ssheet-fade 120ms ease-out both; }
   .ss-root[data-state='closed'] :is(.ss-top, .ss-scroll) { animation: ssheet-fade-out 120ms ease-out both; }
@@ -472,8 +481,11 @@ html[data-search-open][data-search-closing='kb'] .bnav__search {
   min-height: 56px;
   padding: 8px 12px;
   border-radius: 12px;
-  border: 1px solid var(--ss-1);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ss-1) 45%, transparent), transparent 85%);
+  color: hsl(var(--foreground));
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 45%),
+    linear-gradient(100deg, color-mix(in srgb, var(--ss-1) 34%, hsl(var(--panel))) 0%, color-mix(in srgb, var(--ss-1) 8%, hsl(var(--panel))) 55%, hsl(var(--panel)) 100%);
+  box-shadow: inset 4px 0 0 var(--ss-1), inset 0 0 0 1px hsl(var(--line) / 0.7);
   text-align: left;
 }
 .ss-team:active {

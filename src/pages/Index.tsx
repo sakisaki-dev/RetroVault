@@ -8,6 +8,7 @@ import { useBootClubColours } from '@/utils/bootClub';
 import SwipeNav from '@/components/SwipeNav';
 import AddToHomeScreen from '@/components/homescreen/AddToHomeScreen';
 import TabFallback from '@/components/TabFallback';
+import SearchPending from '@/components/search/SearchPending';
 import LazyHost, { whenSettled } from '@/components/LazyHost';
 import PullToSearch from '@/components/PullToSearch';
 import { OPEN_PLAYER_CARD_EVENT } from '@/utils/playerCardLink';
@@ -217,7 +218,7 @@ const IndexContent = () => {
         <LazyHost load={loadCeremony} wake={CEREMONY_WAKE} />
         <TributeHost />
         <RivalryHost onTimeline={() => navigate({ tab: 'timeline' })} />
-        <LazyHost load={loadQuickSearch} settle={2500} wake={QUICK_SEARCH_WAKE} wakeKey={quickSearchKey} />
+        <LazyHost load={loadQuickSearch} settle={2500} wake={QUICK_SEARCH_WAKE} wakeKey={quickSearchKey} pending={<SearchPending />} />
         <LazyHost load={loadPeekLayer} wake={PEEK_WAKE} />
         <SpriteNameToast />
         <ScreensaverHost />
