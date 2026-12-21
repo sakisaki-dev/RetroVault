@@ -100,7 +100,7 @@ const Tile = ({ club, leader, big, at, seed, tag, champion, made, done, hasSprit
       <button
         type="button"
         className="cw-hit"
-        onClick={() => openClubSeason(row.team, Number(year))}
+        onClick={() => openClubSeason(row.team, Number(String(year).replace(/\D/g, '')))}
         onPointerEnter={prefetchClubSeason}
         aria-label={`${t.fullName}, ${divLabel(row)}. ${year} record ${row.record}${power ? `, power rank ${power}` : ''}${seed ? `, playoff seed ${seed}` : ''}. Open club page`}
       />
@@ -177,7 +177,7 @@ const ChaseRows = ({ clubs, year, seeds, tags, hasSprites }: { clubs: Club[]; ye
           role="row"
           className="sw-mini mo-rise"
           style={{ ...stag(i + 1, 40), background: `linear-gradient(155deg, hsl(${t.primaryColor}) 0%, hsl(${t.primaryColor}) 55%, hsl(${secondary}) 150%)`, color: getReadableTextOn(t.primaryColor), ['--s' as string]: `hsl(${secondary})` }}
-          onClick={() => openClubSeason(row.team, Number(year))}
+          onClick={() => openClubSeason(row.team, Number(String(year).replace(/\D/g, '')))}
           onPointerEnter={prefetchClubSeason}
           aria-label={`${t.fullName}, ${row.record}. Open club page`}
         >
@@ -243,7 +243,8 @@ const SeasonClubWall = ({ season, upcoming, live }: { season: SeasonView; upcomi
   const phone = usePhone();
   const { getAllPlayers, dataVersion } = useLeague();
   const extras = usePlayerExtras();
-  const year = Number(season.season);
+  // RB season ids read "Y98": Number("Y98") is NaN, which matched no stint and left every card without players
+  const year = Number(String(season.season).replace(/\D/g, ''));
 
   // this edition keeps no playoff field (only the Super Bowl), so no seeds or clinch marks
   const seeds = useMemo(() => new Map<string, number>(), []);
