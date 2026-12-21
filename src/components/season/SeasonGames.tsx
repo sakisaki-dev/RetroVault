@@ -1,6 +1,7 @@
 import '@/components/stats/visual/recordShelves.css';
 import { InfoTip } from '@/components/ui/InfoTip';
 import './gameRecords.css';
+import './seasonColour.css';
 import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarX2, ListOrdered, Trophy, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -91,9 +92,14 @@ export const GameLog = ({ season }: { season: ScheduleSeason }) => {
   const playoffs = season.coachGames.filter((g) => g.playoff);
   const r = season.coachRecord;
   return (
-    <div className="space-y-2">
-      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+    <div className="sxc space-y-2" style={clubVars(season.coachTeam) as CSSProperties}>
+      <h3 className="sxc-h">
         <ListOrdered className="h-4 w-4" aria-hidden /> Week by week
+        <span className="sxc-pips" aria-hidden>
+          {regular.filter((g) => g.result).map((g) => (
+            <i key={g.week} className={g.result === 'W' ? 'is-w' : g.result === 'L' ? 'is-l' : ''} />
+          ))}
+        </span>
       </h3>
       <ol ref={listIn} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Regular season">
         {regular.map((g) => (

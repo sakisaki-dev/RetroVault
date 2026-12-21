@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import './seasonColour.css';
 import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { findNFLTeam } from '@/utils/nflTeams';
@@ -137,8 +138,8 @@ export const BoardTile = ({
   accent?: string;
 }) => (
   <div
-    className={cn('relative min-w-0 overflow-hidden rounded-lg border border-[hsl(var(--line)/0.7)] px-3 py-2', className)}
-    style={{ background: BOARD_BG }}
+    className={cn('relative min-w-0 overflow-hidden rounded-lg border border-[hsl(var(--line)/0.7)] px-3 py-2', accent && 'sxc-tile', className)}
+    style={{ background: BOARD_BG, ...(accent ? ({ '--tint': accent } as CSSProperties) : null) }}
   >
     <LampGrid />
     {accent && <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: accent }} />}

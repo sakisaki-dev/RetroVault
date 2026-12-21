@@ -20,6 +20,9 @@ import {
   stars,
 } from './seasonGamesUi';
 import CountUp, { CountText } from '@/components/brand/CountUp';
+import { clubVars } from '@/components/arcade';
+import type { CSSProperties } from 'react';
+import './seasonColour.css';
 
 /**
  * The coached club's season as a stadium scoreboard: W / L / T lamps, the season line, a results ribbon from
@@ -28,13 +31,6 @@ import CountUp, { CountText } from '@/components/brand/CountUp';
 
 const SHORT_ROUND: Record<string, string> = { Wildcard: 'WC', 'Wild Card': 'WC', Divisional: 'DV', Conference: 'CF', 'Super Bowl': 'SB' };
 const shortRound = (g: CoachGame) => (g.playoff ? SHORT_ROUND[g.round] ?? g.round.slice(0, 2).toUpperCase() : String(g.week));
-
-const Lamp = ({ label, value }: { label: string; value: number }) => (
-  <div className="flex min-w-[3.5rem] flex-col items-center rounded-md border border-[hsl(var(--line)/0.8)] bg-black/50 px-2 pb-1 pt-1.5 sm:min-w-[4.5rem]">
-    <span className="font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">{label}</span>
-    <span className={cn('font-pixel-art text-3xl leading-none tabular-nums sm:text-4xl', lampText)}><CountUp value={value} /></span>
-  </div>
-);
 
 /* ---------------- Results ribbon ---------------- */
 
@@ -47,7 +43,7 @@ const ResultsRibbon = ({ season }: { season: ScheduleSeason }) => {
   // A season in progress: its weeks still to play, hollow
   const ahead = season.coachGames.filter((g) => !g.result && g.opp);
   return (
-    <div className="relative">
+    <div className="sxc-turf relative">
       <p className="mb-1 font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">Results ribbon</p>
       <ol className="flex items-end gap-[3px]" aria-label={`Results in order, ${cells.length} games`}>
         {cells.map(({ r, g }, i) => {
@@ -112,15 +108,21 @@ export const SeasonScoreboard = ({ season, status, badge }: { season: ScheduleSe
   const lamps = [
     { label: 'Pts for', value: r.pf },
     { label: 'Pts against', value: r.pa },
-    { label: 'Diff', value: signed(r.diff) },
     ...(status ? [] : [{ label: 'Playoffs', value: r.playoffs || '—' }]),
-    ...(Number.isFinite(r.power) ? [{ label: 'Power rank', value: `#${r.power}` }] : []),
     ...(d ? [{ label: 'Win streak', value: d.longestWinStreak ?? '—' }] : []),
+  ];
+  // The jumbotron and champion plate above already show the record, the point difference and the power rank: small here
+  const mini = [
+    { label: 'Won', value: r.w, tone: 'is-w' },
+    { label: 'Lost', value: r.l, tone: 'is-l' },
+    ...(r.t ? [{ label: 'Tied', value: r.t, tone: '' }] : []),
+    { label: 'Diff', value: signed(r.diff), tone: r.diff > 0 ? 'is-w' : r.diff < 0 ? 'is-l' : '' },
+    ...(Number.isFinite(r.power) ? [{ label: 'Power', value: `#${r.power}`, tone: '' }] : []),
   ];
   return (
     <div
-      className="relative overflow-hidden rounded-xl border border-[hsl(var(--line))] shadow-[0_8px_24px_hsl(228_60%_2%/0.45)]"
-      style={{ background: `linear-gradient(120deg, ${color(season.coachTeam, 0.45)}, ${color(season.coachTeam, 0.08)} 45%, transparent 70%), ${BOARD_BG}` }}
+      className="sxc sxc-board relative overflow-hidden rounded-xl border border-[hsl(var(--line))] shadow-[0_8px_24px_hsl(228_60%_2%/0.45)]"
+      style={{ ...(clubVars(season.coachTeam) as CSSProperties), background: `linear-gradient(120deg, ${color(season.coachTeam, 0.45)}, ${color(season.coachTeam, 0.08)} 45%, transparent 70%), ${BOARD_BG}` }}
     >
       <LampGrid />
       <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${color(season.coachTeam)}, hsl(var(--gold)))` }} />
@@ -140,11 +142,6 @@ export const SeasonScoreboard = ({ season, status, badge }: { season: ScheduleSe
               <p className="text-xs text-muted-foreground">The coached club's season, week by week</p>
             </div>
           </div>
-          <div className="flex items-stretch gap-1.5" role="group" aria-label={`Record ${r.record}`}>
-            <Lamp label="Won" value={r.w} />
-            <Lamp label="Lost" value={r.l} />
-            <Lamp label="Tied" value={r.t} />
-          </div>
         </div>
 
         {badge && (
@@ -158,11 +155,20 @@ export const SeasonScoreboard = ({ season, status, badge }: { season: ScheduleSe
           </p>
         )}
 
-        <dl className={cn('grid gap-1.5', lamps.length > 4 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-2 sm:grid-cols-4')}>
+        <dl className={cn('sxc-led', lamps.length > 3 ? 'is-4' : 'is-3')}>
           {lamps.map((s) => (
-            <div key={s.label} className="min-w-0 rounded-md border border-[hsl(var(--line)/0.6)] bg-black/40 px-2 py-1.5">
-              <dt className="truncate font-pixel text-[8px] uppercase tracking-wider text-muted-foreground sm:text-[9px]">{s.label}</dt>
-              <dd className={cn('font-display text-xl font-bold tabular-nums leading-tight', lampText)}>{typeof s.value === 'number' ? <CountUp value={s.value} /> : <CountText text={String(s.value)} />}</dd>
+            <div key={s.label} className="sxc-led__t">
+              <dt>{s.label}</dt>
+              <dd className="ax-num">{typeof s.value === 'number' ? <CountUp value={s.value} /> : <CountText text={String(s.value)} />}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <dl className="sxc-mini" aria-label={`Record ${r.record}`}>
+          {mini.map((m) => (
+            <div key={m.label} className={m.tone}>
+              <dt>{m.label}</dt>
+              <dd className="num">{m.value}</dd>
             </div>
           ))}
         </dl>
@@ -287,8 +293,8 @@ export const ClubSplits = ({ season }: { season: ScheduleSeason }) => {
     { label: 'Vs winning clubs', value: d.vsWinning, sub: `${d.vsWinningGames} games vs clubs above .500`, icon: Swords },
   ];
   return (
-    <div className="space-y-2">
-      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+    <div className="sxc space-y-2" style={clubVars(team) as CSSProperties}>
+      <h3 className="sxc-h">
         <Target className="h-4 w-4" aria-hidden /> {team} splits
       </h3>
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -298,7 +304,7 @@ export const ClubSplits = ({ season }: { season: ScheduleSeason }) => {
       </dl>
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
         {season.league && (
-          <Panel icon={Zap} title="Scoring vs league average" className="xl:col-span-2">
+          <Panel icon={Zap} title="Scoring vs league average" className="sxc-panel xl:col-span-2">
             <dl className="grid gap-3 sm:grid-cols-2">
               <VsLeague label="Points per game" club={d.ppg} league={season.league.ppg} team={team} better="higher" />
               <VsLeague label="Allowed per game" club={d.papg} league={season.league.ppg} team={team} better="lower" />
@@ -307,7 +313,7 @@ export const ClubSplits = ({ season }: { season: ScheduleSeason }) => {
           </Panel>
         )}
         {(d.avgOppOff != null || d.avgOppDef != null) && (
-          <Panel icon={Star} title="Average opponent">
+          <Panel icon={Star} title="Average opponent" className="sxc-panel">
             <div className="space-y-1.5">
               {d.avgOppOff != null && <StarMeter label="Offense" value={d.avgOppOff} />}
               {d.avgOppDef != null && <StarMeter label="Defense" value={d.avgOppDef} />}
