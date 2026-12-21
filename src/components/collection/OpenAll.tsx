@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Layers } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { PACKS, openPack, packCount, readCollection, tierRank, type CollectionState, type PackCard, type PackType } from '@/utils/collection';
@@ -9,6 +8,8 @@ import type { Tier } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
 import type { CardInfo } from './useCardPool';
 import CollectibleCard from './CollectibleCard';
+import { PackArt, usePackSkinClass } from './PackOpening';
+import './openAll.css';
 import { isAuto, isPrizmChase, isThrowback } from './walkoutBeats';
 import { KIT_SOURCE } from './kits';
 import type { AutographFreezer, TierPool } from '@/utils/collection';
@@ -18,7 +19,7 @@ import { peekProps } from '@/components/peek/peekProps';
  * "Open all" (owner: "give me an option to open all packs at once"): every owned pack of one type, or everything, in
  * one go through the normal pull path (openPack: the same odds, kits, Prizm rolls, autographs, duplicate shards and
  * storage), with no tunnel and no walkouts, then one summary: cards, new players, tiers, the best pulls as tappable
- * card tiles, shards and coins. A confirm first, because it is a lot of packs.
+ * card tiles, shards and coins. One "Open all" bar; its sheet picks the pack types (all on) and confirms.
  */
 interface Summary {
   packs: number;
@@ -49,12 +50,14 @@ const OpenAll = ({
   byKey: Map<string, CardInfo>;
   onCard: (c: CardInfo) => void;
 }) => {
-  const [menu, setMenu] = useState(false);
+  const skinCls = usePackSkinClass();
   const [ask, setAsk] = useState<PackType[] | null>(null);
   const [busy, setBusy] = useState<{ done: number; of: number } | null>(null);
   const [sum, setSum] = useState<Summary | null>(null);
+  const [pick, setPick] = useState<PackType[]>([]);
   const counts = types.map((t) => ({ t, n: packCount(state, t) })).filter((x) => x.n > 0);
   const total = counts.reduce((a, x) => a + x.n, 0);
+  const chosen = counts.filter((x) => pick.includes(x.t)).reduce((a, x) => a + x.n, 0);
   if (total < 2 && !sum && !busy && !ask) return null; // the summary outlives the packs it opened
 
   const run = async (list: PackType[]) => {
@@ -81,57 +84,51 @@ const OpenAll = ({
 
   return (
     <>
-      <div className="flex items-center gap-2" aria-label="Open many packs at once">
-        <Popover open={menu} onOpenChange={setMenu}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              disabled={disabled || !!busy || total < 2}
-              className="inline-flex h-7 items-center gap-1.5 rounded-sm border-2 border-gold/70 bg-night px-2.5 font-pixel text-[9px] uppercase tracking-wider text-gold shadow-[2px_2px_0_hsl(var(--gold)/0.35)] transition-transform hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-50"
-            >
-              <Layers className="h-3 w-3" aria-hidden="true" /> Open all
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 border-2 border-line bg-night p-1.5">
-            <p className="px-2 pb-1 pt-1 font-pixel text-[8px] uppercase tracking-wider text-muted-foreground">Open all unopened packs</p>
-            <ul>
-              {counts.length > 1 &&
-                counts.map(({ t, n }) => (
-                  <li key={t}>
-                    <button type="button" onClick={() => { setMenu(false); setAsk([t]); }} className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm hover:bg-gold/10 focus-visible:bg-gold/10 focus-visible:outline-none">
-                      <span className="font-semibold">{PACKS[t].label.replace(/ Pack$/, '')}</span>
-                      <span className="font-pixel text-[10px] tabular-nums text-gold">&times;{n}</span>
-                    </button>
-                  </li>
-                ))}
-              <li className={cn(counts.length > 1 && 'mt-1 border-t border-line pt-1')}>
-                <button type="button" onClick={() => { setMenu(false); setAsk(counts.map((x) => x.t)); }} className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm text-gold hover:bg-gold/10 focus-visible:bg-gold/10 focus-visible:outline-none">
-                  <span className="font-semibold">Everything</span>
-                  <span className="font-pixel text-[10px] tabular-nums">&times;{total}</span>
-                </button>
-              </li>
-            </ul>
-          </PopoverContent>
-        </Popover>
-        {busy && (
-          <span className="font-pixel text-[9px] uppercase tracking-wider text-muted-foreground" role="status">
-            Opening {busy.done} / {busy.of}
-          </span>
+      {/* one bar, not a chip per pack type (owner: "this is clunky ui"): the sheet picks the types */}
+      <div className={cn('oa-bar', total < 2 && !busy && 'hidden')}>
+        {busy ? (
+          <div className="oa-prog" role="status" aria-label={`Opening ${busy.done} of ${busy.of} packs`}>
+            <span className="oa-prog__k">Opening packs</span>
+            <span className="oa-prog__n">{busy.done.toLocaleString('en-US')} / {busy.of.toLocaleString('en-US')}</span>
+            <i style={{ width: `${(busy.done / Math.max(1, busy.of)) * 100}%` }} />
+          </div>
+        ) : (
+          <button type="button" disabled={disabled} onClick={() => { setPick(counts.map((x) => x.t)); setAsk(counts.map((x) => x.t)); }} className="oa-btn">
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            <span>Open all</span>
+            <b>{total.toLocaleString('en-US')} packs</b>
+          </button>
         )}
       </div>
 
       <Dialog open={!!ask} onOpenChange={(o) => !o && setAsk(null)}>
-        <DialogContent className="max-w-md border-line bg-night p-5">
-          <DialogTitle className="font-display text-xl font-bold uppercase">Open {ask ? ask.reduce((a, t) => a + packCount(state, t), 0) : 0} packs?</DialogTitle>
-          <DialogDescription>
-            Same odds as opening them one by one, but with no tunnel or walkouts: you get one summary. This cannot be undone.
-          </DialogDescription>
+        <DialogContent phoneSheet className="max-w-md border-line bg-night p-5">
+          <DialogTitle className="font-display text-xl font-bold uppercase">Open {chosen.toLocaleString('en-US')} packs</DialogTitle>
+          <DialogDescription className="text-xs">Same odds, no walkouts, one summary.</DialogDescription>
+          {counts.length > 1 && (
+            <ul className="oa-pick" aria-label="Pack types to open">
+              {counts.map(({ t, n }) => {
+                const on = pick.includes(t);
+                return (
+                  <li key={t}>
+                    <button type="button" aria-pressed={on} className="oa-pick__item" data-on={on || undefined} onClick={() => setPick((p) => (on ? p.filter((x) => x !== t) : [...p, t]))}>
+                      <span className={cn('pk-pack', `pk-pack--${t}`, skinCls)}>
+                        <PackArt type={t} small />
+                      </span>
+                      <span className="oa-pick__n">{n.toLocaleString('en-US')}</span>
+                      <span className="oa-pick__l">{PACKS[t].label.replace(/ Pack$/, '')}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className="link-chip" onClick={() => setAsk(null)}>
               Cancel
             </button>
-            <button type="button" className="link-chip text-gold" onClick={() => ask && void run(ask)}>
-              Open them all
+            <button type="button" className="oa-btn oa-btn--go" disabled={!chosen} onClick={() => void run(pick)}>
+              Open {chosen.toLocaleString('en-US')}
             </button>
           </div>
         </DialogContent>

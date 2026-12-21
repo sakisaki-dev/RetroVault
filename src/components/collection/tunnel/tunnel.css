@@ -412,7 +412,9 @@
 @media (pointer: coarse), (max-width: 640px) {
   /* room for the swipe-to-close handle above the title, under the status bar */
   .tn-ui { padding-top: calc(max(10px, env(safe-area-inset-top, 0px)) + 20px); }
-  .tn-dlg .dlg-grab { top: env(safe-area-inset-top, 0px); }
+  /* (the dialog's swipe bar is pushed 28 px down by the padding dialog.tsx gives a phone sheet, which this full-screen
+     stage doesn't use: undo it, or the pill sat on the title row and under the shards chip) */
+  .tn-dlg .dlg-grab { top: calc(env(safe-area-inset-top, 0px) - 28px); }
 }
 @media (min-width: 640px) {
   .tn-ui { padding: 18px 24px 0; }
@@ -430,6 +432,13 @@
 }
 .tn-head .pk-counter {
   text-shadow: none;
+}
+/* on a phone the shards chip always sits on its own row under the title, so the header's height never changes between the
+   tear and the draw (the longer description used to push it down mid-pull, onto the card) */
+@media (max-width: 520px) {
+  .tn-head > div {
+    flex: 1 1 100%;
+  }
 }
 .tn-actions.pk-actions {
   /* (the player peek's .pk-actions pad shares the name: undo its grid and panel here) */
