@@ -66,7 +66,7 @@ export const useCardPool = () => {
       const ovr = ovrMap.get(playerKey(p)) ?? null;
       const tier = tierFor(p, ovr);
       const dressed = withSignatureTeam(extras, p as GamePlayer);
-      return {
+      const info: CardInfo = {
         key: playerKey(p),
         player: dressed,
         currentTeam: p.team ?? '',
@@ -78,8 +78,15 @@ export const useCardPool = () => {
         cardTeam: franchiseOf(dressed),
         setNo,
         hint: hintFor(tier),
-        stats: faceStats(p),
+        // worked out the first time a card face reads it (the binder shows ~27 of ~7,500): the position baselines
+        // behind the face stats were most of building the pool
+        get stats(): FaceStat[] {
+          const v = faceStats(p);
+          Object.defineProperty(info, 'stats', { value: v, enumerable: true });
+          return v;
+        },
       };
+      return info;
     },
     [leagueByKey, ovrMap, numberFor, retiredInfo, faceStats, extras],
   );
