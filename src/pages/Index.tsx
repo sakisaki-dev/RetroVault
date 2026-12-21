@@ -21,7 +21,6 @@ import ScreensaverHost from '@/components/screensaver/ScreensaverHost';
 import { LeagueProvider } from '@/context/LeagueContext';
 import { onCompFinderRequest, onHeadToHeadRequest } from '@/components/stats/comps/compFinderLink';
 import { HubRouteContext, HubTargetContext, useHashRoute } from '@/components/stats/hub/hashRoute';
-import { Helmet } from 'react-helmet-async';
 import { decodeProgress, importProgress } from '@/utils/deviceSync';
 
 // Hosts nothing needs at first paint: separate chunks, loaded once the line is quiet or when something wakes them
@@ -54,6 +53,9 @@ const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'ti
 
 const IndexContent = () => {
   useBootClubColours();
+  useEffect(() => {
+    document.title = 'Retro Vault — League Hub';
+  }, []);
   const scrollIn = useAutoReveal<HTMLDivElement>();
   // The visible page lives in the URL hash (#stats/teams, #stats/deepdive?p=…) so it is linkable and Back works.
   const { route, target, navigate } = useHashRoute('games');
@@ -164,14 +166,6 @@ const IndexContent = () => {
 
   return (
     <>
-      <Helmet>
-        <title>Retro Vault — League Hub</title>
-        <meta
-          name="description"
-          content="Retro Vault is the league hub for your Retro Bowl franchise: career stats, team pages, records and the Hall of Fame."
-        />
-      </Helmet>
-
       <div className="min-h-screen flex flex-col">
         <Header activeTab={target.tab} onTabChange={(tab) => navigate({ tab })} />
 
