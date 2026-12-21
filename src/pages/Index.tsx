@@ -1,6 +1,9 @@
+import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useAutoReveal } from '@/components/motion/Reveal';
+import { lazyRetry } from '@/utils/lazyRetry';
+import { cn } from '@/lib/utils';
 import '@/styles/interact.css';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
 import BottomNav from '@/components/BottomNav';
@@ -21,7 +24,7 @@ import SpriteNameToast from '@/components/hovername/SpriteNameToast';
 import ScreensaverHost from '@/components/screensaver/ScreensaverHost';
 import { LeagueProvider } from '@/context/LeagueContext';
 import { onCompFinderRequest, onHeadToHeadRequest } from '@/components/stats/comps/compFinderLink';
-import { HubRouteContext, HubTargetContext, useHashRoute } from '@/components/stats/hub/hashRoute';
+import { HubRouteContext, HubTargetContext, VIEW_ORDER, lastNavDir, lastNavKind, useHashRoute } from '@/components/stats/hub/hashRoute';
 import { decodeProgress, importProgress } from '@/utils/deviceSync';
 
 // Hosts nothing needs at first paint: separate chunks, loaded once the line is quiet or when something wakes them
@@ -38,35 +41,51 @@ const quickSearchKey = (e: KeyboardEvent) => ((e.metaKey || e.ctrlKey) && e.key.
 
 // Every tab is its own chunk, loaded the first time it is opened (the Collection one carries the card art and
 // pack opening; the Art lab and Card designs split off again inside it).
-const CareerTab = lazy(() => import('@/components/tabs/CareerTab'));
-const HallOfFameTab = lazy(() => import('@/components/tabs/HallOfFameTab'));
-const GamesTab = lazy(() => import('@/components/tabs/GamesTab'));
-const TimelineTab = lazy(() => import('@/components/tabs/TimelineTab'));
-const SeasonTab = lazy(() => import('@/components/tabs/SeasonTab'));
-const FrontOfficeTab = lazy(() => import('@/components/tabs/FrontOfficeTab'));
-const CollectionTab = lazy(() => import('@/components/tabs/CollectionTab'));
-const TeamLabTab = lazy(() => import('@/components/teamlab/TeamLabTab'));
+const CareerTab = lazyRetry(() => import('@/components/tabs/CareerTab'), 'career');
+const HallOfFameTab = lazyRetry(() => import('@/components/tabs/HallOfFameTab'));
+const GamesTab = lazyRetry(() => import('@/components/tabs/GamesTab'));
+const TimelineTab = lazyRetry(() => import('@/components/tabs/TimelineTab'));
+const SeasonTab = lazyRetry(() => import('@/components/tabs/SeasonTab'));
+const FrontOfficeTab = lazyRetry(() => import('@/components/tabs/FrontOfficeTab'));
+const CollectionTab = lazyRetry(() => import('@/components/tabs/CollectionTab'));
+const TeamLabTab = lazyRetry(() => import('@/components/teamlab/TeamLabTab'));
 
 /** Every page cascades in (useAutoReveal); Stats runs its own per sub-tab. */
 const OWN_REVEAL_TABS = new Set(['career']);
-/** The bottom bar's left-to-right order (then the More sheet's): a tab change slides in from the side it came from */
-const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'timeline', 'office'];
+/** The tabs whose chunk is already here swap with a View Transition (hashRoute); the rest keep the CSS entrance */
+const TAB_CHUNKS: Record<string, { loaded: boolean } | undefined> = {
+  career: CareerTab, hof: HallOfFameTab, games: GamesTab, timeline: TimelineTab, season: SeasonTab,
+  office: FrontOfficeTab, collection: CollectionTab, lab: TeamLabTab,
+};
+/** The page that opens plays its one entrance (the slide); for its length what sits inside does not start its own (index.css [data-entering]) */
+const ENTER_MS = 560;
+const enterRef = (inner?: (el: HTMLDivElement | null) => void) => (el: HTMLDivElement | null) => {
+  inner?.(el);
+  if (!el || el.dataset.entered) return;
+  el.dataset.entered = '1';
+  el.dataset.entering = '1';
+  window.setTimeout(() => delete el.dataset.entering, ENTER_MS);
+};
 
 const IndexContent = () => {
+  useEdgeSwipeBack();
   useBootClubColours();
   useEffect(() => {
     document.title = 'Retro Vault — League Hub';
   }, []);
   const scrollIn = useAutoReveal<HTMLDivElement>();
   // The visible page lives in the URL hash (#stats/teams, #stats/deepdive?p=…) so it is linkable and Back works.
-  const { route, target, navigate } = useHashRoute('games');
+  const { route, target, navigate } = useHashRoute('games', (tab) => TAB_CHUNKS[tab]?.loaded === true);
   const activeTab = route.tab;
   // Direction of the last tab change (+1: to a tab further right, -1: further left, 0: unknown, a plain fade)
-  const viewRef = useRef({ tab: activeTab, dir: 0 });
+  const viewRef = useRef({ tab: activeTab, dir: 0, back: false });
   if (viewRef.current.tab !== activeTab) {
     const a = VIEW_ORDER.indexOf(viewRef.current.tab);
     const b = VIEW_ORDER.indexOf(activeTab);
-    viewRef.current = { tab: activeTab, dir: a < 0 || b < 0 ? 0 : Math.sign(b - a) };
+    // one rule (hashRoute lastNavDir): Back enters from the left, a page opened on top of another from the right, a tab
+    // change by the bar's order (a tab with no place on the bar, from the right)
+    const dir = lastNavDir() || (a < 0 || b < 0 ? 1 : Math.sign(b - a));
+    viewRef.current = { tab: activeTab, dir, back: lastNavKind() === 'pop' && dir < 0 };
   }
   // target is its own context (hashRoute HubTargetContext): a tap re-renders the nav highlights, never the old page
   const hub = useMemo(() => ({ route, navigate }), [route, navigate]);
@@ -176,9 +195,10 @@ const IndexContent = () => {
   // The page itself only re-renders when the shown tab changes: the tap's urgent update (the bar's highlight, the
   // pill) stays a few small components, so the bar's own motion starts in the tap's frame
   const viewDir = viewRef.current.dir;
+  const viewRefCb = useMemo(() => enterRef(OWN_REVEAL_TABS.has(activeTab) ? undefined : scrollIn), [activeTab, scrollIn]);
   const view = useMemo(
     () => (
-      <div key={activeTab} style={{ '--view-dir': viewDir } as CSSProperties} data-view-dir={viewDir || undefined} ref={OWN_REVEAL_TABS.has(activeTab) ? undefined : scrollIn} className={OWN_REVEAL_TABS.has(activeTab) ? 'rv-view-in' : 'rv-view-in rv-view-fade'}>
+      <div key={activeTab} style={{ '--view-dir': viewDir } as CSSProperties} data-view-dir={viewDir || undefined} data-back={viewRef.current.back ? 'page' : undefined} ref={viewRefCb} className={cn(OWN_REVEAL_TABS.has(activeTab) ? 'rv-view-in' : 'rv-view-in rv-view-fade')}>
         {activeTab === 'career' && <CareerTab />}
         {activeTab === 'lab' && <TeamLabTab />}
         {activeTab === 'hof' && <HallOfFameTab />}
@@ -190,7 +210,7 @@ const IndexContent = () => {
       </div>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeTab, viewDir, scrollIn],
+    [activeTab, viewDir, scrollIn, viewRefCb],
   );
 
   return (
@@ -200,7 +220,7 @@ const IndexContent = () => {
 
         <HubRouteContext.Provider value={hub}>
         <HubTargetContext.Provider value={target}>
-          <main id="main" tabIndex={-1} className="rv-ix flex-1 focus:outline-none">
+          <main id="main" tabIndex={-1} className="rv-ix min-h-[100svh] flex-1 focus:outline-none">
             {/* Tab changes are transitions (hashRoute), so the old tab stays until the new one is ready; it then
                 cross-fades in (.rv-view-in). The fallback only shows on a cold first load, after ~150 ms. */}
             <Suspense fallback={<TabFallback />}>

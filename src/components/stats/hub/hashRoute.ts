@@ -1,5 +1,6 @@
+import { flushSync } from 'react-dom';
 import { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { overlayOnTop } from '@/utils/overlayHistory';
+import { afterBack, isOwnPop, overlayOnTop } from '@/utils/overlayHistory';
 
 /**
  * Tiny hash router for the single-page hub. The URL hash mirrors the visible page so tabs are linkable
@@ -133,6 +134,30 @@ type NavKind = 'push' | 'pop' | 'replace' | 'init';
 let navKind: NavKind = 'init';
 /** How the latest route change came about (views use it: a sub-tab change from Back must not scroll itself). */
 export const lastNavKind = () => navKind;
+/**
+ * Which way the latest page change moves, one rule for every kind of change (tabs, sub-tabs, players, Back):
+ * Back (browser Back, a "← Stats" chip, the edge swipe) is -1, the page enters from the left; Forward and every page
+ * opened on top of another (a Deep Dive) is 1, from the right. 0 = a plain move along a bar (the bottom bar's tab
+ * order, a sub-bar's order), which each bar resolves with its own index. Read while rendering, like navKind.
+ */
+let navDir: -1 | 0 | 1 = 0;
+export const lastNavDir = () => navDir;
+/** A page opened on top of the one you were on (not a bar tab): it always enters from the right */
+const isDeeper = (r: Route) => r.tab === 'career' && r.sub === 'deepdive';
+/** The bottom bar's left-to-right order: a tab change slides in from the side of the tab it came from */
+export const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'timeline', 'office'];
+const VIEW_ORDER_OF = (tab: string) => VIEW_ORDER.indexOf(tab);
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (cb: () => void) => { finished: Promise<unknown>; updateCallbackDone: Promise<unknown> };
+};
+/** Top-level tab swaps cross-fade as a View Transition on <main> only. Not when the browser lacks the API, when the
+ *  reader prefers reduced motion (the CSS fade stays), or on touch screens (the browser holds the screen still while the
+ *  new page renders inside the transition: there the old page stays live and the new one slides in with its CSS entrance). */
+const canViewTransition = () =>
+  typeof document !== 'undefined' &&
+  typeof (document as ViewTransitionDoc).startViewTransition === 'function' &&
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  !window.matchMedia('(pointer: coarse)').matches;
 const saved = new Map<number, number>();
 let entrySeq = 0;
 const entryId = (): number => {
@@ -168,7 +193,9 @@ const jump = (y: number) => window.scrollTo({ top: y, left: 0, behavior: 'instan
  * Stats tab the hub keeps its own rule (StatsHub: back to the panel's top). Back / Forward restore the saved position,
  * following a lazy page as it grows until it is tall enough (or the reader scrolls).
  */
-export const useHashRoute = (defaultTab = 'games') => {
+export const useHashRoute = (defaultTab = 'games', ready?: (tab: string) => boolean) => {
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
   const lastSub = useRef<StatsSub>('home');
   const read = useCallback((): Route => {
     const r = typeof window === 'undefined' ? null : parseHash(window.location.hash);
@@ -186,10 +213,34 @@ export const useHashRoute = (defaultTab = 'games') => {
   const current = useRef(0);
   const pendingScroll = useRef<{ kind: 'top' | 'restore'; y: number } | null>(null);
   const show = useCallback((next: Route, urgent = false) => {
+    const prevTab = targetRef.current.tab;
     targetRef.current = next;
     setTarget(next);
-    if (urgent) setRoute(next);
-    else startTransition(() => setRoute(next));
+    if (urgent) return setRoute(next);
+    // (a Back uses the CSS entrance)
+    if (next.tab !== prevTab && readyRef.current?.(next.tab) && canViewTransition() && navKind !== 'pop') {
+      const root = document.documentElement;
+      const a = VIEW_ORDER_OF(prevTab), b = VIEW_ORDER_OF(next.tab);
+      root.dataset.vtDir = String(navDir !== 0 ? navDir : a < 0 || b < 0 ? 1 : Math.sign(b - a));
+      root.classList.add('rv-vt');
+      const done = () => {
+        // the transition already slid the new page in: its own entrances (held off by html.rv-vt) must not start now
+        document.querySelectorAll('.rv-view-in').forEach((el) => el.classList.add('rv-view-done'));
+        root.classList.remove('rv-vt');
+        delete root.dataset.vtDir;
+      };
+      try {
+        const vt = (document as ViewTransitionDoc).startViewTransition!(() => {
+          flushSync(() => setRoute(next));
+        });
+        vt.finished.then(done, done);
+        vt.updateCallbackDone.catch(() => undefined);
+        return;
+      } catch {
+        done();
+      }
+    }
+    startTransition(() => setRoute(next));
   }, []);
 
   useEffect(() => {
@@ -203,10 +254,15 @@ export const useHashRoute = (defaultTab = 'games') => {
   }, []);
 
   useEffect(() => {
-    const sync = () => {
+    const sync = (e?: Event) => {
+      if (e && isOwnPop(e)) return; // an overlay's own Back: the page under it is the page already shown
       // popstate and hashchange both fire for one Back: only the first one counts
+      // an entry this app never stamped is a new page (a hash set by a link), not a trip through history
+      const stamped = (window.history.state as { rv?: number } | null)?.rv;
+      const fresh = typeof stamped !== 'number';
       const id = entryId();
       const entered = id !== current.current;
+      const dir: -1 | 1 = fresh ? 1 : id < current.current ? -1 : 1;
       if (entered) {
         saved.set(current.current, window.scrollY);
         current.current = id;
@@ -215,6 +271,7 @@ export const useHashRoute = (defaultTab = 'games') => {
       if (!r) return; // plain anchor: stay where we are (the browser jumps to it)
       const next = r.tab === 'career' && !r.sub ? { ...r, sub: lastSub.current } : r;
       if (sameRoute(next, targetRef.current)) return;
+      navDir = entered ? (fresh ? (isDeeper(next) ? 1 : 0) : dir) : 0;
       if (entered) {
         const y = saved.get(id);
         navKind = 'pop';
@@ -235,29 +292,34 @@ export const useHashRoute = (defaultTab = 'games') => {
     const hash = buildHash(next);
     const changed = !sameRoute(next, targetRef.current);
     if (hash !== window.location.hash) {
-      if (opts?.replace) {
-        // A replacement made from inside an overlay (a Deep Dive pick in the skill leaderboard sheet or the search
-        // sheet) takes the overlay's entry over: drop its `ov` mark, so the overlay closing does not pop the new route
-        // (owner: picking a player "just reloads the current player")
-        const st = (window.history.state ?? {}) as Record<string, unknown>;
-        if ('ov' in st) {
-          const rest = { ...st };
-          delete rest.ov;
-          window.history.replaceState(rest, '', hash);
-        } else window.history.replaceState(st, '', hash);
-      } else {
-        saved.set(current.current, window.scrollY);
-        const id = ++entrySeq;
-        // An open overlay's entry (utils/overlayHistory) is replaced, not stacked on: Back from the new page returns to
-        // the page under the overlay, never to a duplicate of it
-        if (overlayOnTop()) window.history.replaceState({ rv: id }, '', hash);
-        else window.history.pushState({ rv: id }, '', hash);
-        current.current = id;
-      }
+      if (!opts?.replace) saved.set(current.current, window.scrollY);
+      const id = opts?.replace ? 0 : ++entrySeq;
+      if (id) current.current = id;
+      // Written once an overlay's own Back that is still in flight has landed (a card closing as this route opens), so
+      // that Back neither takes the write nor pops the new page
+      afterBack(() => {
+        if (hash === window.location.hash) return;
+        if (opts?.replace) {
+          // A replacement made from inside an overlay (a Deep Dive pick in the skill leaderboard sheet or the search
+          // sheet) takes the overlay's entry over: drop its `ov` mark, so the overlay closing does not pop the new route
+          // (owner: picking a player "just reloads the current player")
+          const st = (window.history.state ?? {}) as Record<string, unknown>;
+          if ('ov' in st) {
+            const rest = { ...st };
+            delete rest.ov;
+            window.history.replaceState(rest, '', hash);
+          } else window.history.replaceState(st, '', hash);
+        } else if (overlayOnTop()) {
+          // An open overlay's entry (utils/overlayHistory) is replaced, not stacked on: Back from the new page returns
+          // to the page under the overlay, never to a duplicate of it
+          window.history.replaceState({ rv: id }, '', hash);
+        } else window.history.pushState({ rv: id }, '', hash);
+      });
     }
     if (next.sub) lastSub.current = next.sub;
     if (changed) {
       navKind = opts?.replace ? 'replace' : 'push';
+      navDir = opts?.replace ? 0 : isDeeper(next) ? 1 : 0;
       // A new top-level page opens at its top (sections and Stats sub-tabs place themselves)
       pendingScroll.current = !opts?.replace && next.tab !== targetRef.current.tab ? { kind: 'top', y: 0 } : null;
     }
@@ -269,6 +331,12 @@ export const useHashRoute = (defaultTab = 'games') => {
 
   // Apply the scroll in the commit that shows the new route, before it paints
   const routeHash = buildHash(route);
+  // the new page is in the DOM (the edge swipe waits for this to put <main> back)
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event('rv:routed'));
+    // the direction belongs to this page change only: a later pane switch inside the page moves by its own bar
+    navDir = 0;
+  }, [routeHash]);
   useLayoutEffect(() => {
     const want = pendingScroll.current;
     if (!want || buildHash(targetRef.current) !== routeHash) return;

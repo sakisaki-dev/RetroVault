@@ -687,7 +687,7 @@
     --dur-2: 300ms;
     --dur-3: 360ms;
     --dur-4: 480ms;
-    --dur-view: 320ms;
+    --dur-view: 460ms;
     --dur-open: 420ms;
     --dur-close: 320ms;
     --dur-sheet-open: 420ms;
@@ -751,21 +751,22 @@
 }
 @keyframes rv-rise-view {
   from {
-    opacity: 0;
+    opacity: 0.3;
     transform: translate3d(0, 14px, 0);
   }
 }
 /* A tab change from the bar: in from the right (moving to a tab further right) or from the left */
+/* 32 px and a fade from 35%: a page change reads as a move, not a cut (owner: "boom there's the page"), never blank */
 @keyframes rv-view-from-r {
   from {
-    opacity: 0;
-    transform: translate3d(28px, 0, 0);
+    opacity: 0.35;
+    transform: translate3d(32px, 0, 0);
   }
 }
 @keyframes rv-view-from-l {
   from {
-    opacity: 0;
-    transform: translate3d(-28px, 0, 0);
+    opacity: 0.35;
+    transform: translate3d(-32px, 0, 0);
   }
 }
 @media (pointer: coarse), (max-width: 640px) {
@@ -776,33 +777,18 @@
     }
   }
 }
-/* one block per keyframe, so checks/keyframe_names.mjs sees each override as nested */
+/* Reduced motion: fades only. These swap the animation, never redefine a keyframe: the build's reduced-motion twin
+   (postcss-reduce-motion.js) writes keyframes out unconditionally, so a redefined rv-view-from-l / rv-rise-view became
+   the fade-only version for everyone, and no page change ever slid (owner: "boom there's the page") */
 @media (prefers-reduced-motion: reduce) {
-  @keyframes rv-rise {
-    from {
-      opacity: 0;
-    }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  @keyframes rv-rise-view {
-    from {
-      opacity: 0;
-    }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  @keyframes rv-view-from-r {
-    from {
-      opacity: 0;
-    }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  @keyframes rv-view-from-l {
-    from {
-      opacity: 0;
-    }
+  .rv-view-in,
+  .rv-view-in[data-view-dir],
+  .rv-view-in.rv-view-fade[data-view-dir],
+  .ss-front[data-view-dir],
+  .fh-view[data-view-dir],
+  .rv-stagger > *,
+  details[open] > :not(summary) {
+    animation-name: rv-fade-in !important;
   }
 }
 @keyframes rv-fade-out {
@@ -813,11 +799,17 @@
 
 /* Tab and sub-tab changes (pages/Index.tsx, StatsHub): a quick cross-fade with a short rise */
 .rv-view-in {
-  animation: rv-rise-view var(--dur-view) var(--ease-out) backwards;
+  animation: rv-rise-view var(--dur-view) var(--ease-view) backwards;
 }
 /* a page whose blocks cascade in themselves (useAutoReveal) only fades, so nothing rises twice */
 .rv-view-in.rv-view-fade {
-  animation-name: rv-fade-in;
+  animation-name: rv-view-fade;
+}
+/* a view never starts blank: the old page is gone in one frame, so the new one begins at 30% rather than at nothing */
+@keyframes rv-view-fade {
+  from {
+    opacity: 0.3;
+  }
 }
 /* A tab change from the bottom bar slides in from the side of the tab it came from (Index.tsx sets --view-dir), never
    rising: the page reads as moving along the bar (owner, 2026-12-05: "items should be clear on where they're going") */
@@ -829,23 +821,51 @@
 .rv-view-in.rv-view-fade[data-view-dir='-1'] {
   animation-name: rv-view-from-l;
 }
-/* Touch: the page under a closed Deep Dive comes back quickly (CareerTab sets data-back): 220 ms, from 55%, a short slide,
-   compositor-only. Literal keyframes (a var() in a keyframe keeps iOS from running it on the GPU) */
+/* Touch: Back (browser Back, the edge swipe, a "← Season" chip, closing a Deep Dive) brings the page back on its own
+   slide: further and on a gentler curve than the opening slide, which is ~90% done in 200 ms and read as a jump back
+   (owner: "going back from the game page or in general feels too fast on the mobile"). Index.tsx sets data-back="page",
+   CareerTab data-back="dive". Literal keyframes (a var() in a keyframe keeps iOS from running it on the GPU) */
 @media (pointer: coarse), (max-width: 640px) {
-  .rv-view-in[data-back='dive'],
-  .rv-view-in.rv-view-fade[data-back='dive'] {
-    animation: rv-back-dive 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  .rv-view-in[data-back],
+  .rv-view-in.rv-view-fade[data-back],
+  .rv-view-in[data-back][data-view-dir],
+  .rv-view-in.rv-view-fade[data-back][data-view-dir] {
+    animation: rv-back-in 480ms cubic-bezier(0.25, 0.8, 0.3, 1) backwards;
   }
-  @keyframes rv-back-dive {
+  @keyframes rv-back-in {
     from {
-      opacity: 0.55;
-      transform: translate3d(-20px, 0, 0);
+      opacity: 0.4;
+      transform: translate3d(-64px, 0, 0);
     }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rv-view-in[data-back='dive'] { animation: rv-fade-in 120ms ease-out backwards; }
+  .rv-view-in[data-back], .rv-view-in[data-back][data-view-dir] { animation: rv-fade-in 120ms ease-out backwards; }
 }
+/* Tab swaps as a View Transition (hashRoute.show, UX audit 7.1): only <main> animates, ~220 ms, sliding in from the
+   side of the tab it came from. The header and the dock get their own names with the old image hidden, so they never
+   move or fade (their live image stays on top). The page's own CSS entrance is off while it runs: nothing plays twice. */
+html.rv-vt main#main { view-transition-name: rv-main; }
+html.rv-vt [data-site-header] { view-transition-name: rv-header; }
+html.rv-vt .bnav { view-transition-name: rv-dock; }
+html.rv-vt .rv-view-in { animation: none; }
+/* entered under a view transition (hashRoute.ts): stays as it is when the transition ends */
+.rv-view-in.rv-view-done { animation: none; }
+::view-transition-group(rv-header),
+::view-transition-group(rv-dock),
+::view-transition-group(rv-main) { animation: none; }
+::view-transition-old(rv-header),
+::view-transition-old(rv-dock) { display: none; }
+::view-transition-image-pair(rv-main) { isolation: auto; }
+::view-transition-old(rv-main) { mix-blend-mode: normal; animation: rv-fade-out 110ms var(--ease-out) both; }
+::view-transition-new(rv-main) { mix-blend-mode: normal; animation: rv-fade-in var(--dur-view) var(--ease-view) both; }
+html.rv-vt[data-vt-dir='1']::view-transition-new(rv-main) { animation-name: rv-view-from-r; }
+html.rv-vt[data-vt-dir='-1']::view-transition-new(rv-main) { animation-name: rv-view-from-l; }
+/* One entrance per page change: while the page's own entrance (the slide above) plays, what sits inside it does not
+   fade or slide in on its own (Index.tsx marks the new page data-entering for its length). A 1 ms run, not none: when the mark comes off they are
+   finished, where an animation switched back on would start then (a second entrance) */
+[data-entering] .rv-view-in,
+[data-entering] .rv-load-in { animation-duration: 1ms !important; animation-delay: 0s !important; }
 /* Suspense fallbacks wait ~150 ms before showing, so a fast chunk never flashes a skeleton */
 .rv-fallback {
   animation: rv-fade-in var(--dur-2) var(--ease-out) 150ms backwards;
