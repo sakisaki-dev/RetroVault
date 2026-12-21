@@ -4,6 +4,7 @@ import { useIncludeLegends } from './useIncludeLegends';
 /** Switch for overlaying real NFL players on the Lab charts (league baselines never change). */
 const LegendsToggle = ({ className }: { className?: string }) => {
   const [on, setOn] = useIncludeLegends();
+  // the NFL edition has no separate real-player pool: everyone is already in the league
   return (
     <button
       type="button"

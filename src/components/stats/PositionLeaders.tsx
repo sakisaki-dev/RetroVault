@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useSlideMark } from '@/components/motion/slideMark';
+import { stag } from '@/components/motion/Reveal';
 import { leadersTakeaway } from './takeaways';
 import SectionIntro from './SectionIntro';
 import { Crown, ListOrdered } from 'lucide-react';
@@ -14,6 +16,7 @@ import { GRID_ITEM, gridVars } from './grid';
 import { teamMark } from './visual/chartKit';
 import LeaderRadar from './visual/LeaderRadar';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
 import { barFill } from '@/utils/barFill';
 
 type Select = (p: Player) => void;
@@ -34,7 +37,7 @@ const RaceRow = ({ board, rank, value, player, max, onSelect }: { board: RecordB
         type="button"
         onClick={() => onSelect(player)}
         {...peekProps(player)}
-        aria-label={`Rank ${rank + 1}: ${player.name}${player.team ? `, ${player.team}` : ''}, ${formatDecimal(value, board.decimals)} ${board.title}. Open player`}
+        aria-label={`Rank ${rank + 1}: ${displayName(player.name)}${player.team ? `, ${player.team}` : ''}, ${formatDecimal(value, board.decimals)} ${board.title}. Open player`}
         className={cn(
           'flex h-full w-full flex-col justify-center gap-1 rounded-md px-1.5 text-left transition-colors hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
           leader && 'bg-gradient-to-r from-gold/10 to-transparent',
@@ -45,7 +48,7 @@ const RaceRow = ({ board, rank, value, player, max, onSelect }: { board: RecordB
             {rank + 1}
           </span>
           {player.team ? <TeamLogo team={player.team} size={18} decorative backed /> : <span className="w-[18px]" aria-hidden="true" />}
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground"><FitName name={player.name} /></span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground"><FitName name={displayName(player.name)} /></span>
           {board.mixed && <PositionBadge position={player.position} className="min-w-[2rem] px-1.5 py-0.5 text-[10px]" />}
           <span className={cn('inline-flex shrink-0 items-center gap-1 font-mono text-sm font-bold tabular-nums', leader ? 'text-gold' : 'text-chalk')}>
             {leader && <Crown className="h-3 w-3" aria-hidden="true" />}
@@ -55,8 +58,8 @@ const RaceRow = ({ board, rank, value, player, max, onSelect }: { board: RecordB
         {/* Bar: team colour; length = share of the leader's mark */}
         <span aria-hidden="true" className="ml-6 block h-2 overflow-hidden rounded-sm bg-night/70">
           <span
-            className="block h-full rounded-r-[4px] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out"
-            style={{ ...barFill(width), background: fill, boxShadow: leader ? `0 0 0 1px hsl(var(--gold))` : undefined }}
+            className="mo-grow block h-full rounded-r-[4px] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out"
+            style={{ ...barFill(width), background: fill, boxShadow: leader ? `0 0 0 1px hsl(var(--gold))` : undefined, ...stag(rank + 2, 45) }}
           />
         </span>
       </button>
@@ -85,15 +88,17 @@ const leadText = (b: RecordBoardData) => {
   return `Leads #2 by ${formatDecimal(gap, b.decimals)}${pct >= 0.5 ? ` (${Math.round(pct)}%)` : ''}`;
 };
 
-const GroupCard = ({ group, boards, onSelect }: { group: GroupKey; boards: RecordBoardData[]; onSelect: Select }) => {
+const GroupCard = ({ group, boards, index, onSelect }: { group: GroupKey; boards: RecordBoardData[]; index: number; onSelect: Select }) => {
   const [activeId, setActiveId] = useState(boards[0].id);
+  const boardBox = useRef<HTMLDivElement>(null);
+  useSlideMark(boardBox, activeId);
   const active = boards.find((b) => b.id === activeId) ?? boards[0];
   const { label, hsl } = GROUP_META[group];
   const headingId = `lead-${group}`;
   const lead = leadText(active);
 
   return (
-    <li className={GRID_ITEM}>
+    <li className={`${GRID_ITEM} mo-rise`} style={stag(index, 70)}>
       <article
         aria-labelledby={headingId}
         className="glass-card flex h-full flex-col overflow-hidden"
@@ -104,13 +109,28 @@ const GroupCard = ({ group, boards, onSelect }: { group: GroupKey; boards: Recor
             {label}
           </h3>
           {boards.length > 1 && (
-            <Choice<string>
-              label={`${label} stat`}
-              prefix="STAT"
-              value={active.id}
-              onChange={setActiveId}
-              options={boards.map((x) => ({ value: x.id, label: x.short, text: x.short }))}
-            />
+            <div ref={boardBox} role="group" aria-label={`${label} stat`} className="flex flex-wrap gap-1" style={{ ['--sm-bg' as string]: `hsl(${hsl})` }}>
+              {boards.map((b) => {
+                const on = b.id === active.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    aria-pressed={on}
+                    title={b.title}
+                    onClick={() => setActiveId(b.id)}
+                    className={cn(
+                      'tap-40 min-h-[28px] rounded px-2 py-1 font-display text-xs font-bold uppercase tracking-wide transition-colors',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
+                      on ? 'text-night' : 'bg-night/60 text-muted-foreground hover:text-foreground',
+                    )}
+                    style={on ? { background: `hsl(${hsl})` } : undefined}
+                  >
+                    {b.short}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </header>
 
@@ -144,8 +164,8 @@ const PositionLeaders = ({ boards, data, onSelect }: { boards: Map<string, Recor
         Top ten all-time at every position. Bars are scaled to the leader and coloured by team; switch the stat and watch the board re-rank.
       </SectionIntro>
       <ul className="flex flex-wrap gap-3" style={gridVars(groups.length, { base: 1, sm: 2, lg: 2, xl: 4 })}>
-        {groups.map(({ g, items }) => (
-          <GroupCard key={g} group={g} boards={items} onSelect={onSelect} />
+        {groups.map(({ g, items }, n) => (
+          <GroupCard key={g} group={g} boards={items} index={n} onSelect={onSelect} />
         ))}
       </ul>
       <LeaderRadar data={data} onSelect={onSelect} />

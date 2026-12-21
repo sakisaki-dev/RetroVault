@@ -1,4 +1,5 @@
-import { cardTap } from '@/utils/cardTap';
+import { stag } from '@/components/motion/Reveal';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useMemo, useState } from 'react';
 import FitName from '../FitName';
 import { Scale } from 'lucide-react';
@@ -13,6 +14,7 @@ import { fmtNum } from './viz';
 import { keyOf } from '../records';
 import { peekProps } from '@/components/peek/peekProps';
 import { bannerTeamOf } from '@/utils/playerExtras';
+import { displayName } from '@/utils/displayName';
 
 const SHOWN = 10;
 
@@ -31,10 +33,12 @@ const ValueAcrossBoard = ({ players, onSelect }: { players: Player[]; onSelect: 
           <Scale className="h-4 w-4 text-gold" aria-hidden="true" />
           Value / Game, every position
         </h3>
-        <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-          League Score per game, the rate beside OVR&apos;s career total. Positions score on different scales, so each player is ranked by how
-          far above his own position&apos;s average he sits (<b className="text-foreground">σ</b>, standard deviations), min{' '}
-          {VALUE_ACROSS_MIN_GAMES} games.
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground sm:text-sm">
+          League Score per game · min {VALUE_ACROSS_MIN_GAMES} games
+          <InfoTip>
+            The rate beside OVR&apos;s career total. Positions score on different scales, so each player is ranked by how
+            far above his own position&apos;s average he sits (<b className="text-foreground">σ</b>, standard deviations).
+          </InfoTip>
         </p>
       </div>
 
@@ -43,7 +47,7 @@ const ValueAcrossBoard = ({ players, onSelect }: { players: Player[]; onSelect: 
       <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
       <ol className="cs-pod grid grid-cols-3 gap-2 lg:grid-cols-1" aria-label="Top three">
         {all.slice(0, 3).map((r) => (
-          <li key={keyOf(r.player)} className="ix-card cs-card cs-flat cs-card--fig cs-card--compact min-w-0 rounded-lg p-2" style={clubStyle(r.player)} onClick={cardTap}>
+          <li key={keyOf(r.player)} className="cs-card cs-flat cs-card--fig cs-card--compact ix-card mo-pop min-w-0 rounded-lg p-2" style={{ ...clubStyle(r.player), ...stag(r.rank, 90) }}>
             <ClubWatermark player={r.player} size={110} />
             <StageFigure player={r.player} action={r.rank === 1 ? 'celebrate' : 'idle'} />
             <button
@@ -55,7 +59,7 @@ const ValueAcrossBoard = ({ players, onSelect }: { players: Player[]; onSelect: 
               <RankMedal rank={r.rank} />
               <span className="flex w-full min-w-0 items-center gap-1">
                 {bannerTeamOf(r.player) && <TeamLogo team={bannerTeamOf(r.player)} size={16} decorative backed />}
-                <span className="cs-pod__name truncate font-display text-sm font-extrabold uppercase italic leading-tight sm:text-base">{r.player.name}</span>
+                <span className="cs-pod__name truncate font-display text-sm font-extrabold uppercase italic leading-tight sm:text-base">{displayName(r.player.name)}</span>
               </span>
               <span className="font-pixel text-[8px] cs-flat__sub">{r.player.position}</span>
               <span className="cs-flat__big font-display text-xl font-extrabold tabular-nums sm:text-2xl">+{fmtNum(r.sigma, 2)}σ</span>
@@ -64,7 +68,7 @@ const ValueAcrossBoard = ({ players, onSelect }: { players: Player[]; onSelect: 
         ))}
       </ol>
 
-      <table className="w-full table-fixed text-sm">
+      <table className="rv-pin w-full table-fixed text-sm">
         <caption className="sr-only">Players of every position ranked by Value / Game relative to their position (min {VALUE_ACROSS_MIN_GAMES} games)</caption>
         <thead>
           <tr className="text-left font-pixel text-[9px] uppercase text-muted-foreground">
@@ -104,7 +108,7 @@ const ValueAcrossBoard = ({ players, onSelect }: { players: Player[]; onSelect: 
                   className="flex w-full min-w-0 items-center gap-1.5 rounded text-left font-semibold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   {r.player.team ? <TeamLogo team={r.player.team} size={18} decorative backed /> : <span className="w-[18px]" aria-hidden="true" />}
-                  <span className="truncate"><FitName name={r.player.name} /></span>
+                  <span className="truncate"><FitName name={displayName(r.player.name)} /></span>
                   <span className="shrink-0 font-pixel text-[9px] text-muted-foreground">{r.player.position}</span>
                 </button>
               </td>

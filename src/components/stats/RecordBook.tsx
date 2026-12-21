@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Crown, Gauge } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Crown, Gauge } from 'lucide-react';
 import { efficiencyTakeaway, recordsTakeaway } from './takeaways';
 import SectionIntro from './SectionIntro';
 import type { Player } from '@/types/player';
@@ -20,10 +20,103 @@ import { marginText } from './visual/chartKit';
 import ChaseChart from './visual/ChaseChart';
 import { matchPlayerByName } from '@/utils/leagueContent';
 import { CLUB_RECORD_FOR, SEASON_GROUP, entryName, holderName, setInText, useClubRecords, type ClubRecordRow } from './clubRecords';
+import { displayName, surnameOf } from '@/utils/displayName';
+import { reducedMotion } from '@/utils/motion';
 
 const fmt = (v: number, decimals: number) => formatDecimal(v, decimals);
 
 type Select = (p: Player) => void;
+
+// ---------- Record carousel (Stats › Home) ----------
+
+/** The chips, in the cards' order: each scrolls to its first card and lights while its cards are in view */
+const CAROUSEL_CATS: { id: string; label: string; groups: (keyof typeof GROUP_META)[] }[] = [
+  { id: 'pass', label: 'Passing', groups: ['qb'] },
+  { id: 'rush', label: 'Rushing', groups: ['rb'] },
+  { id: 'rec', label: 'Receiving', groups: ['wr', 'te'] },
+  { id: 'def', label: 'Defense', groups: ['def'] },
+];
+const catOf = (g: keyof typeof GROUP_META) => CAROUSEL_CATS.findIndex((c) => c.groups.includes(g));
+
+const RecordCarousel = ({ items, onSelect }: { items: PlaqueItem[]; onSelect: Select }) => {
+  const row = useRef<HTMLUListElement | null>(null);
+  const chips = useRef<HTMLDivElement | null>(null);
+  const [cat, setCat] = useState(0);
+  const catRef = useRef(0);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const sorted = [...items].sort((a, b) => catOf(a.group) - catOf(b.group));
+  const cats = CAROUSEL_CATS.filter((_, i) => sorted.some((it) => catOf(it.group) === i));
+  // the chip follows the leftmost card in view; read once per frame of scrolling, state only changes when the category does
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const cards = Array.from(el.children) as HTMLElement[];
+      const x = el.scrollLeft + el.clientWidth * 0.2;
+      let i = cards.findIndex((c) => c.offsetLeft + c.offsetWidth > x);
+      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) i = cards.length - 1;
+      const next = catOf(sorted[Math.max(0, i)]?.group ?? 'qb');
+      if (next !== catRef.current) {
+        catRef.current = next;
+        setCat(next);
+        const chip = chips.current?.querySelector<HTMLElement>(`[data-cat="${next}"]`);
+        if (chip && chips.current) chips.current.scrollTo({ left: Math.max(0, chip.offsetLeft - chips.current.clientWidth / 2 + chip.offsetWidth / 2), behavior: 'smooth' });
+      }
+      const start = el.scrollLeft < 4;
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    el.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+      if (raf) cancelAnimationFrame(raf);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length]);
+  const go = (i: number) => {
+    const el = row.current;
+    const card = el && (Array.from(el.children) as HTMLElement[])[sorted.findIndex((it) => catOf(it.group) === i)];
+    if (el && card) el.scrollTo({ left: card.offsetLeft - (el.firstElementChild as HTMLElement).offsetLeft, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+  const step = (dir: number) => {
+    const el = row.current;
+    if (el) el.scrollBy({ left: dir * (el.firstElementChild as HTMLElement).offsetWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+  return (
+    <div className="space-y-2">
+      <div ref={chips} className="rb-cats" role="group" aria-label="Record category">
+        {CAROUSEL_CATS.map((c, i) =>
+          cats.includes(c) ? (
+            <button key={c.id} type="button" data-cat={i} aria-pressed={cat === i} onClick={() => go(i)} className={cn('rb-cat', cat === i && 'rb-cat--on')}>
+              {c.label}
+            </button>
+          ) : null,
+        )}
+      </div>
+      <div className="rb-snap-wrap">
+        <ul ref={row} className="rb-snap" aria-label="Career records">
+          {sorted.map((it, n) => (
+            <Plaque key={it.key} item={it} index={n} onSelect={onSelect} />
+          ))}
+        </ul>
+        <button type="button" className="rb-snap__btn rb-snap__btn--l" aria-label="Previous records" disabled={edge.start} onClick={() => step(-1)}>
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button type="button" className="rb-snap__btn rb-snap__btn--r" aria-label="Next records" disabled={edge.end} onClick={() => step(1)}>
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 // ---------- Compact record strip (top of the page) ----------
 
@@ -51,7 +144,7 @@ const boardName = (s: string) => s.replace(/^[A-Z]{1,2} /, '');
 // ---------- Record plaques on trophy shelves (owner, 2026-11-17: "the record book … look a little boring") ----------
 
 /** One record as the shelves draw it, whatever its scope */
-interface PlaqueItem {
+export interface PlaqueItem {
   key: string;
   group: keyof typeof GROUP_META;
   title: string;
@@ -73,7 +166,7 @@ interface PlaqueItem {
  * league broke the club's record, celebrating where it still leads), the mark, his name and one line of context, the
  * club's own mark under it. One fixed shape for career, season and game records.
  */
-const Plaque = ({ item, index, onSelect }: { item: PlaqueItem; index: number; onSelect: Select }) => {
+export const Plaque = ({ item, index, onSelect }: { item: PlaqueItem; index: number; onSelect: Select }) => {
   // the club he is best known for (retired) or plays for (active): the banner team, the one his sprite and colours wear
   const club = (item.player && !item.player.isRealLegend ? bannerTeamOf(item.player) : '') || item.team;
   const body = (
@@ -95,7 +188,7 @@ const Plaque = ({ item, index, onSelect }: { item: PlaqueItem; index: number; on
         </span>
         {item.year && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.year}</span>}
       </span>
-      {item.sub && <span className={/over #2/.test(item.sub) ? 'rb-plaque__chip' : 'rb-plaque__sub'}>{item.sub}</span>}
+      {item.sub && <span className={/^\+.* over /.test(item.sub) ? 'rb-plaque__chip' : 'rb-plaque__sub'}>{item.sub}</span>}
       <ClubLine row={item.club} />
     </>
   );
@@ -120,7 +213,7 @@ const SHELF_ORDER: (keyof typeof GROUP_META)[] = ['qb', 'rb', 'wr', 'te', 'ol', 
 const SHELF_LABEL: Partial<Record<keyof typeof GROUP_META, string>> = { qb: 'Passing', rb: 'Rushing', wr: 'Receiving', te: 'Tight ends', ol: 'Line', def: 'Defense', awards: 'Accolades' };
 
 /** The plaques on trophy shelves, one shelf per unit (Passing, Rushing, Receiving, Defense, Accolades) */
-const Shelves = ({ items, onSelect }: { items: PlaqueItem[]; onSelect: Select }) => {
+export const Shelves = ({ items, onSelect }: { items: PlaqueItem[]; onSelect: Select }) => {
   let n = 0;
   return (
     <div className="rb-wall">
@@ -146,8 +239,9 @@ const Shelves = ({ items, onSelect }: { items: PlaqueItem[]; onSelect: Select })
 };
 
 /** The headline records: career (the league's best career card, with the club's own mark under it) or season. */
-export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordBoardData[]; players: Player[]; onSelect: Select }) => {
+export const RecordStrip = ({ headline, players, onSelect, carousel = false }: { headline: RecordBoardData[]; players: Player[]; onSelect: Select; /** Home: the career records as a swipe row with category chips; "More records" opens the full book */ carousel?: boolean }) => {
   const [scope, setScope] = useState<'career' | 'season' | 'game'>('career');
+  const [full, setFull] = useState(!carousel);
   const clubFile = useClubRecords();
   const rows = clubFile?.records ?? [];
   const byRecord = new Map(rows.map((r) => [r.record, r]));
@@ -189,12 +283,13 @@ export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordB
               group: SEASON_GROUP(r.record),
               title: r.short,
               value: L.value,
-              decimals: 0,
+              decimals: L.value % 1 ? 1 : 0,
+              unit: /%$/.test(L.mark) ? '%' : undefined,
               holder: name,
               player: matchPlayerByName(name, players),
               team: top.team,
               year: top.season,
-              sub: next ? `${gap > 0 ? `+${gap.toLocaleString()} over #2` : 'Tied for the lead'} (${entryName(next)}${next.season ? ` ${next.season}` : ''})` : null,
+              sub: next ? (gap > 0 ? `+${gap.toLocaleString()} over ${surnameOf(entryName(next))}${next.season ? ` '${String(next.season).slice(-2)}` : ''}` : 'Tied for the lead') : null,
               club: r,
               broken: !!r.broken,
             };
@@ -220,7 +315,21 @@ export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordB
             };
           });
   const chip = (on: boolean) =>
-    cn('flex-1 rounded-full border px-3 py-1.5 text-center font-display text-xs font-bold uppercase tracking-wide', on ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground');
+    cn('rounded-full border px-3 py-1 font-display text-xs font-bold uppercase tracking-wide [@media(pointer:coarse)]:min-h-10', on ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground');
+  if (carousel && !full) {
+    return (
+      <section id="record-book" aria-labelledby="record-book-title" className="scroll-mt-20 space-y-3">
+        <h2 id="record-book-title" className="section-title text-2xl">
+          <Crown className="h-5 w-5 text-gold" aria-hidden="true" />
+          Record Book
+        </h2>
+        <RecordCarousel items={items.filter((it) => CAROUSEL_CATS.some((c) => c.groups.includes(it.group)))} onSelect={onSelect} />
+        <button type="button" className={chip(false)} onClick={() => setFull(true)}>
+          More records: season, game, awards
+        </button>
+      </section>
+    );
+  }
   return (
     <section id="record-book" aria-labelledby="record-book-title" className="scroll-mt-20 space-y-3">
       <h2 id="record-book-title" className="section-title text-2xl">
@@ -237,11 +346,14 @@ export const RecordStrip = ({ headline, players, onSelect }: { headline: RecordB
               : `${beaten} of ${tracked} club records have been beaten somewhere in the league.`
         }
       >
-        The league&apos;s best career and single-season marks. Under each, the club line is the game&apos;s own record board, which only counts
-        games played for Skura&apos;s club: gold when it is still the best anywhere, red when someone in the league has beaten it. Career strips run
-        from #5 to the record. Seasons cover every season since {clubFile?.seasonsFrom ?? 'the first snapshot'} for the players tracked then.
+        {"The league's best career and single-season marks. Under each, the club line is the game's own record board, which only counts games played for Skura's club: gold when it is still the best anywhere, red when someone in the league has beaten it. Career strips run from #5 to the record."}{' '} Seasons cover every season since {clubFile?.seasonsFrom ?? 'the first snapshot'} for the players tracked then.
       </SectionIntro>
-      <div className="flex gap-2" role="group" aria-label="Career or season records">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Career or season records">
+        {carousel && (
+          <button type="button" className={chip(false)} onClick={() => { setScope('career'); setFull(false); }}>
+            Top records
+          </button>
+        )}
         <button type="button" className={chip(scope === 'career')} aria-pressed={scope === 'career'} onClick={() => setScope('career')}>
           Career
         </button>
@@ -273,7 +385,7 @@ const LeaderTile = ({ data, onSelect }: { data: RecordBoardData; onSelect: Selec
         type="button"
         onClick={() => onSelect(top.player)}
         {...peekProps(top.player)}
-        aria-label={`${data.title}: ${top.player.name}, ${fmt(top.value, data.decimals)}${data.minLabel ? ` (${data.minLabel})` : ''}${margin ? `, ${margin}` : ''}. Open player`}
+        aria-label={`${data.title}: ${displayName(top.player.name)}, ${fmt(top.value, data.decimals)}${data.minLabel ? ` (${data.minLabel})` : ''}${margin ? `, ${margin}` : ''}. Open player`}
         className="hover-lift cs-card cs-card--fig relative flex h-full w-full flex-col gap-1 overflow-hidden rounded-lg border border-line bg-panel p-3 text-left"
         style={clubStyle(top.player)}
       >
@@ -284,8 +396,8 @@ const LeaderTile = ({ data, onSelect }: { data: RecordBoardData; onSelect: Selec
           {fmt(top.value, data.decimals)}
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
-          {top.player.team && <TeamLogo team={top.player.team} size={18} decorative backed />}
-          <span className="truncate text-sm font-semibold text-foreground"><FitName name={top.player.name} /></span>
+          {bannerTeamOf(top.player) && <TeamLogo team={bannerTeamOf(top.player)} size={18} decorative backed />}
+          <span className="truncate text-sm font-semibold text-foreground"><FitName name={displayName(top.player.name)} /></span>
         </span>
         {margin && (
           <span className="mt-auto block space-y-0.5 pt-1.5">

@@ -9,6 +9,7 @@ import TeamLogo from '../../brand/TeamLogo';
 import { VIZ, fmtNum, fmtPlus, ordinal } from '../analytics/viz';
 import { keyOf } from '../records';
 import { niceTicks } from './chartKit';
+import { displayName } from '@/utils/displayName';
 
 const ABOVE = `rgb(${VIZ.above})`;
 const BELOW = `rgb(${VIZ.below})`;
@@ -48,15 +49,15 @@ const LollipopRow = ({ r, board, scale, onSelect }: { r: Row; board: MetricBoard
         type="button"
         {...peekProps(r.player)}
         onClick={() => onSelect(r.player)}
-        aria-label={`${r.nfl ? 'Real NFL, unranked' : `Rank ${r.rank}`}: ${r.player.name}, ${fmtNum(r.value, m.decimals)}${suffix}${r.plus != null ? `, + index ${fmtPlus(r.plus)}` : ''}, ${ordinal(r.pct)} percentile. Open player`}
-        className={cn(GRID, 'h-7 w-full rounded px-1 text-left hover:bg-panel-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold')}
+        aria-label={`${r.nfl ? 'Real NFL, unranked' : `Rank ${r.rank}`}: ${displayName(r.player.name)}, ${fmtNum(r.value, m.decimals)}${suffix}${r.plus != null ? `, + index ${fmtPlus(r.plus)}` : ''}, ${ordinal(r.pct)} percentile. Open player`}
+        className={cn(GRID, 'h-7 [@media(pointer:coarse)]:h-10 w-full rounded px-1 text-left hover:bg-panel-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold')}
       >
         <span className={cn('text-center font-pixel text-[9px]', r.rank === 1 ? 'text-gold' : 'text-muted-foreground')} aria-hidden="true">
           {r.nfl ? <span className="rounded-sm bg-flag/80 px-0.5 text-[9px] text-night">NFL</span> : r.rank}
         </span>
         <span className="flex min-w-0 items-center gap-1.5" aria-hidden="true">
           {r.player.team ? <TeamLogo team={r.player.team} size={16} decorative backed /> : <span className="w-4" />}
-          <span className="truncate text-xs font-semibold sm:text-sm"><FitName name={r.player.name} /></span>
+          <span className="truncate text-xs font-semibold sm:text-sm"><FitName name={displayName(r.player.name)} /></span>
         </span>
         <span className="relative h-full" aria-hidden="true">
           <span className="absolute inset-y-0 w-px border-l border-dashed" style={{ left: `${x(scale.ref)}%`, borderColor: VIZ.muted }} />
@@ -111,7 +112,7 @@ const PlusLollipop = ({ board, rows, allRows, onSelect }: { board: MetricBoard; 
           {scale.ticks.map((t, i) => (
             <span
               key={t}
-              className={cn('absolute top-0.5 font-mono text-[10px] tabular-nums text-muted-foreground', i === 0 ? '' : i === scale.ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2')}
+              className={cn('absolute top-0.5 font-mono text-[10px] tabular-nums text-muted-foreground', i !== 0 && i !== scale.ticks.length - 1 && !(scale.ticks.length % 2 === 1 && i === (scale.ticks.length - 1) / 2) && 'max-sm:hidden', i === 0 ? '' : i === scale.ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2')}
               style={{ left: `${x(t)}%` }}
             >
               {scale.fmtTick(t)}

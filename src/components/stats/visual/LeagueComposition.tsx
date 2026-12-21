@@ -13,7 +13,9 @@ import { fmtNum } from '../analytics/viz';
 import { teamMark } from './chartKit';
 import { Legend } from './chartParts';
 import { useStagger } from '@/utils/motion';
+import { displayName } from '@/utils/displayName';
 import { barFill } from '@/utils/barFill';
+import { growProps } from '@/components/motion/Reveal';
 
 // ---------- Hall of Fame tiers by position ----------
 
@@ -49,6 +51,8 @@ interface TierRow {
   total: number;
   counts: Record<Band, number>;
   names: Record<Band, string[]>;
+  /** Real Hall of Fame members at the position (NFL edition: membership, not a Career Legacy band) */
+  members: number;
 }
 
 const TierBar = ({ row, max }: { row: TierRow; max: number }) => {
@@ -58,7 +62,7 @@ const TierBar = ({ row, max }: { row: TierRow; max: number }) => {
       <span className="font-display text-sm font-bold" title={POSITION_NAMES[row.pos]}>
         {row.pos}
       </span>
-      <span className="flex h-6 gap-[2px]" style={{ width: `${(row.total / max) * 100}%` }} aria-hidden="true">
+      <span {...growProps(0)} className="flex h-6 gap-[2px]" style={{ width: `${(row.total / max) * 100}%` }} aria-hidden="true">
         {BANDS.map(({ key, label }) => {
           const n = row.counts[key];
           if (!n) return null;
@@ -101,7 +105,7 @@ export const HofTiers = ({ players }: { players: Player[] }) => {
           counts[b] += 1;
           names[b].push(p.name);
         });
-        return { pos, total: at.length, counts, names };
+        return { pos, total: at.length, counts, names, members: at.filter(isHallOfFamer).length };
       }).filter((r) => r.total > 0),
     [players],
   );
@@ -129,7 +133,7 @@ export const HofTiers = ({ players }: { players: Player[] }) => {
       }
       table={
         <div className="overflow-x-auto rounded-md border border-line/60">
-          <table className="w-full text-sm">
+          <table className="rv-pin w-full text-sm">
             <caption className="sr-only">Players per legacy tier, by position</caption>
             <thead className="bg-panel-2 text-left font-pixel text-[9px] uppercase text-muted-foreground">
               <tr>
@@ -185,8 +189,8 @@ const TeamBar = ({ row, metric, max }: { row: TeamRow; metric: TeamMetric; max: 
   const v = row[metric];
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,7.5rem)_minmax(0,1fr)_2rem] items-center gap-2 sm:grid-cols-[1.5rem_minmax(0,9rem)_minmax(0,1fr)_2.5rem]">
-      <TeamLogo team={row.name} size={22} decorative backed />
-      <span className="truncate text-sm font-semibold">{row.name}</span>
+      <TeamLogo team={displayName(row.name)} size={22} decorative backed />
+      <span className="truncate text-sm font-semibold">{displayName(row.name)}</span>
       <span className="block h-3 rounded-sm bg-night/70" aria-hidden="true">
         <span
           className="block h-full rounded-r-[4px] motion-safe:transition-transform motion-safe:duration-500"
@@ -253,7 +257,7 @@ export const FranchiseBars = ({ players }: { players: Player[] }) => {
       }
       table={
         <div className="relative max-h-[420px] overflow-auto rounded-md border border-line/60">
-          <table className="w-full text-sm">
+          <table className="rv-pin w-full text-sm">
             <caption className="sr-only">Titles, Hall of Famers and players per franchise</caption>
             <thead className="sticky top-0 bg-panel-2 text-left font-pixel text-[9px] uppercase text-muted-foreground">
               <tr>
@@ -267,7 +271,7 @@ export const FranchiseBars = ({ players }: { players: Player[] }) => {
             <tbody>
               {[...all].sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name)).map((r) => (
                 <tr key={r.id} className="border-t border-line/40">
-                  <th scope="row" className="px-2 py-1 text-left font-semibold">{r.name}</th>
+                  <th scope="row" className="px-2 py-1 text-left font-semibold">{displayName(r.name)}</th>
                   <td className="px-2 py-1 text-right font-mono tabular-nums">{r.titles}</td>
                   <td className="px-2 py-1 text-right font-mono tabular-nums">{r.hof}</td>
                   <td className="px-2 py-1 text-right font-mono tabular-nums">{r.players}</td>
