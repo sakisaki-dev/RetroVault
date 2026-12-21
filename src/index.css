@@ -1853,3 +1853,18 @@ body::before {
 [cmdk-input-wrapper]:focus-within > svg { color: hsl(var(--gold)); }
 [cmdk-input-wrapper] input:focus-visible { outline: none; }
 
+/* Hero flights (utils/hero.ts): the pieces that travel from a tapped card, row or crest to the next screen. Fixed, above
+   the dialogs, never take a tap; the animation (transform and opacity) is set from script. */
+.hero-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  contain: layout style;
+}
+.hero-ghost {
+  pointer-events: none;
+  will-change: transform, opacity;
+  user-select: none;
+  -webkit-user-select: none;
+}

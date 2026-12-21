@@ -1,4 +1,6 @@
 import ClubTile from './player/ClubTile';
+import { heroFlyHome, useHeroClose, useHeroLanding } from '@/utils/hero';
+import { displayName } from '@/utils/displayName';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RookieBadge } from '@/components/rookie/Rookie';
 import { Activity, BarChart3, Gauge, Layers, LayoutDashboard, Milestone, Pencil, Radar, Trophy, Users } from 'lucide-react';
@@ -147,6 +149,14 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
   const skillMap = useSkillRatings(!!shownProp);
   const { numberFor, retiredInfo } = useJerseyNumbers(!!shownProp);
   const selected = shownProp ? jumpTo ?? shownProp : null;
+  // The tapped row's name (and sprite) fly into the banner as the sheet rises, and back into the row as it closes (utils/hero.ts)
+  const heroKeys = useMemo(
+    () => (selected ? [`player:${selected.position}:${selected.name}`, `player:${selected.position}:${displayName(selected.name)}`] : []),
+    [selected],
+  );
+  const heroPieces = () => ({ name: scrollRef.current?.querySelector('.ppb__last'), sprite: scrollRef.current?.querySelector('.game-sprite') });
+  useHeroLanding(heroKeys, heroPieces, open && !!selected);
+  useHeroClose(open, heroKeys, heroPieces);
   const { stage, late, finish } = useDeferredStage(!!selectedProp);
 
   // Re-resolve from the league so the page reflects edits; keep a caller-provided team (e.g. local overrides).
@@ -295,7 +305,7 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
         ref={scrollRef}
         phoneSheet
         swipeRight
-        closeFirst={{}}
+        closeFirst={{ onStart: (ms) => heroFlyHome(heroKeys, heroPieces, ms) }}
         onAnimationEnd={(e) => {
           // The exit is over: drop the held player (Radix unmounts the content on the same event)
           if (!open && e.target === e.currentTarget) {
