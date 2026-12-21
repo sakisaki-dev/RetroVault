@@ -294,6 +294,7 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
         ref={scrollRef}
         phoneSheet
         swipeRight
+        closeFirst={{}}
         onAnimationEnd={(e) => {
           // The exit is over: drop the held player (Radix unmounts the content on the same event)
           if (!open && e.target === e.currentTarget) {
