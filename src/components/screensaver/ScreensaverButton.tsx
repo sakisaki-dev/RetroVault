@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { fmtHour } from '@/utils/tz';
 import { Bus, CloudSun, MapPin, MonitorPlay, Music, Timer } from 'lucide-react';
 import { lastSaverWeather, setSaverFx, useSaverFx, weatherKind } from '@/utils/screensaver';
 import { setBusSetting, useBusSetting, useRoute } from '@/utils/bus';
@@ -56,7 +57,7 @@ const ScreensaverButton = ({ season }: { season: string | number }) => {
       /* this visit only */
     }
   };
-  const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' });
+  const hour = fmtHour;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const share = () => {
