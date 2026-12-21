@@ -53,8 +53,18 @@
 
 /* Preview + numbers stay together; only their order against the actions flips */
 .pk-head {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+/* The round dark X of the player card and the club sheet (.dlg-x), hung on the corner of the preview */
+.pk-card .pk-x {
+  top: -10px;
+  right: -10px;
+  z-index: 3;
+  color: #fff;
+  background: hsl(var(--background) / 0.92);
+  border: 1px solid hsl(var(--border));
 }
 
 /* ---- Preview: a club-tinted panel with the figure on a floor, the logo as a watermark ---- */
@@ -219,6 +229,22 @@
   background: linear-gradient(180deg, hsl(var(--panel)), hsl(var(--night)));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pk-1) 70%, transparent), inset 0 0 0 1px hsl(var(--line) / 0.7), 0 18px 40px -12px rgb(0 0 0 / 0.8);
 }
+.pk-stats::after {
+  content: 'Career';
+  position: absolute;
+  top: -7px;
+  left: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: hsl(var(--night));
+  box-shadow: inset 0 0 0 1px hsl(var(--line) / 0.7);
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--gold));
+  pointer-events: none;
+}
 .pk-stats > div {
   display: flex;
   min-width: 0;
@@ -260,6 +286,7 @@
 }
 .pk-act {
   display: flex;
+  justify-self: stretch;
   min-width: 0;
   min-height: 48px;
   align-items: center;
@@ -314,3 +341,19 @@
   .pk-act[data-hot],
   .pk-act:focus-visible { transform: none; }
 }
+
+/* The Collection's pack opening also has a `.pk-actions` row (flex, right-aligned); once its stylesheet is loaded it used to
+   turn this 2 x 2 pad into a ragged row. Scoped to the peek so the pad always fills its width evenly. */
+.pk-root .pk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: stretch;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  position: static;
+  margin: 0;
+  padding: 6px;
+  gap: 6px;
+  background: hsl(var(--panel) / 0.96);
+}
+.pk-root .pk-actions > .pk-act { width: auto; flex: none; justify-self: stretch; }
