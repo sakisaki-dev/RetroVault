@@ -165,3 +165,14 @@
   .arcade .pp-setup, .arcade .pp-hand, .arcade .pp-pass, .arcade .pp-step-col, .arcade .pp-podium-head h3 { animation: none; }
   .arcade .pp-chip { transition: none; }
 }
+
+/* the podium steps: club-colour blocks (from the NFL edition's season/sx.css), scoped so the Season page keeps its own */
+.arcade .pp-step.sx-step { border-radius: 12px 12px 0 0; position: relative; display: flex; width: 100%; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 4px; background: var(--ax-c1); color: var(--ax-ink); border: 1px solid var(--ax-c2); border-bottom: 0; text-align: center; overflow: hidden; }
+.arcade .pp-step.sx-step--first { border-color: hsl(var(--gold)); box-shadow: 0 -2px 0 0 hsl(var(--gold)); }
+.arcade .pp-step .sx-step__rank { position: absolute; left: 8px; top: 4px; font-family: var(--font-display); font-weight: 800; font-size: 15px; opacity: 0.9; }
+.arcade .pp-step .sx-step__val { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.arcade .pp-step .sx-step__detail { max-width: 100%; font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.9; }
+.arcade .pp-step .sx-step__club { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; }
+@media (max-width: 480px) { .arcade .pp-step .sx-step__val { font-size: 20px; } .arcade .pp-step .sx-step__detail { white-space: normal; line-height: 1.15; } }
+.arcade .pp-step .sx-step__name { display: flex; max-width: 100%; align-items: center; justify-content: center; gap: 4px; font-family: var(--font-display); font-weight: 800; font-size: 15px; line-height: 1.05; text-transform: uppercase; }
+.arcade .pp-step .sx-step__name span { overflow-wrap: anywhere; }
