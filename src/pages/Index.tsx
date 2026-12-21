@@ -50,7 +50,7 @@ const TeamLabTab = lazy(() => import('@/components/teamlab/TeamLabTab'));
 /** Every page cascades in (useAutoReveal); Stats runs its own per sub-tab. */
 const OWN_REVEAL_TABS = new Set(['career']);
 /** The bottom bar's left-to-right order (then the More sheet's): a tab change slides in from the side it came from */
-const VIEW_ORDER = ['games', 'career', 'collection', 'hof', 'season', 'lab', 'timeline', 'office'];
+const VIEW_ORDER = ['season', 'career', 'games', 'collection', 'hof', 'lab', 'timeline', 'office'];
 
 const IndexContent = () => {
   useBootClubColours();
@@ -59,7 +59,7 @@ const IndexContent = () => {
   }, []);
   const scrollIn = useAutoReveal<HTMLDivElement>();
   // The visible page lives in the URL hash (#stats/teams, #stats/deepdive?p=…) so it is linkable and Back works.
-  const { route, target, navigate } = useHashRoute('games');
+  const { route, target, navigate } = useHashRoute('season');
   const activeTab = route.tab;
   // Direction of the last tab change (+1: to a tab further right, -1: further left, 0: unknown, a plain fade)
   const viewRef = useRef({ tab: activeTab, dir: 0 });

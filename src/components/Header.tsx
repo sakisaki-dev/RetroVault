@@ -23,9 +23,9 @@ interface HeaderProps {
 }
 
 export const NAV_TABS = [
-  { value: 'games', label: 'Arcade' },
-  { value: 'career', label: 'Stats' },
   { value: 'season', label: 'Season' },
+  { value: 'career', label: 'Stats' },
+  { value: 'games', label: 'Arcade' },
   { value: 'lab', label: 'Team Lab' },
   { value: 'hof', label: 'Hall of Fame' },
   { value: 'collection', label: 'Collection' },
@@ -308,7 +308,7 @@ const Header = ({ activeTab, onTabChange }: HeaderProps) => {
         <div className="flex items-center gap-3 sm:gap-4 lg:gap-5 min-[1440px]:gap-8 h-14 lg:h-16">
           <button
             type="button"
-            onClick={() => onTabChange('career')}
+            onClick={() => onTabChange('season')}
             className="shrink-0 rounded-md"
             aria-label="Retro Vault home"
           >
