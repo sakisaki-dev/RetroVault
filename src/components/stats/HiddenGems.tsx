@@ -107,7 +107,7 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
             his position.
           </SectionIntro>
         </div>
-        <div role="tablist" aria-label="Hidden gems view" className="flex gap-1 rounded-lg border border-line bg-night/60 p-1">
+        <div role="tablist" aria-label="Hidden gems view" className="flex w-full gap-1 rounded-lg border border-line bg-night/60 p-1 sm:w-auto">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -116,7 +116,7 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
               aria-selected={mode === m.id}
               onClick={() => setMode(m.id)}
               className={cn(
-                'tap-40 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-display text-sm font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
+                'tap-40 inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-display text-sm font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
                 mode === m.id ? 'bg-gold text-black' : 'text-muted-foreground hover:text-foreground',
               )}
             >

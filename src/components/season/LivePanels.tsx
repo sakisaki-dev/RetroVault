@@ -144,7 +144,7 @@ export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { race
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle icon={Crown}>{final ? 'Award race · final ratings' : 'Award race · projected'}</SectionTitle>
-        <div role="tablist" aria-label="Award" className="inline-flex max-w-full overflow-x-auto rounded-lg bg-secondary/50 p-0.5 text-xs font-semibold">
+        <div role="tablist" aria-label="Award" className="flex w-full max-w-full overflow-x-auto rounded-lg bg-secondary/50 p-0.5 sm:w-auto text-xs font-semibold">
           {races.map((r) => (
             <button
               key={r.id}
@@ -155,7 +155,7 @@ export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { race
               aria-controls="sz-race-panel"
               onClick={() => setId(r.id)}
               className={cn(
-                'min-h-[36px] flex-shrink-0 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-[36px] flex-1 flex-shrink-0 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 r.id === race.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >

@@ -38,6 +38,10 @@
 .cs-toggle:not(.cs-toggle--wrap) .cs-seg { border-color: transparent; min-height: 28px; }
 .cs-toggle:not(.cs-toggle--wrap) .cs-seg:not(.is-on) { background: transparent; }
 .cs-toggle--sm .cs-seg { min-height: 24px; padding: 3px 10px; font-size: 12.5px; }
+/* fill: the options share the whole row evenly (as on the NFL site); a list too long for the width scrolls sideways */
+.cs-toggle--fill { display: flex; width: 100%; }
+.cs-toggle--fill .cs-seg { flex: 1 1 0; justify-content: center; text-align: center; min-width: fit-content; }
+.cs-toggle--fill:not(.cs-toggle--wrap) .cs-seg { min-height: 34px; }
 
 /* ---------- PixelSelect, PixelStepper ---------- */
 .cs-select { position: relative; display: inline-block; max-width: 100%; }
@@ -180,7 +184,7 @@ html[data-perf='lite'] .cs-toggle__thumb { transition: none; }
 .ctl-pills__row[data-l] { --fl: 18px; } .ctl-pills__row[data-r] { --fr: 18px; }
 .ctl-pills__row::-webkit-scrollbar { display: none; }
 .ctl-pills__pill {
-  flex: 0 0 auto; scroll-snap-align: center; min-height: 34px; min-width: 40px; padding: 5px 14px; border-radius: 999px;
+  flex: 1 0 auto; scroll-snap-align: center; display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 40px; padding: 5px 14px; border-radius: 999px;
   border: 1px solid hsl(var(--line)); background: hsl(var(--card));
   font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase;
   color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: pointer;
