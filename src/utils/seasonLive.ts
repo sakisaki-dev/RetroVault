@@ -459,6 +459,10 @@ export type SeasonView = Omit<ScheduleSeason, 'coachGames' | 'table'> & {
   weeks?: { week: number; games: RoundGame[] }[];
   /** The live season from the save (no points for other clubs, no power score yet) */
   live?: { week: number; weeks: number; updated: Date | null; left: number };
+  /** The season's Super Bowl (league content), once played */
+  superBowl?: { roman: string; winner: string; loser: string; score: string };
+  /** Each club's power rank the season before (abbreviation -> rank), from the previous season's table */
+  prevPower?: Record<string, number>;
 };
 
 const brief = (g: LogGame): CoachGameBrief => ({ week: g.week, round: g.round, opp: g.opp ?? '', for: g.for ?? 0, against: g.against ?? 0, margin: g.margin ?? 0 });
@@ -618,3 +622,10 @@ export const liveSeasonView = (s: LiveSeason, sched?: ScheduleSeason | null): Se
     live,
   };
 };
+
+/** The last week with every game final: the one "now" the hero, the kickers and the tables name. */
+export const playedThrough = (weeks: { week: number; games: RoundGame[] }[] | undefined): number => weeks?.filter((x) => x.games.length > 0 && x.games.every((g) => g.awayScore !== undefined)).length ?? 0;
+
+/** The club a season is about: its champion, else the best record (point difference breaks ties). */
+export const seasonLead = (season: Pick<SeasonView, 'superBowl' | 'table'> | null | undefined): string | undefined =>
+  season?.superBowl?.winner ?? [...(season?.table ?? [])].sort((a, b) => b.pct - a.pct || b.diff - a.diff)[0]?.team;

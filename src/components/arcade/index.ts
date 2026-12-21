@@ -8,4 +8,5 @@ export { LedBoard, LedDigits } from './LedBoard';
 export { ClubBadge, ClubStrip } from './ClubBadge';
 export { ScoreTile, type ScoreSide } from './ScoreTile';
 export { PixelIcon, PIXEL_ICON_NAMES, type PixelIconName } from './PixelIcon';
+export { SpriteStage, StadiumHeader, CrowdDivider, type SpriteStageProps, type StagePlayer } from './SpriteStage';
 export { clubPlate, clubVars } from './clubInk';
