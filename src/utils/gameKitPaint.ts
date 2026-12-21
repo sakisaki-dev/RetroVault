@@ -1,4 +1,6 @@
 import { requestSpriteImage, type SpriteImage } from '@/utils/spriteLoader';
+import { DIGITS } from '@/components/collection/art/sprite/digits';
+import { numberInk } from '@/utils/gameSpriteArt';
 import { homeUniform, pantsBands, sleeveBands, sockBands } from '@/components/collection/art/sprite/uniforms';
 
 /**
@@ -173,7 +175,73 @@ const paintPolo = (px: Uint8ClampedArray, w: number, h: number, color: string, m
   }
 };
 
+/**
+ * MIRROR a sprite left to right (a figure facing the other way) in its pixels, so a number drawn after it still reads
+ * left to right (a CSS mirror would reverse the digits).
+ */
+const mirrorPixels = (px: Uint8ClampedArray, w: number, h: number) => {
+  const src = px.slice();
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const a = (y * w + x) * 4;
+      const b = (y * w + (w - 1 - x)) * 4;
+      px[a] = src[b]; px[a + 1] = src[b + 1]; px[a + 2] = src[b + 2]; px[a + 3] = src[b + 3];
+    }
+};
+
+/**
+ * JERSEY NUMBER on a real sprite (the save's files carry none): his card number in the 4 x 7 digit font
+ * (sprite/digits.ts), solid, in the club's number colour (gameSpriteArt.ts numberInk), over the chest (rows 33-39, centred
+ * on column 32) and only on pixels that are jersey (a ball or an arm across the chest stays in front). The jersey colour is
+ * the chest's most common solid colour; the spot is the offset within 2 pixels with the most jersey under the digits, and a
+ * pose that hides most of the chest draws none. Rows 1-2 of each digit take the number's shade, as the regular sprites do.
+ * Runs after the kit paint and the mirror, before the body reshape.
+ */
+const drawNumber = (px: Uint8ClampedArray, w: number, h: number, number: number, team: string) => {
+  if (w !== 64 || h < 48) return;
+  const at = (x: number, y: number) => (y * w + x) * 4;
+  const key = (x: number, y: number) => (px[at(x, y)] << 16) | (px[at(x, y) + 1] << 8) | px[at(x, y) + 2];
+  const votes = new Map<number, number>();
+  for (let y = 36; y < 40; y++)
+    for (let x = 26; x < 38; x++) if (px[at(x, y) + 3] === 255) votes.set(key(x, y), (votes.get(key(x, y)) ?? 0) + 1);
+  const jersey = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (jersey === undefined) return;
+  // rows 34-35 are the chest band, drawn in the cloth's shade: the digits' rows 1-2 sit on it
+  const band = new Map<number, number>();
+  for (let y = 34; y < 36; y++)
+    for (let x = 27; x < 37; x++) if (px[at(x, y) + 3] === 255) band.set(key(x, y), (band.get(key(x, y)) ?? 0) + 1);
+  const bandKey = [...band].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const isJersey = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < w && y < h && px[at(x, y) + 3] === 255 && (key(x, y) === jersey || ((y === 34 || y === 35) && key(x, y) === bandKey));
+  const digits = String(number).slice(0, 2).split('').map(Number);
+  const gw = digits.length === 1 ? 4 : 9;
+  const cells: [number, number][] = [];
+  digits.forEach((d, di) => DIGITS[d].forEach((r, gy) => [...r].forEach((ch, gx) => ch === '#' && cells.push([di * 5 + gx, gy]))));
+  const x0 = Math.round(32 - gw / 2);
+  let best: { dx: number; dy: number; cover: number } | null = null;
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      let cover = 0;
+      cells.forEach(([gx, gy]) => isJersey(x0 + dx + gx, 33 + dy + gy) && cover++);
+      if (!best || cover > best.cover || (cover === best.cover && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy))) best = { dx, dy, cover };
+    }
+  if (!best || best.cover < cells.length * 0.8) return;
+  const { ink, stem } = numberInk(team, [(jersey >> 16) & 255, (jersey >> 8) & 255, jersey & 255]);
+  cells.forEach(([gx, gy]) => {
+    const x = x0 + best!.dx + gx;
+    const y = 33 + best!.dy + gy;
+    if (!isJersey(x, y)) return;
+    const c = gy === 1 || gy === 2 ? stem : ink;
+    [px[at(x, y)], px[at(x, y) + 1], px[at(x, y) + 2]] = c;
+  });
+};
+
 export interface SpriteJob {
+  /** Draw this jersey number on the chest, in this club's number colour (drawNumber) */
+  number?: number;
+  numberClub?: string;
+  /** Mirror the figure in its pixels (a figure facing the other way), before the number is drawn */
+  flip?: boolean;
   /** Paint the neutral kit into this club's home kit */
   paint?: string;
   /** Paint a coach's white polo: a CSS colour and his outfit mask (paintPolo) */
@@ -202,8 +270,9 @@ const sizeOf = (i: SpriteImage) => ('naturalWidth' in i ? [i.naturalWidth, i.nat
 const slotFor = (src: string, job: SpriteJob): Slot | null => {
   const rows = job.rows ?? 0;
   const cols = job.cols ?? 0;
-  if (!job.paint && !job.polo && !rows && !cols) return null;
-  const key = `${src}|${job.paint ?? ''}|${job.polo?.color ?? ''}|${rows},${cols}`;
+  const num = job.number !== undefined ? job.number : undefined;
+  if (!job.paint && !job.polo && !rows && !cols && num === undefined && !job.flip) return null;
+  const key = `${src}|${job.paint ?? ''}|${job.polo?.color ?? ''}|${rows},${cols}|${num ?? ''}|${num !== undefined ? job.numberClub ?? '' : ''}|${job.flip ? 'f' : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const req = requestSpriteImage(src);
@@ -218,8 +287,10 @@ const slotFor = (src: string, job: SpriteJob): Slot | null => {
     const data = ctx.getImageData(0, 0, w, h);
     if (job.paint) paintPixels(data.data, w, h, job.paint);
     if (job.polo) paintPolo(data.data, w, h, job.polo.color, job.polo.mask);
+    if (job.flip) mirrorPixels(data.data, w, h);
+    if (num !== undefined) drawNumber(data.data, w, h, num, job.numberClub ?? '');
     if (rows || cols) {
-      const shaped = reshape(new Uint32Array(data.data.buffer), w, h, job.cx ?? 31.5, job.foot ?? 58, rows, cols);
+      const shaped = reshape(new Uint32Array(data.data.buffer), w, h, job.flip ? w - 1 - (job.cx ?? 31.5) : job.cx ?? 31.5, job.foot ?? 58, rows, cols);
       data.data.set(new Uint8ClampedArray(shaped.buffer));
     }
     ctx.putImageData(data, 0, 0);
