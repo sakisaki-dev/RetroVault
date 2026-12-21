@@ -1,6 +1,6 @@
 import { useAutoReveal } from '@/components/motion/Reveal';
 import '@/styles/interact.css';
-import { Suspense, lazy, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
 import BottomNav from '@/components/BottomNav';
@@ -69,6 +69,7 @@ const IndexContent = () => {
   }
   // target is its own context (hashRoute HubTargetContext): a tap re-renders the nav highlights, never the old page
   const hub = useMemo(() => ({ route, navigate }), [route, navigate]);
+  const goTab = useCallback((tab: string) => navigate({ tab }), [navigate]);
   // "Deep Dive" requests (player card, Map, Stats search) open Stats › Deep Dive on that player; the view consumes the
   // pending request itself. Head-to-Head hand-offs open Stats › Head-to-Head.
   // A shared transfer link (#sync=<code>) imports progress from another device, after confirmation
@@ -211,7 +212,7 @@ const IndexContent = () => {
         <PullToSearch />
 
         <SwipeNav />
-        <BottomNav activeTab={target.tab} onTabChange={(tab) => navigate({ tab })} onRoute={(to) => navigate(to)} />
+        <BottomNav activeTab={target.tab} onTabChange={goTab} onRoute={navigate} />
         <AddToHomeScreen />
         <LazyHost load={loadCeremony} wake={CEREMONY_WAKE} />
         <TributeHost />
