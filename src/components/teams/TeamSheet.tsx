@@ -247,7 +247,7 @@ const TeamSheet = ({ summary, record, coached, league, ovrFor, onClose }: TeamSh
                     onClick={() => setTab(x.key)}
                     onKeyDown={onTabKey}
                     className={cn(
-                      'relative shrink-0 px-3 py-3 font-display text-sm font-bold uppercase tracking-wide transition-colors',
+                      'relative min-w-fit flex-1 shrink-0 px-3 py-3 font-display text-sm font-bold uppercase tracking-wide transition-colors',
                       tab === x.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >

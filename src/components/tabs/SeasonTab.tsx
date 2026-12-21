@@ -1,5 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
-import { BarChart3, History, Trophy } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { BarChart3, Flag, History, ListOrdered, Star, Trophy } from 'lucide-react';
+import { PageTabBar, PageTabs, type PageTab } from '@/components/nav/PageTabs';
+import { useSwipeTabs } from '@/hooks/useSwipeTabs';
+import { useSlideDir } from '@/hooks/useSlideDir';
 import { cn } from '@/lib/utils';
 import { PillScroller } from '@/components/controls';
 import { useLeague } from '@/context/LeagueContext';
@@ -24,6 +27,16 @@ import { useTabRest } from '@/hooks/useDeferredStage';
  * sections between them: the perfect-season watch, the award race, the league leaders and the injury report; the
  * all-time block adds the playoff history and head-to-head. Everything is computed from data.
  */
+
+/** The Season page's views, one short page each (as on the NFL site: a full-width bar, swipe between them) */
+type SeasonPane = 'scores' | 'table' | 'leaders' | 'alltime';
+const PANES: readonly SeasonPane[] = ['scores', 'table', 'leaders', 'alltime'];
+const PANE_TABS: readonly PageTab<SeasonPane>[] = [
+  { value: 'scores', label: 'Scores', Icon: Flag },
+  { value: 'table', label: 'Table', Icon: ListOrdered },
+  { value: 'leaders', label: 'Leaders', Icon: Star },
+  { value: 'alltime', label: 'All-time', Icon: History },
+];
 
 const keyOf = (p: Pick<Player, 'name' | 'position'>) => `${p.position}:${p.name}`;
 const seasonNum = (id: string) => Number(id.replace(/\D/g, ''));
@@ -90,6 +103,18 @@ const SeasonTab = () => {
   const [picked, setPicked] = useState<string | null>(null);
   // The scoreboard and splits open with the page; the sections under them follow its first frame (useTabRest)
   const rest = useTabRest();
+  const [pane, setPane] = useState<SeasonPane>('scores');
+  const paneDir = useSlideDir(PANES.indexOf(pane));
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const swipeRef = useRef<HTMLDivElement | null>(null);
+  const pickPane = useCallback((p: SeasonPane) => {
+    setPane(p);
+    const bar = barRef.current;
+    if (!bar) return;
+    const top = bar.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(bar).top) || 0);
+    if (window.scrollY > top + 2) window.scrollTo({ top, behavior: 'auto' });
+  }, []);
+  useSwipeTabs({ ref: swipeRef, values: PANES, value: pane, onChange: pickPane });
 
   if (live === undefined || liveSched === undefined || !schedule) {
     return <PixelLoader label="Season" what="the season" minHeight="60vh" className="container justify-start pt-[14vh]" />;
@@ -99,6 +124,7 @@ const SeasonTab = () => {
   const isLive = !!shown && shown === liveId && !!live && !!liveView;
   const pastSeason = past.find((p) => p.season === shown);
   const season: SeasonView | null = isLive ? liveView : pastSeason ? { ...pastSeason, weeks: scheduleWeeks(pastSeason) } : null;
+  const hasAllTime = schedule.records.length > 0 || Object.keys(schedule.headToHead).length > 0 || !!live?.coachHistory?.length;
   const span = past.length ? `${past[past.length - 1].season}–${past[0].season}` : '';
 
   return (
@@ -118,7 +144,7 @@ const SeasonTab = () => {
           {options.length > 1 && (
             <PillScroller<string>
               label="Season"
-              className="min-w-0 flex-1 sm:max-w-[60%]"
+              className="min-w-0 flex-1 sm:basis-[60%]"
               value={shown ?? options[0]}
               onChange={setPicked}
               options={options.map((id) => ({ value: id, label: id === liveId ? `${id} · live` : id }))}
@@ -128,51 +154,62 @@ const SeasonTab = () => {
 
         {season ? (
           <>
-            <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
-            <ClubSplits season={season} />
-            {rest && (
-              <>
-                <GameLog season={season} />
-                <AroundTheLeague season={season} />
-                {isLive && <LiveSections.Players s={live!} lookup={lookup} />}
-                {/* a finished season the save still holds (pulled after its Super Bowl): its award ratings and leaders, final */}
-                {!isLive && live && shown === `Y${live.season}` && <LiveSections.Players s={live} lookup={lookup} final />}
-                {season.league && (
-                  <div className="space-y-2">
-                    <SectionTitle icon={BarChart3}>{season.season} by the numbers</SectionTitle>
-                    <NumbersStrip season={season} />
-                    <WeeklyChart season={season} />
-                  </div>
-                )}
-                <LeagueTable season={season} />
-                {!isLive && (
-                  <div className="space-y-2">
-                    <SectionTitle icon={Trophy}>Notable games</SectionTitle>
-                    <NotableGames season={season} />
-                  </div>
-                )}
-                {isLive && <LiveSections.Injuries s={live!} />}
-              </>
-            )}
+            <PageTabBar barRef={barRef} className="sx-panebar">
+              <PageTabs<SeasonPane> label="Season views" value={pane} onChange={pickPane} tabs={hasAllTime ? PANE_TABS : PANE_TABS.slice(0, 3)} />
+            </PageTabBar>
+            <div ref={swipeRef} key={pane} data-view-dir={paneDir || undefined} className="sx-pane rv-view-in space-y-4">
+              {pane === 'scores' && (
+                <>
+                  <SeasonScoreboard season={season} status={isLive ? liveStatus(season) : undefined} badge={isLive ? perfectWatch(live!, season) : undefined} />
+                  <ClubSplits season={season} />
+                  {rest && (
+                    <>
+                      <GameLog season={season} />
+                      <AroundTheLeague season={season} />
+                    </>
+                  )}
+                </>
+              )}
+              {pane === 'table' && rest && (
+                <>
+                  {season.league && (
+                    <div className="space-y-2">
+                      <SectionTitle icon={BarChart3}>{season.season} by the numbers</SectionTitle>
+                      <NumbersStrip season={season} />
+                      <WeeklyChart season={season} />
+                    </div>
+                  )}
+                  <LeagueTable season={season} />
+                </>
+              )}
+              {pane === 'leaders' && rest && (
+                <>
+                  {isLive && <LiveSections.Players s={live!} lookup={lookup} />}
+                  {/* a finished season the save still holds (pulled after its Super Bowl): its award ratings and leaders, final */}
+                  {!isLive && live && shown === `Y${live.season}` && <LiveSections.Players s={live} lookup={lookup} final />}
+                  {!isLive && (
+                    <div className="space-y-2">
+                      <SectionTitle icon={Trophy}>Notable games</SectionTitle>
+                      <NotableGames season={season} />
+                    </div>
+                  )}
+                  {isLive && <LiveSections.Injuries s={live!} />}
+                </>
+              )}
+              {pane === 'alltime' && rest && hasAllTime && (
+                <>
+                  {!!live?.coachHistory?.length && <PlayoffHistory history={live.coachHistory} />}
+                  <GameRecords records={schedule.records} />
+                  <HeadToHeadGrid h2h={schedule.headToHead} span={span || undefined} />
+                </>
+              )}
+            </div>
           </>
         ) : (
           <NoScores season={shown ?? 'This season'} available={options} onSeason={setPicked} />
         )}
       </section>
 
-      {rest && (schedule.records.length > 0 || Object.keys(schedule.headToHead).length > 0 || !!live?.coachHistory?.length) && (
-        <section aria-labelledby="alltime-heading" className="space-y-4 rounded-xl border border-border/40 bg-card p-3 sm:p-4">
-          <div>
-            <h2 id="alltime-heading" className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide">
-              <History className="h-5 w-5 text-[hsl(var(--gold))]" aria-hidden /> All-time
-            </h2>
-            <p className="text-xs text-muted-foreground">The coach's playoff history from the save; game records and head-to-head from every season with weekly scores{span ? ` (${span})` : ''}.</p>
-          </div>
-          {!!live?.coachHistory?.length && <PlayoffHistory history={live.coachHistory} />}
-          <GameRecords records={schedule.records} />
-          <HeadToHeadGrid h2h={schedule.headToHead} span={span || undefined} />
-        </section>
-      )}
     </div>
   );
 };
