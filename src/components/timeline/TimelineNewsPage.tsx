@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Award, BookOpen, CalendarRange, Flame, FileText, Newspaper, Zap } from 'lucide-react';
+import { Award, CalendarRange, Flame, FileText, Newspaper, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Player } from '@/types/player';
 import { storyEntryOf, useHotTakes, useSeasonStory, type ContentSource, type Headline, type LeagueContent } from '@/utils/leagueContent';
@@ -9,6 +9,9 @@ import { useSlideDir } from '@/hooks/useSlideDir';
 import { useSectionRequest } from '@/utils/sectionLink';
 import { useSwapFade } from '@/utils/motion';
 import { PageTabBar, PageTabs, type PageTab } from '@/components/nav/PageTabs';
+import { PixelStepper } from '@/components/arcade';
+
+const seasonNum = (s: string) => Number(s.replace(/\D/g, ''));
 import { peekProps } from '@/components/peek/peekProps';
 import TeamLogo from '@/components/brand/TeamLogo';
 import GameSprite from '@/components/GameSprite';
@@ -19,7 +22,7 @@ import { DidYouKnowDeck } from '@/components/news/DidYouKnow';
 import { FillGrid } from '@/components/news/FillGrid';
 import { Rubric } from '@/components/news/Rubric';
 import { TakeReader, useOpenTake } from '@/components/news/HotTakes';
-import { BYLINE, GROUPS, Reader, heroOf, useStoryOpenRequests } from '@/components/news/SeasonStory';
+import { GROUPS, Reader, heroOf, useStoryOpenRequests } from '@/components/news/SeasonStory';
 import { firstClubIn, teamVars } from '@/components/news/clubArt';
 import { matchPlayerByName } from '@/utils/leagueContent';
 import { bannerTeamOf } from '@/utils/playerExtras';
@@ -39,7 +42,7 @@ import './timelineNews.css';
  * The Timeline as a news page, the NFL edition's News page (NewsTab.tsx) with Retro Bowl's content: sticky even page tabs
  * (All, Stories, Hot takes, Tributes, History), the Season Rewind rings above the front, The Wire (the generated
  * headlines), the lead with its art, Top stories in a side column, labelled sections by kind, Quick hits, club logo chips
- * and a Trending strip of players that each filter the feed, and the story reader. Seasons switch in the masthead.
+ * and a Trending strip of players that each filter the feed, and the story reader. Seasons switch with the stepper in the tab bar.
  * All text is the lanes' own (stories.json, hot_takes.json, tributes.json) or the generated headlines.
  */
 
@@ -222,32 +225,27 @@ const TimelineNewsPage = ({ content, model, source, players, onPlayer, season, o
   const feedPane = pane !== 'history';
   const takesNote = pane === 'takes' && takesShown && !takesExact && entry ? `No hot takes for ${entry.season} yet. Showing ${takesShown.season}.` : null;
 
+  const stepper = (cls: string) =>
+    seasons.length > 1 && entry ? (
+      <div className={cls}>
+        <PixelStepper label="Season" value={seasonNum(entry.season)} values={index.map((s) => seasonNum(s.season))} format={(v) => `Y${v}`} onChange={(v) => onSeason(`Y${v}`)} />
+      </div>
+    ) : null;
+
   return (
     <div ref={swipeRef}>
       <PageTabBar>
         <PageTabs<Pane> label="Timeline sections" value={pane} onChange={setPane} tabs={PANES} />
+        {stepper('shrink-0 max-sm:hidden')}
       </PageTabBar>
       <section id="season-story" className="ss en container py-6 sm:py-8" data-no-mo="" aria-labelledby="ss-title" aria-busy={loading || undefined}>
-        <header className="ss-mast">
-          <div className="ss-mast__text">
-            <p className="ss-mast__kicker">
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> Timeline · {BYLINE}
-            </p>
-            <h2 id="ss-title" className="ss-mast__title">
-              {entry ? `The ${entry.season} Season` : 'The Timeline'}
-            </h2>
-            {(takesNote ?? story?.tagline ?? entry?.tagline) && <p className="ss-mast__tagline">{takesNote ?? story?.tagline ?? entry?.tagline}</p>}
-          </div>
-          {seasons.length > 0 && (
-            <div className="ss-seasons" role="group" aria-label="Season">
-              {seasons.map((s) => (
-                <button key={s.season} type="button" className="ss-season" aria-pressed={s.season === entry?.season} onClick={() => onSeason(s.season)}>
-                  {s.season}
-                </button>
-              ))}
-            </div>
-          )}
-        </header>
+        {/* the season is the stepper in the tab bar (owner picked option A over the big title: "A is great for timeline") */}
+        <h2 id="ss-title" className="sr-only">
+          {entry ? `The ${entry.season} Season` : 'The Timeline'}
+        </h2>
+        {/* phones: five tabs fill the bar, so the stepper takes its own row under it */}
+        {stepper('mb-4 flex justify-center sm:hidden')}
+        {takesNote && <p className="mb-3 text-sm text-muted-foreground">{takesNote}</p>}
 
         {pane === 'all' && !!content.seasonRewindIndex?.length && <RewindRings index={content.seasonRewindIndex} players={players} />}
 
