@@ -1,0 +1,20 @@
+/**
+ * Arcade type, matched to the NFL edition (src/nflFont.css): small pixel-font labels read as "RV Label" (Barlow
+ * Condensed Bold scaled up with size-adjust, so Silkscreen's 7-10px sizes become 9-13px). Scoped to the Arcade;
+ * text drawn as pixel art (LED boards, scoreboards) reads --font-pixel-art and keeps Silkscreen.
+ */
+@font-face {
+  font-family: 'RV Label';
+  src: url('../../assets/fonts/barlow-condensed-700-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 128%;
+  ascent-override: 78%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root { --font-pixel-art: 'Silkscreen', 'Courier New', monospace; }
+.arcade { --font-pixel: 'RV Label', 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; }
+.arcade [class*='font-pixel'], .arcade .tabular-nums { font-variant-numeric: tabular-nums; }

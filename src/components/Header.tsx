@@ -171,18 +171,18 @@ const Header = ({ activeTab, onTabChange }: HeaderProps) => {
 
   const nav = (
     <nav aria-label="Primary" className="min-w-0">
-      <ul className="flex items-stretch gap-1 overflow-x-auto scrollbar-none -mx-1 px-1">
+      <ul className="relative flex items-stretch gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 sm:justify-between sm:gap-0 lg:gap-1 xl:gap-2">
         {NAV_TABS.map((tab) => {
           const isActive = activeTab === tab.value;
           return (
-            <li key={tab.value} className="shrink-0">
+            <li key={tab.value} className="shrink-0 sm:flex sm:flex-1 sm:justify-center">
               <button
                 ref={(el) => (tabRefs.current[tab.value] = el)}
                 type="button"
                 onClick={() => onTabChange(tab.value)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative h-11 px-3 sm:px-3.5 lg:px-2 xl:px-3.5 font-display text-[17px] lg:text-[15px] xl:text-[17px] font-bold uppercase tracking-wide whitespace-nowrap transition-colors',
+                  'relative inline-flex h-11 items-center px-3 sm:px-2.5 md:px-3 lg:px-2 xl:px-3.5 font-display text-[17px] lg:text-[15px] xl:text-[17px] font-bold uppercase tracking-wide whitespace-nowrap transition-colors',
                   // The underline grows out from the centre as a tab becomes active (transform only)
                   'after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t after:transition-[transform,background-color] after:duration-[var(--dur-3)] after:ease-[var(--ease-spring)]',
                   isActive

@@ -4,8 +4,10 @@ import { isHallOfFamer } from '@/config/stats';
 import { useJerseyNumbers } from '@/utils/jerseys';
 import GameSprite from '../GameSprite';
 import ProPlayerBanner, { type ProPlayerBannerSize } from '../brand/ProPlayerBanner';
+import { cardLinkProps } from './cardLink';
 import { isLegend, legendLabel, useRatingTag, type GamePlayer } from './gameUtils';
 import { bannerTeamOf } from '@/utils/playerExtras';
+import { displayName } from '@/utils/displayName';
 
 /** "Author · License" for a legend's Commons photo, or null when there is nothing to credit. */
 const photoCreditOf = (p: GamePlayer): string | null => {
@@ -78,9 +80,9 @@ const GameBanner = ({
   );
 
   return (
-    <div className={cn('gb', className)} style={style}>
+    <div className={cn('gb', reveal && !legend && 'has-card', className)} style={style} {...cardLinkProps(player, reveal)}>
       <ProPlayerBanner
-        name={player.name}
+        name={displayName(player.name)}
         nickname={player.nickname}
         position={player.position}
         team={bannerTeamOf(player)}

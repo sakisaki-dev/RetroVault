@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import '../games/arcade.css';
 import '../games/arcadeHall.css';
+import '../games/arcadeFont.css';
 import GuessTheLegend from '../games/GuessTheLegend';
 import HigherOrLower from '../games/HigherOrLower';
 import LeagueGrid from '../games/LeagueGrid';
@@ -23,6 +24,7 @@ import { fnv1a } from '@/utils/edition';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useLeague } from '@/context/LeagueContext';
 import { ArcadeToggle } from '@/components/arcade';
+import { FilterGroup, SettingsPopover } from '@/components/controls';
 import PassPlayHost from '../games/passPlay/PassPlayHost';
 import { MP_FORMATS } from '../games/passPlay/formats';
 import type { MpTurn } from '../games/passPlay/types';
@@ -48,6 +50,8 @@ interface GameDef {
   /** `ovrMap` is the official OVR over the full game pool (same numbers as the stats pages) */
   render: (players: GamePlayer[], ovrMap: Map<string, number>, mp?: MpTurn) => ReactNode;
 }
+
+const firstSentence = (t: string) => t.split(/(?<=\.)\s/)[0];
 
 const best = (key: string, k: string, fmt: (n: number) => string) => (): Best | null => {
   const v = loadGameStat(key, -1);
@@ -323,15 +327,46 @@ const GamesTab = () => {
           <span className="hall-word">Arcade</span>
         </h1>
         <div className="hall-meta">
-          <div className="hall-progress" role="img" aria-label={`Records set in ${played} of ${GAMES.length} games`}>
-            <span className="hall-progress-k" aria-hidden="true">
-              Records <b className="num">{played}</b>/{GAMES.length}
-            </span>
-            <span className="hall-pips" aria-hidden="true">
-              {GAMES.map((g, i) => (
-                <i key={g.id} className={records[i] ? 'on' : undefined} style={mcVars(g)} />
-              ))}
-            </span>
+          {played > 0 && (
+            <div className="hall-progress" role="img" aria-label={`Records set in ${played} of ${GAMES.length} games`}>
+              <span className="hall-progress-k" aria-hidden="true">
+                Records <b className="num">{played}</b>/{GAMES.length}
+              </span>
+              <span className="hall-pips" aria-hidden="true">
+                {GAMES.map((g, i) => (
+                  <i key={g.id} className={records[i] ? 'on' : undefined} style={mcVars(g)} />
+                ))}
+              </span>
+            </div>
+          )}
+          {/* Phone: one chip holds the rating and legends switches (the full row stays on wider screens) */}
+          <div className="hall-chip">
+            <SettingsPopover title="Arcade settings" summary={`${rating === 'szn' ? 'SZN' : 'OVR'}${includeLegends && rating !== 'szn' ? ' · legends' : ''}`}>
+              <FilterGroup label="Rating">
+                <ArcadeToggle<ArcadeRating>
+                  label="Rating"
+                  size="md"
+                  value={rating}
+                  onChange={(r) => r !== rating && toggleRating()}
+                  options={[
+                    { value: 'szn', label: 'SZN' },
+                    { value: 'car', label: 'OVR' },
+                  ]}
+                />
+              </FilterGroup>
+              <FilterGroup label="NFL legends">
+                <ArcadeToggle<string>
+                  label="NFL legends"
+                  size="md"
+                  value={includeLegends && rating !== 'szn' ? 'on' : 'off'}
+                  onChange={(v) => (v === 'on') !== (includeLegends && rating !== 'szn') && toggleLegends()}
+                  options={[
+                    { value: 'on', label: 'In', disabled: rating === 'szn' },
+                    { value: 'off', label: 'Out' },
+                  ]}
+                />
+              </FilterGroup>
+            </SettingsPopover>
           </div>
           <div className="hall-switches">
             <Lamp label="Players" value={league.length} />
@@ -355,7 +390,7 @@ const GamesTab = () => {
       <div className="arcade">
         <div className="wrap">
           {marquee}
-          <PixelLoader label="Loading" what="the arcade" minHeight="50vh" />
+          <PixelLoader label="Loading" what="the arcade" minHeight="50dvh" />
         </div>
       </div>
     );
@@ -402,7 +437,7 @@ const GamesTab = () => {
                     Game of the day
                   </p>
                   <h2 id="hall-feature-title">{featured.title}</h2>
-                  <p className="hall-feature-rule">{featured.rule}</p>
+                  <p className="hall-feature-rule">{firstSentence(featured.rule)}</p>
                   <div className="hall-feature-foot">
                     <ArcadeButton tone="go" className="hall-play" onClick={() => open(featured.id)} aria-label={`Play ${featured.title}`}>
                       Play now
@@ -501,6 +536,7 @@ const GamesTab = () => {
                   ]}
                 />
               )}
+              <span id="gamebar-help" className="gamebar-help" />
               {!mpLive && <GameToggles settings={gs.settings} onChange={gs.set} showRating={active.id !== 'grid'} note={poolNote} />}
             </div>
             <p id="arcade-game-rule" className="sr-only">

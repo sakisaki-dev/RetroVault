@@ -118,7 +118,7 @@ const SeasonTab = () => {
           {options.length > 1 && (
             <PillScroller<string>
               label="Season"
-              className="min-w-0 flex-1 sm:max-w-[60%]"
+              className="min-w-0 flex-1 basis-full sm:basis-0"
               value={shown ?? options[0]}
               onChange={setPicked}
               options={options.map((id) => ({ value: id, label: id === liveId ? `${id} · live` : id }))}

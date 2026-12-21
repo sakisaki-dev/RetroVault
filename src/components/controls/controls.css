@@ -180,7 +180,8 @@ html[data-perf='lite'] .cs-toggle__thumb { transition: none; }
 .ctl-pills__row[data-l] { --fl: 18px; } .ctl-pills__row[data-r] { --fr: 18px; }
 .ctl-pills__row::-webkit-scrollbar { display: none; }
 .ctl-pills__pill {
-  flex: 0 0 auto; scroll-snap-align: center; min-height: 34px; min-width: 40px; padding: 5px 14px; border-radius: 999px;
+  /* grow to share a row that has room (owner: tab and pill bars fill their container evenly); a long list still scrolls */
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; scroll-snap-align: center; min-height: 34px; min-width: 40px; padding: 5px 14px; border-radius: 999px;
   border: 1px solid hsl(var(--line)); background: hsl(var(--card));
   font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase;
   color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: pointer;

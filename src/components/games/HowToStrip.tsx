@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { reducedMotion } from '@/utils/motion';
 import './howToStrip.css';
 
 const storeKey = (id: string) => `retroVault:games:howto:${id}`;
@@ -28,6 +30,7 @@ const HowToStrip = ({
   closeLabel = 'Got it',
   keys,
   onOpenChange,
+  collapse = false,
 }: {
   id: string;
   steps: ReactNode[];
@@ -37,14 +40,25 @@ const HowToStrip = ({
   keys?: ReactNode;
   /** Told whenever the strip opens or folds (and once on mount) */
   onOpenChange?: (open: boolean) => void;
+  /** Fold with a height collapse: the section gets .is-closing and unmounts when the game's CSS has closed the space */
+  collapse?: boolean;
 }) => {
   const [open, setOpen] = useState(() => !readSeen(id));
+  // phone: the banner is one line until tapped (CSS keeps it a full strip on wider screens)
+  const [more, setMore] = useState(false);
+  // the "?" lives in the game header row (GamesTab's #gamebar-help) once the banner is folded
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById('gamebar-help')), []);
   useEffect(() => {
     onOpenChange?.(open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  const [closing, setClosing] = useState(false);
   const close = () => {
-    setOpen(false);
+    if (collapse && !reducedMotion()) {
+      setClosing(true);
+      window.setTimeout(() => { setOpen(false); setClosing(false); }, 320);
+    } else setOpen(false);
     try {
       localStorage.setItem(storeKey(id), '1');
       localStorage.removeItem(`arcade:howto:${id}`);
@@ -53,6 +67,12 @@ const HowToStrip = ({
     }
   };
   if (!open) {
+    const btn = (
+      <button type="button" className="howto-reopen howto-reopen--bar" onClick={() => setOpen(true)} aria-expanded={false} aria-controls={`howto-${id}`} aria-label="How to play" title="How to play">
+        <span aria-hidden="true">?</span>
+      </button>
+    );
+    if (slot) return createPortal(btn, slot);
     return (
       <div className="howto-min">
         <button type="button" className="howto-reopen" onClick={() => setOpen(true)} aria-expanded={false} aria-controls={`howto-${id}`}>
@@ -62,7 +82,7 @@ const HowToStrip = ({
     );
   }
   return (
-    <section id={`howto-${id}`} className="howto" aria-label="How to play" style={{ ['--ht' as string]: accent }}>
+    <section id={`howto-${id}`} className={`howto${more ? ' is-open' : ''}${closing ? ' is-closing' : ''}`} aria-label="How to play" onClick={(e) => { if (!(e.target as HTMLElement).closest('.howto-close')) setMore((m) => !m); }} style={{ ['--ht' as string]: accent }}>
       <ol>
         {steps.map((s, i) => (
           <li key={i}>

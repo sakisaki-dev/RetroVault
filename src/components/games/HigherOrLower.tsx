@@ -23,12 +23,14 @@ import {
   withSeed
 } from './gameUtils';
 import { ClubLogo, playerClub, splitName, useReducedMotion } from './stageKit';
+import { CardName } from './cardLink';
 import HowToStrip from './HowToStrip';
 import GameSprite from '../GameSprite';
 import { useFieldArt } from '@/components/teamlab/fieldArt';
 import { useMedia } from '@/components/teamlab/useMedia';
 import { useCurrentClub } from '@/utils/club';
 import './higherLower.css';
+import { displayName } from '@/utils/displayName';
 
 interface Round {
   category: StatCategory;
@@ -97,7 +99,7 @@ const Fighter = ({
     <article
       className={cn('hl-fighter', side, revealed && (winner ? 'win' : 'lose'))}
       style={look.vars}
-      aria-label={`${side === 'known' ? 'Known' : 'Challenger'}: ${player.name}, ${look.name}${sealed ? `, ${category.label} hidden` : `, ${fmt(value, category.decimals)} ${category.label}`}`}
+      aria-label={`${side === 'known' ? 'Known' : 'Challenger'}: ${displayName(player.name)}, ${look.name}${sealed ? `, ${category.label} hidden` : `, ${fmt(value, category.decimals)} ${category.label}`}`}
     >
       <div className="hl-card">
         <ClubLogo look={look} className="hl-card-logo" />
@@ -315,7 +317,7 @@ const HigherOrLower = ({ players, ovrMap, mp }: { players: Player[]; ovrMap: Map
         </div>
 
         {!result ? (
-          <div className="hl-calls" role="group" aria-label={`Does ${b.name} have more or fewer ${category.phrase} than ${a.name}?`}>
+          <div className="hl-calls" role="group" aria-label={`Does ${displayName(b.name)} have more or fewer ${category.phrase} than ${displayName(a.name)}?`}>
             <button type="button" className="hl-call more" onClick={() => answer(true)}>
               <span className="arrow" aria-hidden="true">
                 ▲
@@ -369,9 +371,9 @@ const HigherOrLower = ({ players, ovrMap, mp }: { players: Player[]; ovrMap: Map
                   <li key={w.id} style={{ animationDelay: `${i * 60}ms` }}>
                     <span className="hl-run-cat">{w.category.label}</span>
                     <span className="hl-run-names">
-                      <b style={{ color: playerClub(w.b).ink }}>{splitName(w.b.name).last}</b> {fmt(wb, w.category.decimals)}
+                      <CardName player={w.b} style={playerClub(w.b).vars}>{splitName(w.b.name).last}</CardName> {fmt(wb, w.category.decimals)}
                       <i>{wb > wa ? '>' : '<'}</i>
-                      <b style={{ color: playerClub(w.a).ink }}>{splitName(w.a.name).last}</b> {fmt(wa, w.category.decimals)}
+                      <CardName player={w.a} style={playerClub(w.a).vars}>{splitName(w.a.name).last}</CardName> {fmt(wa, w.category.decimals)}
                     </span>
                   </li>
                 );

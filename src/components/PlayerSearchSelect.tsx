@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronsUpDown, Search } from 'lucide-react';
 import InLeague from '@/components/InLeague';
@@ -6,6 +6,7 @@ import { RookieBadge } from '@/components/rookie/Rookie';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { reducedMotion } from '@/utils/motion';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getTeamColors } from '@/utils/teamColors';
 import type { Player, Position } from '@/types/player';
@@ -28,6 +29,8 @@ interface PlayerSearchSelectProps {
   placeholder?: string;
   /** Accessible name for the trigger when the visible placeholder is not descriptive enough */
   ariaLabel?: string;
+  /** Always open below the trigger (never flip above and cover what's over it); the page scrolls the trigger into view */
+  openBelow?: boolean;
   /** Show each player's official OVR (off in guessing games, where it would give the answer away) */
   showOvr?: boolean;
 }
@@ -119,9 +122,11 @@ const PlayerSearchSelect = ({
   onValueChange,
   placeholder = 'Search players...',
   ariaLabel,
+  openBelow = false,
   showOvr = false,
 }: PlayerSearchSelectProps) => {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<Position | 'ALL'>('ALL');
   const extras = usePlayerExtras();
   const { numberFor } = useJerseyNumbers();
@@ -143,6 +148,7 @@ const PlayerSearchSelect = ({
 
   const trigger = (
     <Button
+      ref={triggerRef}
       variant="outline"
       role="combobox"
       aria-expanded={open}
@@ -206,6 +212,10 @@ const PlayerSearchSelect = ({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
+        if (o && openBelow) {
+          const el = triggerRef.current;
+          if (el) window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }), 0);
+        }
         if (!o) {
           setPos('ALL');
           search.setQuery('');
@@ -222,6 +232,7 @@ const PlayerSearchSelect = ({
         side="bottom"
         sideOffset={6}
         collisionPadding={12}
+        avoidCollisions={!openBelow}
       >
         <Command className="bg-popover" shouldFilter={false}>
           <CommandInput value={search.query} onValueChange={search.setQuery} placeholder="Name, nickname, position or team..." className="h-11" />

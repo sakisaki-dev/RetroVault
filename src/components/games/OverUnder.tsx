@@ -1,3 +1,4 @@
+import { cardLinkProps } from './cardLink';
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import InLeague from '@/components/InLeague';
@@ -28,6 +29,7 @@ import {
 import { ClubLogo, playerClub, splitName, useReducedMotion } from './stageKit';
 import HowToStrip from './HowToStrip';
 import './overUnder.css';
+import { displayName } from '@/utils/displayName';
 
 const BANK_KEY = 'ou:bank';
 const BEST_KEY = 'ou:best';
@@ -314,7 +316,7 @@ const OverUnder = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Ma
                   className={cn('ou2-ticket', pick.side && 'picked', isShown && (hit ? 'won' : 'lost'), settling && 'settling')}
                   style={{ ...look.vars, animationDelay: phase === 'pick' ? `${i * 60}ms` : undefined } as CSSProperties}
                 >
-                  <div className="ou2-who">
+                  <div className={cn('ou2-who', isShown && !isLegend(prop.player) && 'has-card')} {...cardLinkProps(prop.player, isShown)}>
                     <span className="ou2-badge">
                       <ClubLogo look={look} />
                     </span>
@@ -348,7 +350,7 @@ const OverUnder = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Ma
 
                   <fieldset className="ou2-fs ou2-sides" disabled={phase !== 'pick'}>
                     <legend className="sr-only">
-                      {prop.player.name}, {prop.stat.phrase}: over or under {formatLine(prop.line)}
+                      {displayName(prop.player.name)}, {prop.stat.phrase}: over or under {formatLine(prop.line)}
                     </legend>
                     {(['over', 'under'] as const).map((side) => (
                       <label
@@ -386,7 +388,7 @@ const OverUnder = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Ma
                               checked={pick.units === u}
                               disabled={u !== pick.units && stake - pick.units + u > bank}
                               onChange={() => setUnits(i, u)}
-                              aria-label={`${u} unit${u > 1 ? 's' : ''} on ${prop.player.name}`}
+                              aria-label={`${u} unit${u > 1 ? 's' : ''} on ${displayName(prop.player.name)}`}
                             />
                             <span aria-hidden="true">{u}u</span>
                           </label>
@@ -432,7 +434,7 @@ const OverUnder = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Ma
           {/* Screen-reader play-by-play of the reveal */}
           <p className="sr-only" aria-live="polite">
             {lastShown && bet && phase === 'reveal'
-              ? `${lastShown.player.name}: ${formatActual(lastShown.actual, lastShown.stat)} ${lastShown.stat.phrase}. ${
+              ? `${displayName(lastShown.player.name)}: ${formatActual(lastShown.actual, lastShown.stat)} ${lastShown.stat.phrase}. ${
                   isWinner(lastShown, picks[shown - 1].side as OUSide) ? 'Win' : 'Loss'
                 }.`
               : ''}

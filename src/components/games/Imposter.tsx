@@ -1,3 +1,4 @@
+import { CardName } from './cardLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MpTurn } from './passPlay/types';
 import PlayerDetailCard from '@/components/PlayerDetailCard';
@@ -13,6 +14,7 @@ import { buildTraits, levelFor, makeImposterRound, type ImposterRound } from './
 import { Hud, HudStat, Pips, prefersReducedMotion, teamLook, useRevealClock } from './rosterKit';
 import HowToStrip from './HowToStrip';
 import './imposter.css';
+import { displayName, firstAndLast } from '@/utils/displayName';
 
 const BEST_KEY = 'imposter:best';
 const LEVEL_NAMES = { 1: 'Rookie', 2: 'Pro', 3: 'All-Pro' } as const;
@@ -20,9 +22,9 @@ const RECENT_FAMILIES = 3;
 /** Streak where the next level starts (see levelFor) */
 const NEXT_LEVEL_AT = { 1: 5, 2: 12 } as const;
 
-const splitName = (name: string) => {
-  const i = name.lastIndexOf(' ');
-  return i > 0 ? [name.slice(0, i), name.slice(i + 1)] : ['', name];
+const splitName = (rawName: string) => {
+  const { first, last } = firstAndLast(rawName);
+  return [first, last];
 };
 
 /** Pass-and-play: a turn is this many cases, at levels 1, 2, 3, the same suspects for everyone in the round */
@@ -183,7 +185,7 @@ const Imposter = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map
           <>
             Tap a card to put him under the light, then tap again (or press <b>Accuse</b>) to name the imposter.
           </>,
-          <>Scout any card for his full career first. Every 3 in a row earns a pack, and the cases get harder.</>,
+          <>Scout a card first. Every 3 in a row earns a pack.</>,
         ]}
         keys="Keys 1 to 6 pick a suspect, Enter accuses"
       />
@@ -247,7 +249,7 @@ const Imposter = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map
                   onClick={() => tap(key)}
                   disabled={!!pick}
                   aria-pressed={!pick ? suspect === key : undefined}
-                  aria-label={`${i + 1}: ${p.name}, ${POSITION_NAMES[p.position]}, ${look.name}. ${suspect === key ? 'Tap again to accuse' : 'Put under the light'}`}
+                  aria-label={`${i + 1}: ${displayName(p.name)}, ${POSITION_NAMES[p.position]}, ${look.name}. ${suspect === key ? 'Tap again to accuse' : 'Put under the light'}`}
                 >
                   <span className="imp-placard" aria-hidden="true">
                     {i + 1}
@@ -286,7 +288,7 @@ const Imposter = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map
                     </span>
                   )}
                 </button>
-                <button type="button" className="imp-scout" onClick={() => setScouting(p)} aria-label={`Scout ${p.name}: open full career stats`}>
+                <button type="button" className="imp-scout" onClick={() => setScouting(p)} aria-label={`Scout ${displayName(p.name)}: open full career stats`}>
                   <ScoutIcon />
                 </button>
                 {pick && (
@@ -311,7 +313,7 @@ const Imposter = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map
             >
               {suspectPlayer ? (
                 <>
-                  Accuse <span className="imp-accuse-name">{suspectPlayer.name}</span>
+                  Accuse <span className="imp-accuse-name">{displayName(suspectPlayer.name)}</span>
                 </>
               ) : (
                 'Pick a suspect'
@@ -336,11 +338,11 @@ const Imposter = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map
               </span>
             </div>
             <p className="imp-verdict-line">
-              <b style={teamLook(imposter).vars}>{imposter.name}</b> was the imposter: {trait.explain(imposter)}.
+              <CardName player={imposter} style={teamLook(imposter).vars} /> was the imposter: {trait.explain(imposter)}.
             </p>
             {!correct && accused && (
               <p className="imp-verdict-line muted">
-                You accused <b style={teamLook(accused).vars}>{accused.name}</b>, but he fits: {trait.explain(accused)}.
+                You accused <CardName player={accused} style={teamLook(accused).vars} />, but he fits: {trait.explain(accused)}.
               </p>
             )}
             {(!mp || caseNo < MP_CASES) && (
