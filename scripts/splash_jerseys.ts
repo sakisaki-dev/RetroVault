@@ -30,7 +30,7 @@ const main = async () => {
   const players = normalizeLeague(all).filter((p) => !p.isRealLegend);
   const extras = await loadPlayerExtras();
   const homes = withHomeClubs(players, extras);
-  const index = buildJerseyIndexWithAlso(homes.players, homes.also);
+  const index = buildJerseyIndexWithAlso(homes.players, homes.also, extras.jerseyNumbers);
   const out: Record<string, { number: number; legacy: number; team: string; inducted: boolean }> = {};
   for (const p of players) {
     const k = jerseyKey(p);

@@ -1010,9 +1010,6 @@
 }
 
 /* ================= Duel: two of a position's greatest, squared up ================= */
-.sv-fig--mirror .sv-fig__sprite {
-  transform: scaleX(-1);
-}
 .sv-duel {
   position: absolute;
   inset: 0;

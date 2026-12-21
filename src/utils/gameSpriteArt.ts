@@ -1,5 +1,6 @@
 import { homeUniform, helmetWith, sleeveBands } from '@/components/collection/art/sprite/uniforms';
 import { helmetFor } from '@/components/collection/art/sprite/helmets';
+import { DIGITS } from '@/components/collection/art/sprite/digits';
 import { faceRow, type BodyPose, type GameFace, type RegularSprites } from './gameSprites';
 
 /**
@@ -163,6 +164,9 @@ export interface SpriteImage {
   src: string;
   w: number;
   h: number;
+  /** His jersey number drawn over the chest, a transparent layer at 3x the cell (one layer pixel = a third of a sprite
+   *  pixel, the digits' own 1-px strokes) that sits exactly over `src`; absent when he has none or the pose hides the chest */
+  num?: string;
   /** Where the figure stands: the middle of his legs (x) and the last row of his feet, in sprite pixels */
   cx?: number;
   foot?: number;
@@ -208,19 +212,115 @@ export const facePortrait = (s: RegularSprites, face: GameFace, team: string): S
   return { src, w, h };
 };
 
+// ---------- Jersey number ----------
+
+const lum = ([r, g, b]: RGB) => {
+  const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const contrast = (a: RGB, b: RGB) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+/** The club's number colour, or the first of its other colours that reads on the jersey (white on white takes navy). */
+const numberInk = (team: string): { ink: RGB; stem: RGB } => {
+  const { u } = kitColors(team);
+  const jersey = rgbOf(u.jersey);
+  const cands = [u.number, u.numberOutline, u.trim, u.pants, '#000000', '#ffffff'].map(rgbOf);
+  const ink = cands.find((c) => contrast(c, jersey) >= 3) ?? cands[0];
+  // rows 1-2 of each digit (the chest band's rows) take the number's shade, as the game draws them
+  const stem: RGB = ink.every((v) => v > 240) ? hex('#bec6dd') : shade(ink, -0.15);
+  return { ink, stem };
+};
+
+const numCache = new Map<string, string>();
+/**
+ * The jersey number on one body frame: solid 4 x 7 digits (sprite/digits.ts, two digits 9 wide with a 1-px gap) drawn at
+ * a third of a sprite pixel over the torso, only on pixels that are jersey (an arm or the ball in front stays in front).
+ * The frame's own torso decides the spot: the offset with the most jersey under the digits within a few pixels of the
+ * jersey's centre; a pose that hides most of the chest draws none. `flip` mirrors the cell first (a figure facing the
+ * other way), so the digits still read left to right. Cached per frame x club x number x flip; '' for none.
+ */
+const numberLayer = (s: RegularSprites, i: number, row: number, team: string, n: number, flip: boolean, pose: BodyPose): string => {
+  const key = `num|${pose}|${i}|${team}|${n}|${flip ? 1 : 0}`;
+  const hit = numCache.get(key);
+  if (hit !== undefined) return hit;
+  const [w, h] = s.index.bodies.cell;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let url = '';
+  if (ctx) {
+    ctx.drawImage(s.bodies, i * w, row * h, w, h, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const jersey = new Set(s.index.bodies.keys.jersey.map((k) => toInt(hex(k))));
+    const isJersey = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return false;
+      const sx = flip ? w - 1 - x : x;
+      const o = (y * w + sx) * 4;
+      return px[o + 3] > 200 && jersey.has((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]);
+    };
+    const at = (X: number, Y: number) => isJersey(Math.floor(X / 3), Math.floor(Y / 3));
+    let x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isJersey(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const digits = String(n).slice(0, 2).split('').map(Number);
+    const gw = digits.length === 1 ? 4 : 9;
+    const cells: [number, number, number][] = []; // layer x, y, digit row
+    digits.forEach((d, di) => DIGITS[d].forEach((r, gy) => [...r].forEach((ch, gx) => ch === '#' && cells.push([di * 5 + gx, gy, gy]))));
+    if (x1 >= x0) {
+      const cx = Math.round(((x0 + x1 + 1) * 3 - gw) / 2);
+      const cy = Math.round(((y0 + y1 + 1) * 3 - 7) / 2);
+      let best: { dx: number; dy: number; cover: number } | null = null;
+      for (let dy = -6; dy <= 6; dy++)
+        for (let dx = -6; dx <= 6; dx++) {
+          let cover = 0;
+          cells.forEach(([gx, gy]) => at(cx + dx + gx, cy + dy + gy) && cover++);
+          const better = !best || cover > best.cover || (cover === best.cover && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy));
+          if (better) best = { dx, dy, cover };
+        }
+      if (best && best.cover >= cells.length * 0.8) {
+        const L = document.createElement('canvas');
+        L.width = w * 3;
+        L.height = h * 3;
+        const lx = L.getContext('2d');
+        if (lx) {
+          const { ink, stem } = numberInk(team);
+          const css = ([r, g, b]: RGB) => `rgb(${r},${g},${b})`;
+          cells.forEach(([gx, gy]) => {
+            const X = cx + best!.dx + gx;
+            const Y = cy + best!.dy + gy;
+            if (!at(X, Y)) return;
+            lx.fillStyle = css(gy === 1 || gy === 2 ? stem : ink);
+            lx.fillRect(X, Y, 1, 1);
+          });
+          url = L.toDataURL('image/png');
+        }
+      }
+    }
+  }
+  numCache.set(key, url);
+  return url;
+};
+
 /** Every frame of an on-field pose in his club's kit, skin matched to his face (empty when the pose is unknown). */
-export const bodyFrames = (s: RegularSprites, face: GameFace, team: string, pose: BodyPose): SpriteImage[] => {
+export const bodyFrames = (s: RegularSprites, face: GameFace, team: string, pose: BodyPose, number?: number, flip = false): SpriteImage[] => {
   const p = s.index.bodies.poses[pose];
   if (!p) return [];
   const [w, h] = s.index.bodies.cell;
   const skin = skinOfFace(s, face);
   const pal = bodyPalette(s, team, skin);
-  return Array.from({ length: p.frames }, (_, i) => ({
-    src: recolor(s.bodies, i * w, p.row * h, w, h, pal, `body|${pose}|${i}|${team}|${skin[0]}`),
-    w,
-    h,
-    ...anchorOf(s.bodies, i * w, p.row * h, w, h),
-  }));
+  return Array.from({ length: p.frames }, (_, i) => {
+    const a = anchorOf(s.bodies, i * w, p.row * h, w, h);
+    const num = number === undefined ? '' : numberLayer(s, i, p.row, team, number, flip, pose);
+    return {
+      src: recolor(s.bodies, i * w, p.row * h, w, h, pal, `body|${pose}|${i}|${team}|${skin[0]}`),
+      w,
+      h,
+      // a mirrored cell stands on the mirrored centre line
+      cx: flip ? w - a.cx : a.cx,
+      foot: a.foot,
+      ...(num ? { num } : {}),
+    };
+  });
 };
 
 /** The big helmet in the club's shell and stripes (the striped frame, or the plain one for a stripeless shell). */

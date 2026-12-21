@@ -51,11 +51,11 @@ Lanes and ops (deterministic; nothing is inferred here):
                                                     data/y80/save_state.json. Source "save:<file>" only; players keyed
                                                     by Retro Vault key (POS:Name); never morale, height/weight or the
                                                     game's Hall of Fame flags
-         save.careers   target "Y<season>"            value {"POS:Name": {born, delay, signed?, club?, left?, last_games?}}:
+         save.careers   target "Y<season>"            value {"POS:Name": {born, delay, signed?, club?, left?, last_games?, number?}}:
                                                     each player's career clock read from the game's save (birth season:
                                                     age in season Y = Y - born; retirement delays; the season of the
                                                     coach's last transaction with him; his last club; a retiree's
-                                                    final-season games), written whole to data/y80/save_careers.json
+                                                    final-season games; his jersey number, 0-99, for the figures), written whole to data/y80/save_careers.json
                                                     for scripts/infer_stints.py. Source "save:<file>" only
          extras.set     target "<section>/<key>"     value: the new entry in data/y80/screenshot_extras.json, or null to
                                                     delete it. <section> must be an existing section (season_lines,
@@ -145,7 +145,7 @@ SAVE_CAREERS_ABOUT = ("Each player's career clock read from the game's save (scr
                       "by a save.careers upload mutation and replaced whole by each: born (age in season Y = Y - born), "
                       "delay (retirement delays), signed (the season of the coach's last transaction with him: signed, "
                       "re-signed or traded either way), club (his last club), left (retired or cut) and, for a retiree, "
-                      "last_games (his final season's games), ages (every age a save recorded, by season: the game "
+                      "last_games (his final season's games), number (his jersey number), ages (every age a save recorded, by season: the game "
                       "sometimes holds a veteran's age, so born is the earliest season any save implies). "
                       "scripts/infer_stints.py uses them as hard limits on each "
                       "career. Never hand-edit.")
@@ -330,7 +330,7 @@ def save_careers_errors(target: str, value, manifest: dict) -> list[str]:
     rows = json.loads(FILES["players"].read_text())
     keys = {f'{r["pos"]}:{r["n"]}' for r in rows} | {m.get("target") for m in manifest.get("mutations", []) if m.get("op") == "player.set"}
     clubs = set(json.loads((SRC / "teams.json").read_text()))
-    allowed = {"born", "delay", "signed", "club", "left", "last_games", "ages"}
+    allowed = {"born", "delay", "signed", "club", "left", "last_games", "ages", "number"}
     for k, v in value.items():
         if k not in keys:
             errs.append(f"{k}: not in players.json")
@@ -338,8 +338,10 @@ def save_careers_errors(target: str, value, manifest: dict) -> list[str]:
         if not isinstance(v, dict) or "born" not in v or set(v) - allowed:
             errs.append(f"{k}: needs born and only {sorted(allowed)}")
             continue
-        if not all(isinstance(v.get(f), int) for f in ("born", "delay", "signed", "last_games") if f in v):
-            errs.append(f"{k}: born, delay, signed and last_games are whole numbers")
+        if not all(isinstance(v.get(f), int) for f in ("born", "delay", "signed", "last_games", "number") if f in v):
+            errs.append(f"{k}: born, delay, signed, last_games and number are whole numbers")
+        if "number" in v and not 0 <= v["number"] <= 99:
+            errs.append(f"{k}: number is a jersey number, 0-99")
         ages = v.get("ages", {})
         if not isinstance(ages, dict) or not all(str(y).isdigit() and isinstance(a, int) for y, a in ages.items()):
             errs.append(f"{k}: ages maps a season number to a whole age")

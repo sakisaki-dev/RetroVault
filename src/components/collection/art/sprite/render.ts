@@ -5,6 +5,7 @@ import { bareHead, eyeColor, faceColours, hairColor, hairRise, helmetHair, skinC
 import { frontHead, helmetColours, miniHelmet, sideHead, tqHead, type Helmet } from './helmets';
 import { jitterFor, markFor, runPose, type FieldMark, type PoseOut, type Skel } from './poses';
 import { pantsBands, sleeveBands, sockBands, type Uniform } from './uniforms';
+import { DIGITS } from './digits';
 
 /*
  * Retro Bowl-style pixel player, generated on one pixel grid (no images, gradients or anti-aliasing inside it):
@@ -249,19 +250,6 @@ const torso = (cx: number, sy: number, b: Body, uni: Uniform): Rect[] => {
 
 const ball = ([x, y]: Pt): Rect[] => stamp(['.FFFFF.', 'FFfffFF', '.FFFFF.'], x - 3, y - 1);
 
-/** 4 × 7 pixel digits with 1-px strokes, like the game's chest numbers (STYLE_GUIDE.md rule 8) */
-const DIGITS = [
-  ['####', '#..#', '#..#', '#..#', '#..#', '#..#', '####'],
-  ['.##.', '..#.', '..#.', '..#.', '..#.', '..#.', '.###'],
-  ['####', '...#', '...#', '####', '#...', '#...', '####'],
-  ['####', '...#', '...#', '.###', '...#', '...#', '####'],
-  ['#..#', '#..#', '#..#', '####', '...#', '...#', '...#'],
-  ['####', '#...', '#...', '####', '...#', '...#', '####'],
-  ['####', '#...', '#...', '####', '#..#', '#..#', '####'],
-  ['####', '...#', '...#', '...#', '...#', '...#', '...#'],
-  ['####', '#..#', '#..#', '####', '#..#', '#..#', '####'],
-  ['####', '#..#', '#..#', '####', '...#', '...#', '####'],
-];
 /**
  * The chest number: solid, no outline, 7 rows; two digits take 9 px with a 1-px gap, centred on x. Rows 1–2 sit in
  * the jersey's dark chest band and take the number's shade (`#bec6dd` for white numbers), as in the game.
