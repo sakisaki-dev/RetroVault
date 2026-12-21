@@ -1,7 +1,7 @@
 import { Suspense, lazy, memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNewSlot, useSlot, type Slot } from '@/utils/slot';
 import { toast } from 'sonner';
-import { Coins, Hammer, Info, LayoutGrid } from 'lucide-react';
+import { Coins, Hammer, Info, LayoutGrid, Settings2 } from 'lucide-react';
 import type { Player } from '@/types/player';
 import { cn } from '@/lib/utils';
 import { reducedMotion, useStagger } from '@/utils/motion';
@@ -336,6 +336,7 @@ const CollectionTab = () => {
   const playerSlot = useNewSlot<Player | null>(null);
   const setDetail = detailSlot.set;
   const [opening, setOpening] = useState<PackType | null>(null);
+  const [manage, setManage] = useState(false);
   const [designs, setDesigns] = useState(false);
   const [preview, setPreview] = useState(false);
   const [artLab, setArtLab] = useState(false);
@@ -543,7 +544,7 @@ const CollectionTab = () => {
               </h1>
               <RulesPopover />
               {content?.edition?.label && (
-                <span className="col-edition" title={`${accent.name} edition: the shelf colour changes with every update`}>
+                <span className="col-edition hidden sm:inline-flex" title={`${accent.name} edition: the shelf colour changes with every update`}>
                   {content.edition.label}
                 </span>
               )}
@@ -560,7 +561,7 @@ const CollectionTab = () => {
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span>
+              <span className="col-hero__variants">
                 <span className="font-mono text-foreground">{variantCount}</span> / {cards.length * VARIANTS.length} variants
               </span>
               <span className="inline-flex items-center gap-1">
@@ -576,18 +577,25 @@ const CollectionTab = () => {
                 <Coins className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                 <span className="font-mono text-foreground">{state.coins.toLocaleString()}</span> coins
               </button>
-              {/* Whether the browser keeps the collection (Home Screen app / persistent storage), utils/homeScreen.ts */}
-              <StorageTag />
-              <BackupButton />
-              <button type="button" onClick={() => setDesigns(true)} className="link-chip text-gold">
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Card designs
+              <button type="button" onClick={() => setManage((m) => !m)} aria-expanded={manage} aria-controls="col-manage" className="link-chip text-gold">
+                <Settings2 className="h-3.5 w-3.5" aria-hidden="true" /> Manage
               </button>
             </div>
+            {manage && (
+              <div id="col-manage" className="col-manage flex flex-wrap items-center gap-2 text-xs">
+                {/* Whether the browser keeps the collection (Home Screen app / persistent storage), utils/homeScreen.ts */}
+                <StorageTag />
+                <BackupButton />
+                <button type="button" onClick={() => setDesigns(true)} className="link-chip text-gold">
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Card designs
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-4 space-y-3">
-          <DailyDraw state={state} disabled={!loaded} />
+        <div className="col-hero__top mt-4 space-y-3">
+          <DailyDraw state={state} disabled={!loaded || !cards.length} onDrawn={(t) => setOpening(t)} />
           {shelf.length ? (
             <ul className="col-shelf" aria-label="Unopened packs">
               {shelf.map((t) => {
