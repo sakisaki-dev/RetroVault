@@ -17,10 +17,10 @@ const split = (triplet: string) => triplet.split(' ').map((x) => parseFloat(x));
  * colours rather than any club's.
  */
 const NEUTRAL_VARS = {
-  ['--fo-team' as string]: '43 100% 55%',
+  ['--fo-team' as string]: 'var(--fo-club, 43 100% 55%)',
   ['--cb-primary' as string]: 'hsl(226 45% 16%)',
-  ['--cb-edge' as string]: 'hsl(43 100% 58%)',
-  ['--cb-ink' as string]: 'hsl(43 100% 66%)',
+  ['--cb-edge' as string]: 'hsl(var(--fo-club, 43 100% 58%))',
+  ['--cb-ink' as string]: 'hsl(var(--fo-club, 43 100% 66%))',
   ['--cb-fg' as string]: 'hsl(43 100% 88%)',
 } as CSSProperties;
 
