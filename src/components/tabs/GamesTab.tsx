@@ -1,5 +1,6 @@
 import { useSectionRequest } from '@/utils/sectionLink';
 import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useArrive, useReveal } from '@/components/motion/Reveal';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import '../games/arcade.css';
 import '../games/arcadeHall.css';
@@ -238,6 +239,9 @@ const FitArt = ({ children }: { children: ReactNode }) => {
 };
 
 const GamesTab = () => {
+  // first visit this session: the hall plays its arrival (src/hooks/arrive.css); the cabinets power on as their row scrolls in
+  const arrive = useArrive<HTMLElement>();
+  const cabsIn = useReveal<HTMLUListElement>();
   const [includeLegends, setIncludeLegends] = useState(() => loadGameStat(STAT_KEYS.includeLegends, 1) !== 0);
   // Which rating the games rank by (owner, 2026-11-23): OVR (career, everyone; default) or SZN (this season, actives only)
   const [rating, setRating] = useState<ArcadeRating>(() => (loadGameStat('rating:szn', 0) ? 'szn' : 'car'));
@@ -419,7 +423,7 @@ const GamesTab = () => {
     <div className="arcade">
       <div className="wrap">
         {!active ? (
-          <div className="hall">
+          <div ref={arrive} className="hall">
             {marquee}
 
             <div className="hall-top">
@@ -474,7 +478,7 @@ const GamesTab = () => {
                   {includeLegends && legends.length > 0 && ' Real NFL players sneak in too, at most one per deal.'}
                 </p>
               </div>
-              <ul className="hall-cabs">
+              <ul ref={cabsIn} className="hall-cabs">
                 {GAMES.map((g, i) => {
                   const rec = records[i];
                   const today = g.id === featured.id;
@@ -514,7 +518,7 @@ const GamesTab = () => {
             </section>
           </div>
         ) : (
-          <section className="hall-game" style={mcVars(active)} aria-labelledby="arcade-game-title" aria-describedby="arcade-game-rule">
+          <section ref={arrive} className="hall-game" style={mcVars(active)} aria-labelledby="arcade-game-title" aria-describedby="arcade-game-rule">
             <div className="gamebar">
               <ArcadeButton tone="ghost" className="gamebar-back" onClick={() => open(null)} aria-label="Back to all games">
                 <span aria-hidden="true">←</span> <span className="gamebar-back-t">Arcade</span>

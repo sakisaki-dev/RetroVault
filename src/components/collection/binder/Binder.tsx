@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import AutoLogo from '@/components/brand/AutoLogo';
 import { ArrowDownUp, ChevronLeft, ChevronRight, Coins, GalleryHorizontal, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { Position } from '@/types/player';
 import { PillScroller } from '@/components/controls';
@@ -422,7 +423,7 @@ const Binder = ({
           {f.pos !== 'all' && <Pill label={f.pos} onClear={() => set({ pos: 'all' })}>{f.pos}</Pill>}
           {f.team !== 'all' && (
             <Pill label={f.team} onClear={() => set({ team: 'all' })}>
-              {findNFLTeam(f.team)?.logoUrl && <img src={findNFLTeam(f.team)!.logoUrl} alt="" className="h-4 w-4" loading="lazy" />}
+              {findNFLTeam(f.team)?.logoUrl && <AutoLogo src={findNFLTeam(f.team)!.logoUrl} alt="" className="h-4 w-4" loading="lazy" />}
               {f.team}
             </Pill>
           )}
@@ -581,7 +582,7 @@ const Binder = ({
                   style={team ? { ['--club' as string]: team.primaryColor } : undefined}
                   title={t}
                 >
-                  {team?.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" /> : <span className="bk-club__fa">FA</span>}
+                  {team?.logoUrl ? <AutoLogo src={team.logoUrl} alt="" loading="lazy" /> : <span className="bk-club__fa">FA</span>}
                   <span className="bk-club__name">{team?.abbreviation ?? t}</span>
                 </button>
               );
