@@ -1,21 +1,44 @@
-/* Deep Dive hero pills (DdHero.tsx): two rows of one pill style. Row 1 his facts, row 2 his path: college → draft → clubs. */
-.dd-facts, .dd-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.dd-path { margin-top: 6px; }
-/* one flowing row of pills under the banner at their natural width (facts, then clubs), wrapping on a phone */
-.dd-bio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.dd-bio > .dd-facts, .dd-bio > .dd-path { display: contents; }
-.dd-bio > .dd-path { margin-top: 0; }
-.dd-path:empty { display: none; }
-.dd-facts > *, .dd-path > *, .dd-path li > * {
-  height: 30px; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box;
-  border-radius: 999px; padding: 0 11px; font-size: 12.5px; line-height: 1; white-space: nowrap;
+/* Deep Dive hero pills (DdHero.tsx): one row under the banner, never wrapping (a phone scrolls it sideways under an
+   edge fade), left-aligned at their own width (owner). The classic rounded pill; the retro charm is in the lettering:
+   Silkscreen with a hard one-pixel arcade drop, values in gold. */
+.dd-bio {
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
 }
-/* the old boxed "lamp" chips (GP, HOF, Family) read as the same rounded pill here */
-.dd-facts > .lamp { border: 1px solid hsl(var(--line)); background: hsl(var(--panel)); font-family: inherit; letter-spacing: 0.02em; text-transform: none; }
-.dd-facts > .lamp b { margin-left: 2px; }
-/* the path's pills read in order (his clubs) and wrap; no separators */
+.dd-bio::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) { .dd-bio { -webkit-mask-image: none; mask-image: none; } }
+.dd-bio > .dd-facts, .dd-bio > .dd-path { display: contents; }
+.dd-bio :is(.dd-facts > *, .dd-path > *, .dd-path li > *) {
+  flex: none; height: 30px; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box;
+  padding: 0 12px; border-radius: 999px; border: 1px solid hsl(var(--line)); background: hsl(var(--panel));
+  font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; white-space: nowrap;
+  color: hsl(var(--foreground) / 0.9); text-shadow: 1px 1px 0 hsl(0 0% 0% / 0.85);
+  transition: border-color var(--hv-dur) var(--ease-out), background-color var(--hv-dur) var(--ease-out);
+}
+.dd-bio .dd-facts > * b { margin-left: 3px; font-family: var(--font-pixel); font-weight: 400; color: hsl(var(--gold)); text-shadow: 1px 1px 0 hsl(0 0% 0% / 0.85), 0 0 6px hsl(var(--gold) / 0.35); }
+.dd-bio :is(.dd-facts, .dd-path) svg { width: 13px; height: 13px; flex: none; opacity: 0.75; }
+@media (hover: hover) {
+  .dd-bio :is(.dd-facts > button:not(:disabled), .dd-facts > a, .dd-path > a, .dd-path > button:not(:disabled), .dd-path li > button:not(:disabled)):hover { border-color: hsl(var(--foreground) / 0.25); background: hsl(var(--panel-2, var(--panel))); }
+}
+/* the path's pills read in order (college, draft, clubs) and wrap; no separators */
 .dd-path ul { display: contents; }
 .dd-path li { display: contents; }
 /* the card hint: desktop only, pushed to the row's end */
 .dd-facts__hint { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; color: hsl(var(--muted-foreground)); font-size: 11px; }
 @media (max-width: 767px) { .dd-facts__hint { display: none !important; } }
+/* club logos on these dark pills sit on a solid light disc, so the Jets' and Rams' dark marks read */
+.dd-facts .logo-backed, .dd-path .logo-backed { background: #eef1f8; box-shadow: 0 0 0 2px #eef1f8; filter: none; }
+
+/* Phones: the player banner is a slim band (UX audit "heroes on phone", owner: "just minimize the top banner"); the rest of
+   the page is untouched. Desktop keeps the full hero. */
+@media (max-width: 639px) {
+  div.dd-herowrap .ppb.ppb--card:has(.ppb__stage .game-sprite) .ppb__field,
+  div.dd-herowrap .ppb.ppb--card:has(.ppb__stage .game-sprite) .ppb__content { min-height: 9.5rem; }
+  div.dd-herowrap .ppb--card .ppb__stage-fig { scale: 0.58; transform-origin: 50% 100%; margin-bottom: -12px; }
+  div.dd-herowrap .ppb--card .ppb__pedestal { width: 5rem; height: 1.1rem; }
+  div.dd-herowrap .ppb.ppb--card:has(.ppb__stage .game-sprite) .ppb__stage { padding-bottom: 0.5rem; }
+  div.dd-herowrap .ppb.ppb--card:has(.ppb__stage .game-sprite) .ppb__number { font-size: 6rem; top: 0.2rem; }
+  div.dd-herowrap .ppb--card .ppb__last { font-size: 1.5rem; }
+  div.dd-herowrap .ppb--card .ppb__top { padding-top: 0.45rem; }
+}

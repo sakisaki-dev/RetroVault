@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isReducedMotion } from '@/hooks/usePerfMode';
+import { isLite, isReducedMotion } from '@/hooks/usePerfMode';
 
 /*
  * Shared motion system. The CSS custom properties in src/index.css (--dur-*, --ease-*, --stagger, --rise) are the
@@ -77,6 +77,17 @@ export const STAGGER_CAP_MOBILE = 6;
 /** True when motion should be reduced: the OS setting or the site's own switch (hooks/usePerfMode.ts, the one source) */
 export const reducedMotion = (): boolean => isReducedMotion();
 
+/** True when in-page motion (scroll reveals, count-ups, bar fills) may run: an observer exists, no reduced motion, not lite mode */
+export const motionOk = (): boolean => {
+  if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return false;
+  try {
+    if (reducedMotion()) return false;
+  } catch {
+    /* no matchMedia */
+  }
+  return !isLite();
+};
+
 /**
  * Staggered first appearance for a list or grid: put the returned class on the container. Its first items fade up
  * one after another when it mounts; once that is over the class settles, so items added later (a filter, "Show
@@ -120,6 +131,7 @@ export const installPressFeedback = () => {
   let el: HTMLElement | null = null;
   let x = 0;
   let y = 0;
+  let touch = false;
 
   const release = (animate: boolean) => {
     const n = el;
@@ -128,7 +140,8 @@ export const installPressFeedback = () => {
     delete n.dataset.pressed;
     if (!animate || reducedMotion() || typeof n.animate !== 'function') return;
     // From the pressed look back to rest (the base style), smoothly
-    const filter = n.classList.contains('fut__card') ? [] : [{ filter: 'brightness(1.12)' }, { filter: 'none' }];
+    // UX audit 3.5: no filter on touch (the press look has none there, so the release animated a property that never changed)
+    const filter = touch || n.classList.contains('fut__card') ? [] : [{ filter: 'brightness(1.12)' }, { filter: 'none' }];
     n.animate(
       filter.length
         ? [
@@ -149,7 +162,10 @@ export const installPressFeedback = () => {
     if (!n || n.matches(':disabled, [aria-disabled="true"]')) return;
     const r = n.getBoundingClientRect();
     if (r.width * r.height > window.innerWidth * window.innerHeight * 0.45) return;
+    // UX audit 3.5: inside the styled areas a mouse press is the CSS :active (interact.css); JS handles touch and pen
+    if (e.pointerType === 'mouse' && n.closest('.rv-stats, .rv-ix')) return;
     release(false);
+    touch = e.pointerType !== 'mouse';
     el = n;
     x = e.clientX;
     y = e.clientY;
@@ -172,9 +188,9 @@ export const installPressFeedback = () => {
 };
 
 /**
- * A short cross-fade when a list's contents change (a filter, another season): put the returned ref on the container and
- * pass what decides its contents as `key`. The first render and reduced motion do nothing; it only animates opacity, so
- * rows never move. (Same helper as the NFL edition's.)
+ * A short cross-fade when a list or table's contents change (a sort, a filter, another stat): put the returned ref on the
+ * container and pass what decides its contents as `key`. The first render and reduced motion / lite mode do nothing; it
+ * only animates opacity (120 ms down to 0.55, then back), so rows never move.
  */
 export const useSwapFade = <T extends HTMLElement>(key: unknown) => {
   const ref = useRef<T | null>(null);
@@ -183,7 +199,7 @@ export const useSwapFade = <T extends HTMLElement>(key: unknown) => {
     if (Object.is(prev.current, key)) return;
     prev.current = key;
     const el = ref.current;
-    if (!el || reducedMotion() || typeof el.animate !== 'function') return;
+    if (!el || !motionOk() || typeof el.animate !== 'function') return;
     el.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: dur.base + 60, easing: ease.out });
   }, [key]);
   return ref;

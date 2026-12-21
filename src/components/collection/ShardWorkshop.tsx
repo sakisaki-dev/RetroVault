@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import AutoLogo from '@/components/brand/AutoLogo';
 import { toast } from 'sonner';
 import { Crown, Hammer, Search, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -186,7 +187,7 @@ const ShardWorkshop = ({ cards, owned, shards, perPack, onOpen }: Props) => {
                     style={t ? { ['--sw-club' as string]: t.primaryColor } : undefined}
                     aria-label={`${c.player.name}, ${owned[c.key] ? 'new art' : 'not owned'}`}
                   >
-                    {t?.logoUrl ? <img src={t.logoUrl} alt="" loading="lazy" /> : <span className="sw__pick-fa">FA</span>}
+                    {t?.logoUrl ? <AutoLogo src={t.logoUrl} alt="" loading="lazy" /> : <span className="sw__pick-fa">FA</span>}
                     <span className="sw__pick-name">{c.player.name.split(' ').slice(-1)[0]}</span>
                     <span className="sw__pick-meta">
                       {c.player.position}

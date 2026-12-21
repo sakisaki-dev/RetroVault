@@ -18,16 +18,22 @@ const DialogClose = DialogPrimitive.Close;
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn(
-      "dlg-overlay fixed inset-0 z-50 bg-black/80",
-      className,
-    )}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  // UX audit 3.13: a dialog that mounts while the phone search sheet is still open or closing (a result was tapped)
+  // opens over a backdrop that is already dark, so its own fade-in is skipped (index.css, .dlg-overlay--from-search)
+  const fromSearch = React.useRef(typeof document !== "undefined" && document.documentElement.dataset.searchOpen !== undefined).current;
+  return (
+    <DialogPrimitive.Overlay
+      ref={ref}
+      className={cn(
+        "dlg-overlay fixed inset-0 z-50 bg-black/80",
+        fromSearch && "dlg-overlay--from-search",
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
@@ -204,7 +210,7 @@ export const useModalChrome = <T extends HTMLElement>(
    * close starts (X, tap outside, Escape, swipe), not when the exit animation ends, and taken again if it reopens.
    */
   React.useEffect(() => {
-    if (!node) return;
+    if (!node || node.hasAttribute("data-route-owned")) return; // a sheet that is its own route entry (Teams: #stats/teams?p=)
     let release: (() => void) | null = null;
     const sync = () => {
       const open = node.getAttribute("data-state") !== "closed";
@@ -229,6 +235,18 @@ export const useModalChrome = <T extends HTMLElement>(
     const cs = getComputedStyle(box);
     const gap = parseFloat(cs.rowGap) || 0;
     bar.style.margin = `-${cs.paddingTop} -${cs.paddingRight} ${gap ? -gap : 0}px -${cs.paddingLeft}`;
+    // A plain block box (side and bottom sheets): the zero-height bar's negative margin would pull the title up under
+    // the grab handle. Give the bar the padding's own height instead, with at least the handle's 28 px, so the handle
+    // has its own strip above the content.
+    if (cs.display === 'block' && swipeToClose && window.matchMedia('(pointer: coarse), (max-width: 640px)').matches) {
+      let pt = parseFloat(cs.paddingTop) || 0;
+      if (pt < 28) {
+        box.style.paddingTop = '28px';
+        pt = 28;
+      }
+      bar.style.height = `${pt}px`;
+      bar.style.margin = `-${pt}px -${cs.paddingRight} 0 -${cs.paddingLeft}`;
+    }
   });
   const bar = (
     <div ref={barRef} className="dlg-bar">

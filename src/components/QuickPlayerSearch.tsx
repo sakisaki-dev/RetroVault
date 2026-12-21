@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { Clock, Radar, Search, Shield, Sparkles, Star } from 'lucide-react';
 import InLeague from '@/components/InLeague';
@@ -16,17 +16,17 @@ import { useSkillRatings } from '@/utils/useSkillRatings';
 import { getTeamColors } from '@/utils/teamColors';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { openTeamPage, searchTeams } from '@/utils/teamSearch';
-import { normalizeName, usePlayerExtras } from '@/utils/playerExtras';
+import { usePlayerExtras } from '@/utils/playerExtras';
 import { useCurrentClub } from '@/utils/club';
 import PlayerDetailCard from './PlayerDetailCard';
 import { warmPlayerCard } from './player/warmPlayerCard';
 import TeamLogo from './brand/TeamLogo';
 import GameSprite from './GameSprite';
-import { matchPlayer } from './PlayerSearchSelect';
 import { openInCompFinder } from './stats/comps/compFinderLink';
 import { parseHash } from './stats/hub/hashRoute';
 import { isPhone, usePhone } from '@/hooks/usePhone';
-import { buildSearchIndex, pushRecent, readRecent } from '@/utils/playerSearch';
+import { buildSearchIndex, pooledIndex, pooledPlayers, pushRecent, readRecent, searchPlayersScored, type SearchIndex } from '@/utils/playerSearch';
+import { useQuiet } from '@/utils/quiet';
 import { whenFree } from '@/utils/quiet';
 import { PEEK_ACTION_EVENT, peekProps } from '@/components/peek/peekProps';
 import PlayerSearchSheet, { type SheetGroup } from './search/PlayerSearchSheet';
@@ -37,6 +37,11 @@ import { QUICK_SEARCH_EVENT, openQuickSearch } from '@/utils/quickSearchEvent';
 
 export { QUICK_SEARCH_EVENT, openQuickSearch };
 
+/** Rows rendered for a query (the rest is "keep typing") */
+const RESULT_LIMIT = 24;
+/** Typing pause after which the results move */
+const SETTLE_MS = 240;
+const EMPTY_SEARCH: SearchIndex = { entries: [], byKey: new Map() };
 const POSITIONS: Position[] = ['QB', 'RB', 'WR', 'TE', 'OL', 'LB', 'DB', 'DL'];
 
 /** True when the key press happens inside something the user is typing in. */
@@ -197,20 +202,21 @@ const QuickSearchPhone = () => {
   const [selected, setSelected] = useState<Player | null>(null);
   const { league, legends, ovrMap } = useGamePool();
   useOpenTriggers(setOpen);
-  const pool = useMemo(() => [...league, ...legends], [league, legends]);
+  // The same array the sheet and the header index over, so the first open finds the index built
+  const pool = useMemo(() => pooledPlayers(league, legends), [league, legends]);
   // The sheet's index is built while the page is idle, so the first tap on search never waits on it (a ~100 ms stall
   // at the start of the slide)
   useEffect(() => {
     if (!ovrMap.size) return;
     const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
-    const run = () => whenFree(() => buildSearchIndex(pool, { ovr: ovrMap }));
+    const run = () => whenFree(() => pooledIndex(league, legends, { ovr: ovrMap }));
     if (w.requestIdleCallback) {
       const h = w.requestIdleCallback(run, { timeout: 2500 });
       return () => w.cancelIdleCallback?.(h);
     }
     const t = window.setTimeout(run, 600);
     return () => window.clearTimeout(t);
-  }, [pool, ovrMap]);
+  }, [pool, ovrMap, league, legends]);
   const suggestions = useMemo((): SheetGroup[] => {
     const ovrOf = (p: Player) => ovrMap.get(playerKey(p)) ?? 0;
     const clubId = findNFLTeam(currentClub)?.id;
@@ -287,45 +293,62 @@ const QuickSearchDialog = () => {
     }
   }, [open]);
 
-  // Search text per player (what cmdk filters on); the item value maps back to the player
-  const searchText = useMemo(() => {
-    const m = new Map<string, Player>();
-    [...league, ...legends].forEach((p) => {
-      const text = `${p.name} ${p.nickname ?? ''} ${extras.formerNames[normalizeName(p.name)] ?? ''} ${p.position} ${bannerTeamOf(p)} ${p.team || ''} ${findNFLTeam(bannerTeamOf(p))?.fullName ?? ''} ${playerKey(p)}`;
-      m.set(text, p);
-    });
-    return m;
-  }, [league, legends, extras]);
-  const textOf = useMemo(() => new Map([...searchText.entries()].map(([t, p]) => [playerKey(p), t])), [searchText]);
-  const byKey = useMemo(() => new Map([...searchText.values()].map((p) => [playerKey(p), p])), [searchText]);
+  // Our own ranked matching (utils/playerSearch.ts): cmdk's filter would score every player on each keystroke and render
+  // them all. The query is deferred, at most RESULT_LIMIT rows render, and the rest is "keep typing".
+  // Pause, then glide (as the phone sheet): the list holds still, dimmed, while you type and moves once you pause; the
+  // first letter and a cleared field switch at once. Enter on a list still catching up takes the live query's top result.
+  const [settledQuery, setSettledQuery] = useState(query);
+  useEffect(() => {
+    if (query === settledQuery) return;
+    if (!query.trim() || !settledQuery.trim()) {
+      setSettledQuery(query);
+      return;
+    }
+    const t = window.setTimeout(() => setSettledQuery(query), SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [query, settledQuery]);
+  const deferredQuery = useDeferredValue(settledQuery);
+  const stale = query !== deferredQuery;
+  // Closed, nothing is built until the page has been quiet (the warm-up above builds the same index then)
+  const quiet = useQuiet();
+  const live = open || quiet;
+  const index = useMemo(() => (live ? pooledIndex(league, legends, { ovr: ovrMap, formerNames: extras.formerNames }) : EMPTY_SEARCH), [live, league, legends, ovrMap, extras]);
+  const byKey = index.byKey;
 
-  // Empty query: recently scouted, the current club, the Hall's best. With a query: everyone, league first.
-  const groups = useMemo(() => {
+  // Empty query: recently scouted, the current club, the Hall's best. With a query: the best matches, ranked.
+  const { groups, more } = useMemo(() => {
+    if (!live) return { groups: [], more: 0 };
     const ovrOf = (p: Player) => ovrMap.get(playerKey(p)) ?? 0;
     const byOvr = (a: Player, b: Player) => ovrOf(b) - ovrOf(a) || a.name.localeCompare(b.name);
     const inPos = (p: Player) => pos === 'ALL' || p.position === pos;
-    if (!query.trim()) {
-      const rec = recent.map((k) => byKey.get(k)).filter((p): p is Player => !!p && inPos(p));
+    if (!deferredQuery.trim()) {
+      const rec = recent.map((k) => byKey.get(k)?.p).filter((p): p is Player => !!p && inPos(p));
       const clubId = findNFLTeam(currentClub)?.id;
-      const club = clubId ? league.filter((p) => findNFLTeam(p.team)?.id === clubId && p.status !== 'Retired' && inPos(p)).sort(byOvr) : [];
+      const club = clubId ? league.filter((p) => findNFLTeam(p.team)?.id === clubId && p.status !== 'Retired' && inPos(p)).sort(byOvr).slice(0, 12) : [];
       const hof = league
         .filter((p) => isHallOfFamer(p) && inPos(p))
         .sort((a, b) => b.careerLegacy - a.careerLegacy)
-        .slice(0, pos === 'ALL' ? 8 : 20);
-      return [
-        { id: 'recent', label: 'Recently scouted', Icon: Clock, players: rec },
-        { id: 'club', label: `Your ${findNFLTeam(currentClub)?.name ?? currentClub}`, Icon: Sparkles, players: club },
-        { id: 'hof', label: 'Hall of Fame', Icon: Star, players: hof },
-      ].filter((g) => g.players.length);
+        .slice(0, pos === 'ALL' ? 8 : 12);
+      return {
+        groups: [
+          { id: 'recent', label: 'Recently scouted', Icon: Clock, players: rec },
+          { id: 'club', label: `Your ${findNFLTeam(currentClub)?.name ?? currentClub}`, Icon: Sparkles, players: club },
+          { id: 'hof', label: 'Hall of Fame', Icon: Star, players: hof },
+        ].filter((g) => g.players.length),
+        more: 0,
+      };
     }
-    return [
-      { id: 'league', label: 'League players', Icon: Search, players: league.filter(inPos).sort(byOvr) },
-      { id: 'nfl', label: 'Real NFL players', Icon: Star, players: legends.filter(inPos).sort(byOvr) },
-    ].filter((g) => g.players.length);
-  }, [query, pos, recent, byKey, league, legends, ovrMap, currentClub]);
+    const keep = pos === 'ALL' ? undefined : inPos;
+    const hits = searchPlayersScored(index, deferredQuery, RESULT_LIMIT + 1, keep);
+    const shown = hits.slice(0, RESULT_LIMIT).map((x) => x.e.p);
+    return {
+      groups: [{ id: 'results', label: 'Players', Icon: Search, players: shown }].filter((g) => g.players.length),
+      more: hits.length > RESULT_LIMIT ? 1 : 0,
+    };
+  }, [live, deferredQuery, pos, recent, byKey, index, league, ovrMap, currentClub]);
 
   // Clubs matching the query lead the results; a pick opens its team page (Stats › Teams)
-  const clubs = useMemo(() => (pos === 'ALL' ? searchTeams(query) : []), [query, pos]);
+  const clubs = useMemo(() => (pos === 'ALL' ? searchTeams(deferredQuery) : []), [deferredQuery, pos]);
 
   // Typing never scrolls the list (cmdk scrolls its selected item into view when the groups reorder): reset to the
   // top on every query change, and for a moment after it while cmdk re-selects. Arrow keys still scroll the active row.
@@ -336,6 +359,7 @@ const QuickSearchDialog = () => {
   };
   const onQuery = (v: string) => {
     typedAt.current = performance.now();
+    arrowed.current = false;
     setActive('');
     setQuery(v);
   };
@@ -343,9 +367,14 @@ const QuickSearchDialog = () => {
     toTop();
     const id = requestAnimationFrame(toTop);
     return () => cancelAnimationFrame(id);
-  }, [query, clubs.length, pos]);
+  }, [deferredQuery, clubs.length, pos]);
 
-  const activePlayer = active.startsWith('team ') ? null : searchText.get(active) ?? [...searchText.entries()].find(([t]) => t.toLowerCase() === active.toLowerCase())?.[1] ?? groups[0]?.players[0] ?? null;
+  // The highlighted row, only while it is still in the list: cmdk can hold the key of a row the list no longer shows
+  const shownKeys = useMemo(() => new Set(groups.flatMap((g) => g.players.map((p) => playerKey(p)))), [groups]);
+  const activePlayer = active.startsWith('team ') ? null : (shownKeys.has(active) ? byKey.get(active)?.p : undefined) ?? groups[0]?.players[0] ?? null;
+  // Arrow keys used since the last keystroke: only then is a highlighted row the one Enter should take
+  const arrowed = useRef(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const choose = (p: Player, deepDive = false) => {
     pushRecent(playerKey(p));
@@ -357,10 +386,15 @@ const QuickSearchDialog = () => {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent data-peek-ok className="qs-root top-[6%] max-h-[calc(var(--safe-h)-3rem)] w-[calc(100vw-1rem)] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 sm:top-[8%]">
+        <DialogContent
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            inputRef.current?.focus();
+          }}
+          data-peek-ok className="qs-root top-[6%] max-h-[calc(var(--safe-h)-3rem)] w-[calc(100vw-1rem)] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 sm:top-[8%]">
           <DialogTitle className="sr-only">Look up a player</DialogTitle>
           <Command
-            filter={matchPlayer}
+            shouldFilter={false}
             // The mouse highlights by CSS (:hover) instead of selecting: a hover selection makes cmdk scroll the row
             // into view, the list moves under a still pointer, Safari reports a hover on the next row, and the list
             // rocks up and down
@@ -369,6 +403,20 @@ const QuickSearchDialog = () => {
             onValueChange={setActive}
             className="bg-transparent"
             onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') arrowed.current = true;
+              // The list is a pause behind what was typed and no row was picked with the arrows (cmdk highlights the
+              // old list's first row by itself): the live query's top result
+              if (e.key === 'Enter' && stale && query.trim() && !arrowed.current) {
+                e.preventDefault();
+                const hit = searchPlayersScored(index, query, 1, pos === 'ALL' ? undefined : (p) => p.position === pos)[0]?.e.p;
+                const club = pos === 'ALL' ? searchTeams(query)[0] : undefined;
+                if (hit) choose(hit, e.shiftKey);
+                else if (club) {
+                  setOpen(false);
+                  openTeamPage(club.name);
+                } else setSettledQuery(query);
+                return;
+              }
               if (e.key === 'Enter' && e.shiftKey && activePlayer && !active.startsWith('team ')) {
                 e.preventDefault();
                 choose(activePlayer, true);
@@ -384,6 +432,7 @@ const QuickSearchDialog = () => {
                 </span>
               </div>
               <CommandInput
+                ref={inputRef}
                 value={query}
                 onValueChange={onQuery}
                 placeholder="Who are we scouting? A player or a club"
@@ -408,7 +457,7 @@ const QuickSearchDialog = () => {
             </div>
 
             <div>
-              <CommandList ref={listRef} onScroll={() => performance.now() - typedAt.current < 600 && toTop()} className="max-h-[min(26rem,calc(var(--dvh)*0.55))] overscroll-contain p-1.5">
+              <CommandList ref={listRef} onScroll={() => performance.now() - typedAt.current < 600 && toTop()} className={cn('qs-list max-h-[min(26rem,calc(var(--dvh)*0.55))] overscroll-contain p-1.5', stale && 'qs-stale')}>
                 <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">No players or clubs match <b>{query.trim()}</b>.</CommandEmpty>
                 {clubs.length > 0 && (
                   <CommandGroup
@@ -462,7 +511,7 @@ const QuickSearchDialog = () => {
                       return (
                         <CommandItem
                           key={`${g.id}:${key}`}
-                          value={textOf.get(key) ?? key}
+                          value={key}
                           keywords={[p.name]}
                           onSelect={() => choose(p)}
                           onPointerDown={() => warmPlayerCard(p)}
@@ -476,6 +525,7 @@ const QuickSearchDialog = () => {
                     })}
                   </CommandGroup>
                 ))}
+                {more > 0 && <p className="px-3 py-2 text-center font-pixel text-[9px] uppercase text-muted-foreground">Top {RESULT_LIMIT} shown, keep typing to narrow it</p>}
               </CommandList>
             </div>
 

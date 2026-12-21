@@ -401,6 +401,33 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
       if (raf) window.cancelAnimationFrame(raf);
     };
   }, [player]);
+  // Hooks stay above the early returns: the picker renders first, then the report, with the same hook count.
+  const showing = !!selKey && byKey.has(selKey);
+  const navRef = useRef<HTMLUListElement | null>(null);
+  useEffect(() => {
+    const ul = navRef.current;
+    const cur = ul?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!ul || !cur || ul.scrollWidth <= ul.clientWidth) return;
+    ul.scrollTo({ left: cur.offsetLeft - (ul.clientWidth - cur.offsetWidth) / 2, behavior: reduced ? 'auto' : 'smooth' });
+  }, [active, reduced]);
+  // edge fades say the chip row scrolls: data-fade is l, r, both or none
+  useEffect(() => {
+    const ul = navRef.current;
+    if (!ul) return;
+    const set = () => {
+      const l = ul.scrollLeft > 4;
+      const r = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 4;
+      ul.dataset.fade = l && r ? 'both' : l ? 'l' : r ? 'r' : 'none';
+    };
+    set();
+    ul.addEventListener('scroll', set, { passive: true });
+    const ro = new ResizeObserver(set);
+    ro.observe(ul);
+    return () => {
+      ul.removeEventListener('scroll', set);
+      ro.disconnect();
+    };
+  }, [showing]);
   const jump = (id: string) => {
     scrollToSection(id, !reduced);
     setActive(id);
@@ -458,7 +485,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
 
   const nav = (
     <nav aria-label="Deep Dive sections">
-      <ul className="flex gap-1 overflow-x-auto scrollbar-none lg:flex-col lg:overflow-visible">
+      <ul ref={navRef} className="dd-chiprow flex gap-1 overflow-x-auto scrollbar-none lg:flex-col lg:overflow-visible">
         {SECTIONS.map((s) => {
           const on = s.id === active;
           return (
@@ -516,7 +543,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
       />
 
       {/* Mobile: sticky section chips */}
-      <div className="dd-chips chrome-follow sticky z-20 -mx-4 border-y border-line/60 bg-background/90 px-4 py-1.5 backdrop-blur lg:hidden">{nav}</div>
+      <div className="dd-chips chrome-follow sticky z-20 -mx-4 border-y border-line/60 bg-background px-4 py-1.5 lg:hidden">{nav}</div>
 
       <div className="grid gap-6 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
         <aside className="hidden lg:block">
@@ -529,16 +556,16 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
         <div key={keyOf(player)} className="min-w-0 space-y-8">
           {!lowerReady && <div style={{ minHeight: 900 }} aria-hidden="true" />}
           {lowerReady && <>
-          <DdSection id="dd-ratings" index={0} title="Skill ratings" icon={Gauge} kicker={`Letter grades by percentile among ${player.position}s with ${SIM_MIN_GAMES}+ games (S = top 8%). Same grades as Build-a-Legend.`}>
+          <DdSection id="dd-ratings" index={0} title="Skill ratings" icon={Gauge} kicker="Letter grades by position percentile" info={`Percentile among ${player.position}s with ${SIM_MIN_GAMES}+ games. S = top 8%. Same grades as Build-a-Legend.`}>
             <DdSkillsSwitch player={player} car={car} players={players} seasonOvr={seasonOvr} onOpenPlayer={(p) => choose(keyOf(p))} />
           </DdSection>
 
           {/* Age & clock from the live save (src/components/clock/DdClock.tsx) */}
-          <DdSection id="dd-clock" index={0.5} title="Age & clock" icon={CalendarClock} kicker="His age, retirement clock, growth chance and ratings against his ceilings, from the live save. The game's own rules.">
+          <DdSection id="dd-clock" index={0.5} title="Age & clock" icon={CalendarClock} kicker="Age, retirement clock, growth chance and ceilings, from the live save">
             <DdClock player={player} players={players} />
           </DdSection>
 
-          <DdSection id="dd-who" index={1} title="Who plays like him" icon={Users} kicker="His closest comps by play style and overall, his style hexagon with any comp overlaid, and the full ranked list.">
+          <DdSection id="dd-who" index={1} title="Who plays like him" icon={Users} kicker="Closest comps by style and overall">
             <DdWhoPlays
               player={player}
               model={model}
@@ -562,7 +589,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
             index={2}
             title="Neighbourhood"
             icon={ChartScatter}
-            kicker="Zoomed in on him among every league player at his position. Closer = plays more alike."
+            kicker="Closer = plays more alike"
           >
             <DeferredSection ids={[]} minHeight={560}>
               <MapSection
@@ -583,7 +610,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
             </DeferredSection>
           </DdSection>
 
-          <DdSection id="dd-advanced" index={3} title="Advanced profile" icon={Activity} kicker="Every advanced metric for his position: percentile, + index (100 = average qualifier) and rank among qualifiers.">
+          <DdSection id="dd-advanced" index={3} title="Advanced profile" icon={Activity} kicker="Percentile, + index and rank" info="+ index: 100 = average qualifier. Rank is among qualifiers at his position.">
             {boards && <DdAdvanced player={player} boards={boards} />}
           </DdSection>
 
@@ -592,7 +619,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
             index={4}
             title="Career graphs"
             icon={LineChart}
-            kicker="Season by season: drag through his career on the timeline, every season's box score, rates and percentiles, the trophy shelf, the race to the record and how he stacks up."
+            kicker="Season by season"
           >
             <DdGraphsLazy player={player} players={players} wide={wide} />
           </DdSection>

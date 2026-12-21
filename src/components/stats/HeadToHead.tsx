@@ -24,6 +24,8 @@ import { onHeadToHeadRequest, takeHeadToHeadRequest } from './comps/compFinderLi
 import { LEAGUE_DEFS, buildMatchup, type Cell, type Matchup, type Row, type Side } from './matchup';
 import { peekProps } from '@/components/peek/peekProps';
 import { barFill } from '@/utils/barFill';
+import { growProps } from '@/components/motion/Reveal';
+import { useHubRoute } from './hub/hashRoute';
 
 type Select = (p: Player) => void;
 
@@ -124,6 +126,16 @@ const HeroCard = ({
 // ---------- Rows ----------
 
 /** Two bars growing out from the middle, sized against the larger magnitude. Leader in gold. */
+const PICKS_KEY = 'retroVault:h2h:picks';
+const readPicks = (): [string, string] | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICKS_KEY) || 'null');
+    return Array.isArray(v) && typeof v[0] === 'string' && typeof v[1] === 'string' ? [v[0], v[1]] : null;
+  } catch {
+    return null;
+  }
+};
+
 const SplitBar = ({ row }: { row: Row }) => {
   const pick = (c: Cell) => (c.belowMin ? null : row.cmpHigherIsBetter ? c.cmp ?? null : c.value);
   const a = pick(row.a);
@@ -143,7 +155,7 @@ const SplitBar = ({ row }: { row: Row }) => {
   );
 };
 
-const ValueCell = ({ row, cell, side, lead }: { row: Row; cell: Cell; side: Side; lead: boolean }) => {
+const ValueCell = ({ row, cell, side, lead, count }: { row: Row; cell: Cell; side: Side; lead: boolean; count?: boolean }) => {
   const align = side === 1 ? 'text-right' : 'text-left';
   if (cell.belowMin) {
     return (
@@ -156,7 +168,14 @@ const ValueCell = ({ row, cell, side, lead }: { row: Row; cell: Cell; side: Side
   const text = valueText(cell, row);
   const tier = cell.tierKey && cell.value != null ? getMetricTier(cell.value, cell.tierKey) : null;
   const number = (
-    <span className={cn('font-mono text-base font-bold tabular-nums sm:text-lg', lead ? 'text-gold' : 'text-chalk')}>{text}</span>
+    <span className={cn('font-mono text-base font-bold tabular-nums sm:text-lg', lead ? 'text-gold' : 'text-chalk')}>{count && cell.value != null && Number.isFinite(cell.value) ? (
+        <>
+          <CountUp value={cell.value} decimals={row.decimals} />
+          {row.suffix ?? ''}
+        </>
+      ) : (
+        text
+      )}</span>
   );
   return (
     <td className={cn('px-2 py-2 align-middle sm:px-4', align)}>
@@ -223,7 +242,7 @@ const LegacyBars = ({ p1, p2, m }: { p1: Player; p2: Player; m: Matchup }) => {
           <div key={keyOf(p)} className="grid grid-cols-[minmax(0,6rem)_1fr] items-center gap-2 sm:grid-cols-[minmax(0,10rem)_1fr]" aria-hidden="true">
             <span className="truncate text-xs font-semibold sm:text-sm">{p.name}</span>
             <span className="flex items-center gap-2">
-              <span className="flex h-3.5 gap-[2px] motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${(mix.total / max) * 100}%` }}>
+              <span {...growProps(i)} className="flex h-3.5 gap-[2px] motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${(mix.total / max) * 100}%` }}>
                 {LEGACY_PARTS.filter((part) => mix[part.key] > 0).map((part, j, shown) => (
                   <span
                     key={part.key}
@@ -337,14 +356,19 @@ const HeadToHead = ({ data, onSelect }: { data: LeagueData; onSelect: Select }) 
   const sorted = useMemo(() => [...choosable].sort((a, b) => b.careerLegacy - a.careerLegacy || a.name.localeCompare(b.name)), [choosable]);
   const byKey = useMemo(() => new Map(choosable.map((p) => [keyOf(p), p])), [choosable]);
 
-  // Starts empty: the user picks both players.
+  const { route, navigate } = useHubRoute();
+  // Opens with the last two players picked (or a shared link's pair); the user can pick again
   const [k1, setK1] = useState('');
   const [k2, setK2] = useState('');
+  const picked = useRef({ k1: '', k2: '' });
+  picked.current = { k1, k2 };
+  const handed = useRef(false);
   // "Compare in Head-to-Head" hand-off (e.g. from the Deep Dive), possibly sent before this view mounted.
   useEffect(() => {
     const apply = () => {
       const req = takeHeadToHeadRequest();
       if (!req) return;
+      handed.current = true;
       setK1(req.a);
       // An empty b (prefillHeadToHead) keeps the other slot, unless it held this same player
       setK2((cur) => req.b || (cur === req.a ? '' : cur));
@@ -352,6 +376,44 @@ const HeadToHead = ({ data, onSelect }: { data: LeagueData; onSelect: Select }) 
     apply();
     return onHeadToHeadRequest(apply);
   }, []);
+
+  // A shared link (#stats/h2h?a=QB:Name&b=QB:Name) opens that matchup
+  useEffect(() => {
+    if (handed.current || byKey.size < 2) return;
+    const a = route.q?.a;
+    const b = route.q?.b;
+    if (!a || !b || a === b || !byKey.has(a) || !byKey.has(b)) return;
+    handed.current = true;
+    setK1(a);
+    setK2(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byKey.size > 1]);
+  useEffect(() => {
+    if (byKey.size < 2) return;
+    const recent = readPicks();
+    if (!recent) return;
+    const [a, b] = recent;
+    // a hand-off or the user got there first: leave their picks alone
+    if (handed.current || picked.current.k1 || picked.current.k2 || !byKey.has(a) || !byKey.has(b) || a === b) return;
+    setK1(a);
+    setK2(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byKey.size > 1]);
+  useEffect(() => {
+    if (!k1 || !k2) return;
+    try {
+      localStorage.setItem(PICKS_KEY, JSON.stringify([k1, k2]));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [k1, k2]);
+  // Both picked: the matchup goes into the link so a reload or a share keeps it
+  useEffect(() => {
+    if (!k1 || !k2 || route.tab !== 'career' || route.sub !== 'h2h') return;
+    if (route.q?.a === k1 && route.q?.b === k2) return;
+    navigate({ ...route, q: { ...route.q, a: k1, b: k2 } }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k1, k2]);
 
   const p1 = byKey.get(k1) ?? null;
   const p2 = byKey.get(k2) ?? null;

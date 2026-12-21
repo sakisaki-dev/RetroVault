@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeftRight, IdCard, Radar, Star, Swords } from 'lucide-react';
+import { ArrowLeftRight, IdCard, Radar, Star, Swords, X } from 'lucide-react';
 import type { Player } from '@/types/player';
 import { useLeague } from '@/context/LeagueContext';
 import { isHallOfFamer } from '@/config/stats';
@@ -22,6 +22,9 @@ import GameSprite from '@/components/GameSprite';
 import InLeague from '@/components/InLeague';
 import { RookieBadge } from '@/components/rookie/Rookie';
 import TeamLogo from '@/components/brand/TeamLogo';
+import { pushOverlay } from '@/utils/overlayHistory';
+import { tick } from '@/utils/haptics';
+import { firstAndLast, surnameOf } from '@/utils/displayName';
 import { PEEK_ACTION_EVENT } from './peekProps';
 import './playerPeek.css';
 
@@ -159,13 +162,7 @@ const closePeek = () => {
 
 const hit = (x: number, y: number): ActionId | null => actionRects.find((a) => x >= a.l && x <= a.r && y >= a.t && y <= a.b)?.id ?? null;
 
-const haptic = () => {
-  try {
-    navigator.vibrate?.(8);
-  } catch {
-    /* not supported */
-  }
-};
+const haptic = tick;
 
 // ---------- Layer ----------
 
@@ -181,6 +178,13 @@ const PlayerPeekLayer = () => {
   const byKeyRef = useRef(byKey);
   byKeyRef.current = byKey;
   const state = useSyncExternalStore(peek.subscribe, peek.get, peek.get);
+  // An open quick look is a history entry (also on desktop): Back closes it instead of leaving the page it floats over.
+  // A look still held under a finger is not: it ends with the release.
+  const looking = !!state && !state.held;
+  useEffect(() => {
+    if (!looking) return;
+    return pushOverlay(closePeek, { always: true });
+  }, [looking]);
   // The data hooks mount on the first peek and stay (no cost at page load)
   const [armed, setArmed] = useState(false);
   const [card, setCard] = useState<Player | null>(null);
@@ -201,7 +205,11 @@ const PlayerPeekLayer = () => {
   // openPlayerCard (utils/playerCardLink): a tap on a stadium figure or ticker name opens his card
   const [wantCard, setWantCard] = useState<string | null>(() => takePendingCard());
   useEffect(() => {
-    const on = () => setWantCard(takePendingCard());
+    // The wake event is replayed when this layer mounts, after the key was already taken: keep what we have
+    const on = () => {
+      const k = takePendingCard();
+      if (k) setWantCard(k);
+    };
     window.addEventListener(OPEN_PLAYER_CARD_EVENT, on);
     return () => window.removeEventListener(OPEN_PLAYER_CARD_EVENT, on);
   }, []);
@@ -437,10 +445,6 @@ const compareTarget = (p: Player, byKey: Map<string, Player>): Player | null => 
   return best;
 };
 
-const lastName = (name: string) => {
-  const i = name.indexOf(' ');
-  return i < 0 ? name : name.slice(i + 1);
-};
 
 const PeekCard = ({
   player: p,
@@ -543,8 +547,7 @@ const PeekCard = ({
     '--pk-2': team ? `hsl(${team.secondaryColor})` : 'hsl(var(--muted-foreground))',
     '--pk-fg': team ? getReadableTextOn(team.primaryColor) : 'hsl(var(--chalk))',
   } as CSSProperties;
-  const i = p.name.indexOf(' ');
-  const first = i < 0 ? '' : p.name.slice(0, i);
+  const { first } = firstAndLast(p.name);
 
   return createPortal(
     <div className="pk-root" data-held={state.held ? '' : undefined}>
@@ -562,6 +565,11 @@ const PeekCard = ({
       >
         <div className="pk-anim">
           <div className="pk-head">
+            {!state.held && (
+              <button type="button" className="dlg-x pk-x" onClick={closePeek} aria-label="Close">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             <div className="pk-preview" data-swipe-handle>
               <span className="pk-logo" aria-hidden="true">
                 {club && <TeamLogo team={club} size={120} decorative />}
@@ -576,7 +584,7 @@ const PeekCard = ({
                   {team ? ` · ${team.abbreviation}` : ''}
                 </span>
                 {first && <span className="pk-first">{first}</span>}
-                <span className="pk-last">{lastName(p.name)}</span>
+                <span className="pk-last">{surnameOf(p.name)}</span>
                 <span className="pk-tags">
                   <InLeague player={p} />
                   <RookieBadge player={p} />
@@ -615,7 +623,7 @@ const PeekCard = ({
               ))}
             </dl>
           </div>
-          <PeekActions onRun={(id) => run.current(id, p, other)} compareLabel={other ? `vs ${lastName(other.name)}` : 'Compare'} />
+          <PeekActions onRun={(id) => run.current(id, p, other)} compareLabel={other ? `vs ${surnameOf(other.name)}` : 'Compare'} />
         </div>
       </div>
     </div>,
