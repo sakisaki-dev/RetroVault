@@ -1,18 +1,8 @@
 import { useSectionRequest } from '@/utils/sectionLink';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import '../games/arcade.css';
 import '../games/arcadeHall.css';
-import GuessTheLegend from '../games/GuessTheLegend';
-import HigherOrLower from '../games/HigherOrLower';
-import LeagueGrid from '../games/LeagueGrid';
-import BlindRank from '../games/BlindRank';
-import PerfectSeason from '../games/PerfectSeason';
-import KeepCut from '../games/KeepCut';
-import Imposter from '../games/Imposter';
-import SixDegrees from '../games/SixDegrees';
-import OverUnder from '../games/OverUnder';
-import BuildALegend from '../games/BuildALegend';
 import ModeArt from '../games/ModeArt';
 import GameToggles, { useGameSettings } from '../games/GameToggles';
 import { isInLeague } from '@/components/InLeague';
@@ -22,6 +12,19 @@ import { ArcadeRatingContext, STAT_KEYS, loadGameStat, saveGameStat, useGamePlay
 import { fnv1a } from '@/utils/edition';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useLeague } from '@/context/LeagueContext';
+import { lazyRetry } from '@/utils/lazyRetry';
+
+/** Each game loads (JS and CSS) only when its cabinet opens; the hall stays light (NFL a653ad62b). */
+const GuessTheLegend = lazyRetry(() => import('../games/GuessTheLegend'));
+const HigherOrLower = lazyRetry(() => import('../games/HigherOrLower'));
+const LeagueGrid = lazyRetry(() => import('../games/LeagueGrid'));
+const BlindRank = lazyRetry(() => import('../games/BlindRank'));
+const PerfectSeason = lazyRetry(() => import('../games/PerfectSeason'));
+const KeepCut = lazyRetry(() => import('../games/KeepCut'));
+const Imposter = lazyRetry(() => import('../games/Imposter'));
+const SixDegrees = lazyRetry(() => import('../games/SixDegrees'));
+const OverUnder = lazyRetry(() => import('../games/OverUnder'));
+const BuildALegend = lazyRetry(() => import('../games/BuildALegend'));
 
 type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build';
 
@@ -487,7 +490,9 @@ const GamesTab = () => {
             {/* Wait for legends.json / exclusions so OVRs are final, and re-mount on data / legends changes */}
             {legendsLoaded ? (
               <ArcadeRatingContext.Provider value={effRating}>
-                <div key={`${active.id}-${dataVersion}-${effRating}-${wantActive && !widened ? 'a' : 'p'}-${includeLegends ? legends.length : 0}`}>{active.render(players, ovrMap)}</div>
+                <Suspense fallback={<PixelLoader label="Loading" what={active.title} minHeight={320} />}>
+                  <div key={`${active.id}-${dataVersion}-${effRating}-${wantActive && !widened ? 'a' : 'p'}-${includeLegends ? legends.length : 0}`}>{active.render(players, ovrMap)}</div>
+                </Suspense>
               </ArcadeRatingContext.Provider>
             ) : (
               <PixelLoader label="Warming up" what="the player pool" minHeight={320} />
