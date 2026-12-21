@@ -122,10 +122,8 @@ const RATING_CHIPS = [
 const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = false }: PlayerDetailCardProps) => {
   const { getAllPlayers, legends } = useLeague();
   const { ovrMap: officialOvr, careerOvrMap, ovrBasis } = useGamePool();
-  const skillMap = useSkillRatings();
   const extras = usePlayerExtras();
   const { content } = useLeagueContent();
-  const { numberFor, retiredInfo } = useJerseyNumbers();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [tab, setTab] = useState<TabId>('overview');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -145,6 +143,9 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
   }
   const open = !!selectedProp;
   const shownProp = selectedProp ?? held;
+  // Only with a player to show: every list mounts this card closed, and closed it computed every grade at page load
+  const skillMap = useSkillRatings(!!shownProp);
+  const { numberFor, retiredInfo } = useJerseyNumbers(!!shownProp);
   const selected = shownProp ? jumpTo ?? shownProp : null;
   const { stage, late, finish } = useDeferredStage(!!selectedProp);
 

@@ -272,8 +272,9 @@ const QuickSearchDialog = () => {
     return () => window.removeEventListener(PEEK_ACTION_EVENT, on);
   }, []);
   const { league, legends, ovrMap } = useGamePool();
-  const { numberFor } = useJerseyNumbers();
-  const skills = useSkillRatings();
+  const { numberFor } = useJerseyNumbers(open);
+  // Only while open: closed, it graded every player at page load
+  const skills = useSkillRatings(open);
   const extras = usePlayerExtras();
 
   useOpenTriggers(setOpen);
