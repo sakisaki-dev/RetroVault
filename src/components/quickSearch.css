@@ -12,6 +12,7 @@
   background: linear-gradient(100deg, hsl(var(--gold) / 0.14), transparent 55%);
 }
 
+.qs-item { --qs-1: hsl(var(--gold)); }
 /* Resting row: dark card with a team-colour edge and a soft team tint */
 .qs-item {
   background: linear-gradient(100deg, color-mix(in srgb, var(--qs-1) 26%, transparent), color-mix(in srgb, var(--qs-1) 6%, transparent) 60%, transparent);
@@ -43,7 +44,7 @@
    Every label stays high-contrast. The mouse only highlights (cmdk disablePointerSelection), so a hover never scrolls. */
 .qs-item:is([data-selected='true'], :hover) {
   background: linear-gradient(100deg, var(--qs-1), color-mix(in srgb, var(--qs-1) 70%, black));
-  box-shadow: inset 0 0 0 2px hsl(var(--gold)), 0 6px 18px -6px color-mix(in srgb, var(--qs-1) 70%, black);
+  box-shadow: inset 0 0 0 2px hsl(var(--gold)), 0 8px 14px -10px color-mix(in srgb, var(--qs-1) 70%, black);
   color: #fff;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -86,14 +87,22 @@
   }
   .qs-root.dlg-anim[data-state='closed'] {
     transform-origin: 50% 0;
-    animation: qs-lift-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    /* exit curves ease out, not in (UX audit 3.10; durations are the search retime's) */
+    animation: qs-lift-out 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .qs-root[data-state='open'] > [cmdk-root] {
     animation: qs-content-in 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   }
   .qs-root[data-state='closed'] > [cmdk-root] {
-    animation: qs-content-out 120ms ease-in both;
+    animation: qs-content-out 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .qs-list {
+    transition: opacity 160ms ease-out;
+  }
+}
+/* typing: the list is a pause behind, so it dims until it moves */
+.qs-stale {
+  opacity: 0.62;
 }
 @keyframes qs-drop-in {
   from { opacity: 0; translate: 0 -48px; scale: 0.97; }
