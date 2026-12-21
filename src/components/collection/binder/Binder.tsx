@@ -32,6 +32,14 @@ import './binder.css';
  */
 
 /** Pockets per page and whether two pages sit side by side, by the viewport width */
+const touchOnly = () => {
+  try {
+    return window.matchMedia('(hover: none)').matches;
+  } catch {
+    return false;
+  }
+};
+
 const useLayout = () => {
   const read = () => {
     if (typeof window === 'undefined') return { cols: 3, rows: 3, spread: false };
@@ -126,6 +134,25 @@ const Binder = ({
   // moves once a swipe has settled, so no card mounts mid-swipe (that was the stutter). A button turn mounts first.
   const [view, setView] = useState(0);
   const [mounted, setMounted] = useState(0);
+  // The first paint carries cards only on the page on show; its neighbours (the next swipe's) follow in the next idle
+  // slot, or at the first touch. Mounting them with the first paint was about half the binder's opening cost.
+  const [warm, setWarm] = useState(false);
+  const hasCards = loaded && n > 0;
+  useEffect(() => {
+    if (warm || !hasCards) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const go = () => startTransition(() => setWarm(true));
+    const id = w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 900 }) : window.setTimeout(go, 400);
+    const t = trackRef.current;
+    t?.addEventListener('touchstart', go, { once: true, passive: true });
+    t?.addEventListener('pointerdown', go, { once: true, passive: true });
+    return () => {
+      if (w.requestIdleCallback) w.cancelIdleCallback?.(id);
+      else window.clearTimeout(id);
+      t?.removeEventListener('touchstart', go);
+      t?.removeEventListener('pointerdown', go);
+    };
+  }, [warm, hasCards]);
   const viewRef = useRef(0);
   const raf = useRef(0);
   const settle = useRef(0);
@@ -215,6 +242,9 @@ const Binder = ({
   const first = view * step * per;
   const shownTo = Math.min(n, first + step * per);
 
+  // Touch screens (no hover: the same media query as hooks/perf.css's "a tap leaves :hover stuck" block) get the pocket
+  // face: the same pixels on about a third fewer elements. Reduced motion keeps the full card (it shows the sparks)
+  const lite = touchOnly() && !reducedMotion();
   const renderPocket = (c: CardInfo | undefined, i: number, live: boolean) => {
     if (!c) return <li key={`empty-${i}`} className="bk-pocket bk-pocket--empty" aria-hidden="true" />;
     const entry = owned[c.key];
@@ -243,6 +273,7 @@ const Binder = ({
           setTotal={cards.length}
           hint={c.hint}
           marks={entry?.marks}
+          lite={lite}
           onOpen={entry ? (from) => openRef.current(c, from) : undefined}
         />
         {entry && slab === c.key && <SlabFrame />}
@@ -257,7 +288,7 @@ const Binder = ({
   const pageEls = useMemo(
     () =>
       Array.from({ length: pages }, (_, p) => {
-        const live = p >= (mounted - 1) * step && p < (mounted + 2) * step;
+        const live = warm ? p >= (mounted - 1) * step && p < (mounted + 2) * step : p >= mounted * step && p < (mounted + 1) * step;
         // owner: "collections gets slow the more cards u have": a page far from the open one is one empty box at the
         // page's size (the track, snap points and counter are unchanged), never its pockets. 7,000 cards were ~18,500
         // nodes re-laid out on every keystroke; now only the pages a swipe can reach carry pockets (ghosts or cards)
@@ -284,7 +315,7 @@ const Binder = ({
       }),
     // renderPocket reads owned / display / fresh / cards from this render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, mounted, step, per, spread, filtered, owned, display, fresh, cards.length, slab, pennants],
+    [pages, mounted, warm, step, per, spread, filtered, owned, display, fresh, cards.length, slab, pennants],
   );
 
   return (
