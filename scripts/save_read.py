@@ -517,8 +517,45 @@ def careers_value(save: Save) -> dict:
             e["left"] = left
         if not playing and raw["sta_s"]["games"] > 0:
             e["last_games"] = int(raw["sta_s"]["games"])
+        num = jersey_number(raw)
+        if num is not None:
+            e["number"] = num
         out[rv_key(r)] = e
     return dict(sorted(out.items()))
+
+
+def jersey_number(raw: dict) -> int | None:
+    """The jersey number the game printed on him (`number`, a string: "17"), 0-99; None when it has none."""
+    s = str(raw.get("number") or "").strip()
+    return int(s) if s.isdigit() and 0 <= int(s) <= 99 else None
+
+
+def older_numbers(save: Save, have: set) -> dict:
+    """Numbers for players the newest save no longer holds (the game drops long-retired players from its pool): read
+    from each earlier save (the slot with the highest year of each pulled day), the latest save that had him winning."""
+    out: dict = {}
+    days = sorted(d for d in SAVES.glob("*/nfl/Documents") if d.is_dir())
+    for docs in days:
+        best = None
+        for f in sorted(docs.glob("rb_nfl_savedata_[0-9]*.json")):
+            try:
+                y = json.loads(f.read_text())["settings"]["year"]
+            except (ValueError, KeyError):
+                continue
+            if best is None or y > best[0]:
+                best = (y, f)
+        if best is None or best[1].resolve() == save.path.resolve():
+            continue
+        try:
+            old = Save(best[1])
+        except (ValueError, KeyError):
+            continue
+        pairs, _, _ = match(old, rv_players())
+        for r, p in pairs:
+            n = jersey_number(p["raw"])
+            if n is not None and rv_key(r) not in have:
+                out[rv_key(r)] = n
+    return out
 
 
 def merge_careers(old: dict, new: dict) -> dict:
@@ -539,10 +576,14 @@ def build_careers(save: Save, date: str) -> dict:
     # the game drops long-retired players from its pool: keep every clock an earlier save gave, this save's win
     old = ROOT / "data" / "y80" / "save_careers.json"
     value = merge_careers(json.loads(old.read_text()).get("players", {}) if old.exists() else {}, careers_value(save))
+    # a player the newest save no longer holds keeps the number an earlier save printed on him
+    for k, n in older_numbers(save, {k for k, e in value.items() if "number" in e}).items():
+        if k in value:
+            value[k]["number"] = n
     m["mutations"].append({
         "lane": "stats", "op": "save.careers", "target": f"Y{save.year}", "value": dict(sorted(value.items())),
         "source": save_source(save), "reason": "Career clocks (age, retirement delays, the coach's last transaction, last "
-        "club, final-season games) read from the game's save, for the career stints",
+        "club, final-season games, jersey number) read from the game's save, for the career stints",
         "trigger": "Owner: \"give me a complete timeline that works and we can be sure is 100% correct based on real data\""})
     return m
 

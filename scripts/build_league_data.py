@@ -374,6 +374,11 @@ def write_player_extras():
     # the club he is best known at (best[n]) leads, so it numbers him; the rest hang the same number
     out["retiredBy"] = {n: sorted([c for c in (club(t) for t in ts) if c], key=lambda c: c != best.get(n))
                         for n, ts in sorted(RETIRED_BY.items())}
+    # the jersey number the game printed on each player (save.careers `number`), for the figures: "POS:Name" -> 0-99
+    careers = SRC / "save_careers.json"
+    out["jerseyNumbers"] = dict(sorted(
+        (k, e["number"]) for k, e in (json.loads(careers.read_text()).get("players", {}) if careers.exists() else {}).items()
+        if isinstance(e.get("number"), int)))
     PLAYER_EXTRAS_OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False))
     print(f"wrote {PLAYER_EXTRAS_OUT.relative_to(ROOT)}: real-NFL splits for {len(out['realNflCareer'])} players")
 
