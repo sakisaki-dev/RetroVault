@@ -1,0 +1,204 @@
+/* The Timeline page, rebuilt like the NFL edition's News page (TimelineNewsPage.tsx): the rules NewsTab's espn.css has and
+   newsFeed.css (the Season Story's port) does not: the Wire strip, club chips, the Trending strip, the filters row, the
+   centred masthead, headline-first phone layout, the sticky sidebar under the tab bar. Scoped to .en. */
+/* The Wire: the newest headlines in one scrolling row */
+.en-wire { display: flex; align-items: stretch; gap: 10px; min-width: 0; border: 1px solid var(--ss-line); border-radius: 8px; background: var(--ss-panel); overflow: hidden; }
+.en-wire__h { flex: none; display: flex; align-items: center; padding: 0 12px; background: var(--ss-flag); color: #fff; font-family: var(--font-pixel); font-size: 10px; text-transform: uppercase; }
+.en-wire__list { display: flex; gap: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.en-wire__list li { flex: none; max-width: 340px; border-right: 1px solid var(--ss-line); }
+.en-wire__list button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 40px; padding: 6px 14px; text-align: left; font-size: 12.5px; color: var(--ss-chalk); }
+.en-wire__list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en-wire__list button:hover span { color: var(--ss-gold); }
+.en-wire__list time { flex: none; font-size: 10px; color: var(--ss-muted); }
+.en-teams { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: none; }
+.en-team { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 6px; border: 1px solid var(--ss-line); border-radius: 8px; background: var(--ss-panel); font-size: 11px; font-weight: 600; color: var(--ss-muted); }
+.en-team[aria-pressed='true'] { border-color: var(--ss-gold); background: color-mix(in srgb, var(--ss-gold) 14%, var(--ss-panel)); color: var(--ss-chalk); }
+.en-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 16px; text-align: center; color: var(--ss-muted); }
+.en-state--error { border: 1px dashed var(--ss-line); border-radius: 12px; }
+.en-state__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (hover: hover) {
+  .en-card:hover::before { width: 56px; }
+}
+/* chips: a pressed chip slides its fill in from the left */
+@media (hover: hover) {
+  .en-team:hover { translate: 0 var(--hv-lift); border-color: color-mix(in srgb, var(--tc, #fff) 70%, transparent); }
+}
+/* filtered view re-rises */
+.ss-front { animation: en-front-in var(--mo-dur, 240ms) var(--ease-out) backwards; }
+@keyframes en-front-in { from { opacity: 0; translate: 0 12px; } }
+/* The Wire: club stripe */
+/* trending players */
+.en-trend { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.en-trend__h { flex: none; margin: 0; font-family: var(--font-pixel); font-size: 10px; text-transform: uppercase; color: var(--ss-gold); writing-mode: horizontal-tb; }
+.en-trend__list { display: flex; gap: 8px; margin: 0; padding: 2px 2px 6px; list-style: none; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.en-trend__list > li { flex: none; }
+.en-trend__btn {
+  display: grid; grid-template-columns: 40px auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; justify-items: start;
+  min-height: 48px; padding: 4px 12px 4px 4px; border-radius: 12px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--tc) 45%, var(--ss-line)); border-left: 3px solid var(--tc);
+  background: color-mix(in srgb, var(--tc) 14%, var(--ss-panel));
+  transition: translate var(--hv-dur) var(--ease-out), scale var(--hv-dur) var(--ease-out), border-color var(--hv-dur) var(--ease-out);
+}
+.en-trend__btn:active { scale: var(--hv-press); }
+@media (hover: hover) {
+  .en-trend__btn:hover { translate: 0 var(--hv-lift); border-color: var(--tc); }
+}
+.en-trend__btn[aria-pressed='true'] { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 42%, var(--ss-panel)); box-shadow: 0 0 0 2px var(--tc); }
+.en-trend__list:has([aria-pressed='true']) .en-trend__btn:not([aria-pressed='true']) { opacity: 0.55; }
+.en-trend__sprite { position: relative; grid-row: 1 / 3; display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--tc) 30%, #0b1122); }
+.en-trend__name { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.1; text-transform: uppercase; color: var(--ink, var(--ss-chalk)); white-space: nowrap; }
+/* a player with no sprite (or one still on its way) shows his club's logo, never the empty pixel head */
+.en-trend__sprite > .en-trend__logo { position: absolute; inset: 0; margin: auto; }
+.en-trend__sprite .sprite-ph { display: none; }
+.en-trend__sprite:has(.game-sprite img) > .en-trend__logo { display: none; }
+/* the rail's right edge fades so a cut-off chip reads as scrollable */
+.en-trend__list { padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+/* typography and spacing */
+.en .ss-item__dek, .en .ss-lead__dek { line-height: 1.5; }
+.en .ss-item__title { text-wrap: balance; }
+@media (max-width: 480px) {
+  .en { gap: 14px; }
+  .en .ss-item__dek { font-size: 13.5px; }
+  .en-trend__h { display: none; }
+  .en-wire__list li { max-width: 260px; }
+}
+/* the sidebar: top stories, video, players in the news and the league's clubs as ONE sticky column (desktop) */
+@media (min-width: 1024px) {
+  .en .ss-front {
+    grid-template-areas: 'lead lead side' 'more more side' 'hits hits side';
+    grid-template-rows: auto auto 1fr;
+  }
+  .en .ss-lead { align-self: start; }
+  .en .ss-side { display: block; grid-area: side; grid-row: 1 / -1; align-self: stretch; min-width: 0; padding-left: 20px; border-left: 1px solid var(--ss-line); }
+  .en .ss-side__in {
+    /* below the site header AND the sticky News tab bar (about 56px), so its header never slides under them */
+    position: sticky; top: calc(var(--site-header-h, 56px) + var(--en-tabs-h, 58px) + 14px);
+    display: flex; flex-direction: column; gap: 22px;
+    max-height: calc(100vh - var(--site-header-h, 56px) - var(--en-tabs-h, 58px) - 28px); overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--ss-line) transparent; padding-right: 4px;
+  }
+  .en .ss-side .ss-top, .en .ss-side .ss-dyk { padding-left: 0; border-left: 0; grid-area: auto; grid-row: auto; align-self: auto; }
+  .en-side__mod { display: block; }
+}
+@media (hover: hover) {
+  .en-rank__btn:hover { translate: 0 var(--hv-lift); border-color: var(--tc); }
+}
+@media (hover: hover) {
+  .en-around__btn:hover { translate: 0 var(--hv-lift); }
+}
+/* section header: kicker, Barlow title, count and a rule in the section's colour; the big ones carry a faint turf motif */
+/* sidebar modules share one box: same padding, same header, same gap */
+/* every story is a card: club-colour tint, a stripe in its type's colour, tag in the same colour */
+/* quick hits as brief cards */
+/* a section's fold: its top 3 show, the rest open from this tag */
+.en-sec-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 7px 14px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--k, #ffd84a) 55%, transparent); background: color-mix(in srgb, var(--k, #ffd84a) 16%, transparent);
+  color: #fff; font: 700 12px/1 var(--font-display, 'Barlow Condensed', sans-serif); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+@media (hover: hover) {
+  .en-sec-more:hover { background: color-mix(in srgb, var(--k, #ffd84a) 28%, transparent); }
+}
+/* breathing room between a module or section header and the cards under it (owner: Top stories' header sat on its first story) */
+.en-mod > .en-rub { margin-bottom: 14px; padding-bottom: 10px; }
+/* phone: headlines are long, so give them room before the clamp cuts them, and keep the dek short */
+@media (max-width: 640px) {
+  .en-cards .ss-item__title { font-size: 19px; -webkit-line-clamp: 5; }
+  .en-cards .ss-item__dek { -webkit-line-clamp: 2; }
+}
+/* The Wire's place while the feed loads (its height: one row, 42 px) */
+.en-wire-ghost { min-height: 42px; border-radius: 12px; background: var(--ss-panel); opacity: 0.5; }
+.en { min-height: 100svh; align-content: start; }
+/* News heads and section pills: centred, the pills share the row (owner: "news heads show off center") */
+.en .ss-mast { flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 10px; padding-bottom: 14px; }
+.en .ss-mast__text { flex: none; width: 100%; display: grid; justify-items: center; gap: 2px; }
+.en .ss-mast__tagline { margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; }
+.en .ss-seasons { display: flex; flex-wrap: nowrap; width: 100%; max-width: 620px; margin-inline: auto; gap: 6px; }
+.en .ss-seasons .ss-season { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+.en .en-rub { text-align: center; }
+.en .en-rub__kicker, .en .en-rub__title { justify-content: center; }
+.en .en-rub--big, .en .en-rub { padding-inline: 4px; }
+/* one fixed-track column that never grows past the page: a child's max-content (the Wire, the club chips) cannot widen it */
+.en { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 100%; box-sizing: border-box; }
+.en > * { min-width: 0; max-width: 100%; }
+.en .ss-front { width: 100%; }
+/* a single subtle divider under the masthead (was a 3px double chalk rule) */
+.en .ss-mast { border-bottom: 1px solid var(--ss-line); }
+/* the club chips scroll inside their own box, with a fade on both edges */
+.en-teams { width: 100%; box-sizing: border-box; padding: 2px 14px; scroll-padding-inline: 14px; overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); }
+.en-wire { width: 100%; box-sizing: border-box; }
+/* blocks that take the main column's place (injury report, clips, the empty state) */
+.en .en-main { grid-area: lead; min-width: 0; }
+.en-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; text-align: center; border: 1px dashed var(--ss-line); border-radius: 14px; color: var(--ss-muted); }
+.en-empty__t { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: var(--ss-chalk); }
+/* every rail and section header: 14px between its underline and what follows (the header's own margin; FillGrid sets inline margins on lists) */
+.en .en-rub { margin-bottom: 14px; }
+.en-mod, .en-section { gap: 0; }
+.en-mod > :not(.en-rub) + *, .en-section > :not(.en-rub) + * { margin-top: 12px; }
+/* UX audit 5.6: headline first. The team and player chips sit under Top stories (above the lead on desktop), the lead
+   is a title over a ~160 px art on a phone, and the Wire follows the front page. */
+.en-filters { grid-area: filt; display: grid; gap: 10px; min-width: 0; }
+.en .ss-front { grid-template-areas: 'lead' 'top' 'filt' 'dyk' 'more' 'hits'; }
+@media (min-width: 1024px) {
+  .en .ss-front { grid-template-areas: 'filt filt side' 'lead lead side' 'more more side' 'hits hits side'; grid-template-rows: auto auto auto 1fr; }
+  .en .ss-front--solo { grid-template-areas: 'filt filt filt' 'lead lead lead' 'more more more' 'hits hits hits'; }
+}
+@media (max-width: 1023px) {
+  .en > .ss-front { order: 1; }
+  .en > .en-credit-line { order: 3; }
+}
+@media (max-width: 639px) {
+  .en.container { padding-top: 10px; }
+  .en .ss-mast { gap: 4px; padding-bottom: 8px; }
+  .en .ss-mast__kicker { display: none; }
+  .en .ss-mast__title { font-size: 30px; line-height: 1; }
+  .en .ss-lead__text { display: contents; }
+  .en .ss-lead__text > * { margin-inline: 16px; }
+  .en .ss-lead__text > .ss-kind--lead, .en .ss-lead__text > .en-breaking { order: -4; margin-top: 14px; }
+  .en .ss-lead__text > .ss-lead__title { order: -3; margin-top: 6px; margin-bottom: 12px; }
+  .en .ss-lead__art { order: -2; }
+  .en .ss-lead__text > .ss-lead__dek { margin-top: 12px; }
+  .en .ss-lead__text > .ss-byline { margin-bottom: 14px; margin-top: 10px; }
+  .en .ss-lead__text > .nz-banners { margin-top: 10px; }
+  .en .ss-lead__art:has(.ss-lead__scene) { min-height: 160px; }
+  .en .ss-lead__art .ss-lead__scene { height: 100%; min-height: 0; }
+  .en .ss-lead__big b { font-size: 44px; }
+  .en .ss-lead__art { padding: 10px 14px; }
+  .en .ss-lead__art .nz-hero-art { --nz-logo: 84px; }
+}
+/* the Wire as a ticker: it runs on its own, pauses under a finger or the mouse; with reduced motion it stays a scroller */
+.en-wire__list { mask-image: linear-gradient(90deg, #000 92%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .en-wire__h { position: relative; z-index: 1; }
+  .en-wire .en-wire__list { flex: none; width: max-content; overflow: visible; mask-image: none; animation: en-tick 70s linear infinite; }
+  .en-wire:hover .en-wire__list, .en-wire:active .en-wire__list, .en-wire:focus-within .en-wire__list { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .en-wire__dup { display: none; }
+}
+@keyframes en-tick { to { transform: translateX(-50%); } }
+/* Direction for a section change (useSlideDir) */
+.ss-front[data-view-dir='1'] { animation: rv-view-from-r var(--dur-view, 220ms) var(--ease-out) backwards; }
+.ss-front[data-view-dir='-1'] { animation: rv-view-from-l var(--dur-view, 220ms) var(--ease-out) backwards; }
+/* a wire item that names no player is plain text, not a button */
+.en-wire__list .en-wire__plain { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 14px; font-size: 12.5px; color: var(--ss-chalk); }
+.en-wire__list .en-wire__plain > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the Season Rewind rings sit centred like the News page's rings, not hugging the left edge */
+.en .rw-rings__list { justify-content: center; gap: 18px; }
+/* a season's tagline is long: two lines on a phone */
+@media (max-width: 639px) {
+  .en .ss-mast__tagline { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
+}
+
+/* History pane: the four headline figures as even tiles, and the era track in a panel */
+.tl-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+@media (min-width: 768px) { .tl-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tl-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--ss-line); border-radius: 14px; background: color-mix(in srgb, var(--ss-panel) 80%, transparent); }
+.tl-tile dt { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ss-muted); }
+.tl-tile dd { margin: 0; }
+.tl-tile__v { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--ss-chalk); }
+.tl-tile__s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ss-muted); }
+.tl-card { min-width: 0; padding: 14px; border: 1px solid var(--ss-line); border-radius: 16px; background: color-mix(in srgb, var(--ss-panel) 70%, transparent); }
+.tl-history { text-align: left; }
+.tl-history > * { min-width: 0; }

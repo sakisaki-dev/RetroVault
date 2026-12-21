@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 
 /*
@@ -169,4 +169,22 @@ export const installPressFeedback = () => {
   window.addEventListener('blur', () => release(false));
   // iOS only applies :active (and fires pointer events promptly) when a touch listener exists
   document.addEventListener('touchstart', () => undefined, { passive: true });
+};
+
+/**
+ * A short cross-fade when a list's contents change (a filter, another season): put the returned ref on the container and
+ * pass what decides its contents as `key`. The first render and reduced motion do nothing; it only animates opacity, so
+ * rows never move. (Same helper as the NFL edition's.)
+ */
+export const useSwapFade = <T extends HTMLElement>(key: unknown) => {
+  const ref = useRef<T | null>(null);
+  const prev = useRef(key);
+  useLayoutEffect(() => {
+    if (Object.is(prev.current, key)) return;
+    prev.current = key;
+    const el = ref.current;
+    if (!el || reducedMotion() || typeof el.animate !== 'function') return;
+    el.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: dur.base + 60, easing: ease.out });
+  }, [key]);
+  return ref;
 };
