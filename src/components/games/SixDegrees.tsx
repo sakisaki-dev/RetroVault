@@ -413,7 +413,7 @@ const SixDegrees = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: M
           {solution && (
             <>
               <div className="sd-result-k px sd-sol-k">
-                {status === 'won' && chain.length - 1 === puzzle.shortest ? 'You found a shortest chain. Another one:' : `A shortest chain · ${puzzle.shortest} links`}
+                {status === 'won' && chain.length - 1 === puzzle.shortest ? solution.every((k, i) => k === chain[i]) ? `That was the shortest chain · ${puzzle.shortest} links` : 'You found a shortest chain. Another one:' : `A shortest chain · ${puzzle.shortest} links`}
               </div>
               <ol className="sd-sol">
                 {solution.map((key, i) => {

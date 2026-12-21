@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { MpTurn } from './passPlay/types';
 import InLeague from '@/components/InLeague';
 import { usePlayerSearch } from '@/utils/usePlayerSearch';
+import { pushOverlay } from '@/utils/overlayHistory';
 import { normalizeName, usePlayerExtras } from '@/utils/playerExtras';
 import type { Player } from '@/types/player';
 import { isHallOfFamer } from '@/config/stats';
@@ -278,6 +279,10 @@ const ScoutSheet = ({
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), [row.id, col.id, focusTick, refocus]);
   const results = search.rows as GamePlayer[];
   useEffect(() => setHi(0), [q]);
+  // Back (the edge swipe, Android Back) closes the sheet instead of leaving the game (UX audit ARCADE-13)
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (docked ? undefined : pushOverlay(() => closeRef.current())), [docked]);
   // Escape closes from anywhere in the sheet (the docked desktop panel stays)
   useEffect(() => {
     if (docked) return;
