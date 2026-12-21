@@ -48,6 +48,9 @@ import { rivalryFilesOf } from '@/utils/rivalryFiles';
 import CareerArcScene, { arcFor, type CareerArcData } from './scenes/CareerArcScene';
 import RivalryNightScene, { type RivalryNightData } from './scenes/RivalryNightScene';
 import RingSweepScene, { type RingClub } from './scenes/RingSweepScene';
+import { MilestoneScene, OldVsNewScene, TwoMinuteScene } from './scenes/RealScenes';
+import { milestoneScenes, oldNewScenes, twoMinScenes, type MilestoneData, type OldNewData, type TwoMinData } from './scenes/realSceneData';
+import { useSchedule } from '@/utils/schedule';
 import './screensaver.css';
 
 /*
@@ -78,6 +81,9 @@ type Scene =
   | { kind: 'rivalry'; data: RivalryNightData }
   | { kind: 'careerarc'; data: CareerArcData }
   | { kind: 'ringsweep'; all: RingClub[]; picks: string[] }
+  | { kind: 'twominute'; data: TwoMinData }
+  | { kind: 'milestone'; data: MilestoneData }
+  | { kind: 'oldnew'; data: OldNewData }
   | { kind: 'hofclass'; label: string; members: Player[] }
   | { kind: 'take'; take: WidgetTake; players: Player[] }
   | { kind: 'dynasty'; era: EraLite; players: Player[] }
@@ -706,9 +712,11 @@ export const ClubTag = ({ team, label }: { team: string; label?: string }) => {
 };
 
 /** The stadium behind a scene: the game's stands, crowd and turf painted to the club, its logo at midfield, its pennants */
-export const Stadium = ({ club, roll, children, className }: { club: string; roll: number; children?: ReactNode; className?: string }) => {
+/** The faded team name across the sky is off unless a scene asks for it (`word`): nearly every scene puts its title
+ *  card top centre, where the name ran out from behind it in pieces ("CH… BEARS") */
+export const Stadium = ({ club, roll, children, className, look: lookSet, word = false }: { club: string; roll: number; children?: ReactNode; className?: string; look?: Look; word?: boolean }) => {
   const live = useLiveSeason();
-  const look = lookFor(club, roll, live);
+  const look = lookSet ?? lookFor(club, roll, live);
   const art = useFieldArt(club, look === 'day' || look === 'dusk' ? 'day' : look === 'snow' ? 'snow' : 'night');
   const t = findNFLTeam(club);
   const style = {
@@ -720,9 +728,11 @@ export const Stadium = ({ club, roll, children, className }: { club: string; rol
   return (
     <div className={`sv-stadium sv-stadium--${look} ${art.turf ? 'sv-stadium--art' : ''} ${className ?? ''}`} style={style}>
       <span className="sv-stadium__sky" aria-hidden="true" />
-      <span className="sv-stadium__word" aria-hidden="true">
-        {t?.fullName ?? club}
-      </span>
+      {word && (
+        <span className="sv-stadium__word" aria-hidden="true">
+          {t?.fullName ?? club}
+        </span>
+      )}
       <span className="sv-stadium__lights" aria-hidden="true" />
       <span className="sv-stadium__roof" aria-hidden="true" />
       {look !== 'dome' && <span className={`sv-stadium__rim sv-stadium__rim--${rimFor(club)}`} aria-hidden="true" />}
@@ -1914,8 +1924,33 @@ const PaScene = ({ np, club }: { np: NowPlaying; club: string }) => {
  * scoreboard, standing on two steel legs at the bottom edge and cut off by the right edge: the cover on the replay
  * panel, HOME the song, AWAY the artist, the time into the track on the game clock, in muted stadium colours
  */
-const NowPlayingCard = ({ np }: { np: NowPlaying }) => {
+const NowPlayingCard = ({ np, scene }: { np: NowPlaying; scene: number }) => {
   const [, tick] = useState(0);
+  // the tower lowers out of sight in a scene that has something under it, and rises again in the next one that's clear
+  const ref = useRef<HTMLDivElement>(null);
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    let lowered = false;
+    const check = () => {
+      const el = ref.current;
+      if (!el) return;
+      // the tower's own box, wherever its lowering transition has got to
+      const cs = getComputedStyle(el);
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = window.innerWidth - parseFloat(cs.right) - w;
+      const top = window.innerHeight - parseFloat(cs.bottom) - h;
+      const under = sceneUnder(new DOMRect(left, top, w, h));
+      if (under) lowered = true;
+      setDown(lowered);
+    };
+    const first = window.setTimeout(check, 1400);
+    const iv = window.setInterval(check, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(iv);
+    };
+  }, [scene]);
   useEffect(() => {
     if (!np.playing) return;
     const t = window.setInterval(() => tick((n) => n + 1), 1000);
@@ -1926,7 +1961,7 @@ const NowPlayingCard = ({ np }: { np: NowPlaying }) => {
   const from = np.duration ? Math.min(1, np.progress / np.duration) : 0;
   const rest = Math.max(0, np.duration - np.progress);
   return (
-    <div className={np.playing ? 'sv-tower' : 'sv-tower sv-tower--paused'}>
+    <div ref={ref} className={`sv-tower${np.playing ? '' : ' sv-tower--paused'}${down ? ' sv-tower--down' : ''}`}>
       <span className="sv-tower__lamps" aria-hidden="true">
         <i />
         <i />
@@ -1974,6 +2009,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
   const records = useClubRecords();
   const feed = useWidgetFeed();
   const careerFile = useCareerSeasons();
+  const schedule = useSchedule();
   const extras = usePlayerExtras();
   const extrasIn = Object.keys(extras.stints).length > 0;
   const marketHist = useMarket();
@@ -1996,7 +2032,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
     const t = window.setTimeout(() => setWaited(true), 4_000);
     return () => window.clearTimeout(t);
   }, []);
-  const ready = players.length > 0 && ((feed !== undefined && !contentLoading && hof !== undefined && !!records && poolLoaded && !!marketHist && live !== undefined && careerFile !== undefined && extrasIn) || waited);
+  const ready = players.length > 0 && ((feed !== undefined && !contentLoading && hof !== undefined && !!records && poolLoaded && !!marketHist && live !== undefined && careerFile !== undefined && schedule !== null && extrasIn) || waited);
   const deal = useMemo<Deal | null>(() => {
     if (!ready) return null;
     const spot = shuffle(players.slice(0, 80)).map((p): Scene => ({ kind: 'spotlight', player: p, roll: Math.random() }));
@@ -2176,8 +2212,12 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
     const stunts = shuffle([...stints.keys()]).map((club): Scene => ({ kind: 'stunt', club }));
     // the PA comes round a few times a run while Spotify is connected (skipped when nothing is playing)
     const pas: Scene[] = spotifyOn ? [{ kind: 'pa' }, { kind: 'pa' }, { kind: 'pa' }] : [];
-    const decks = [spot, pas, flyovers, cardScenes, duels, rewinds, dyks, lineups, trophies, champs, coachDeck, stunts, hofScenes, takeScenes, recs, rising, papers, chases, rivals, arcs, ringSweeps, market, classes, dynasties, gauntlet, farewell, rafters].filter((d) => d.length);
-    // dev only: ?saverScene=careerarc|rivalry|ringsweep plays just that scene kind (several runs of it)
+    // real-data scenes (scenes/realSceneData.ts): one-score finishes, a round career mark within reach, a retired legend against an active player
+    const twoMin = twoMinScenes(schedule).map((data): Scene => ({ kind: 'twominute', data }));
+    const milestones = milestoneScenes(players).map((data): Scene => ({ kind: 'milestone', data }));
+    const oldNew = oldNewScenes(players, careerFile ?? null).map((data): Scene => ({ kind: 'oldnew', data }));
+    const decks = [spot, pas, flyovers, cardScenes, duels, rewinds, dyks, lineups, trophies, champs, coachDeck, stunts, hofScenes, takeScenes, recs, rising, papers, chases, rivals, arcs, ringSweeps, twoMin, milestones, oldNew, market, classes, dynasties, gauntlet, farewell, rafters].filter((d) => d.length);
+    // dev only: ?saverScene=careerarc|rivalry|ringsweep plays just that scene kind (several runs of it); also twominute|milestone|oldnew
     const only = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('saverScene') : null;
     const mine = only ? decks.flat().filter((x) => x.kind === only) : [];
     if (mine.length) return { decks: [], fixed: Array.from({ length: 12 }, (_, i) => mine[i % mine.length]) };
@@ -2205,7 +2245,10 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
   const sleepMin = useSaverSleep();
   const night = useSaverNight();
   const [resting, setResting] = useState(() => night && isNightRest());
-  const nowPlaying = useNowPlaying(!resting);
+  const liveNp = useNowPlaying(!resting);
+  // dev only: ?saverNp shows a made-up song on the tower, to check what it covers in each scene
+  const [fakeNp] = useState<NowPlaying | null>(() => (import.meta.env.DEV && new URLSearchParams(location.search).has('saverNp') ? { title: 'Paper Planes', artist: 'M.I.A.', album: 'Kala', art: null, url: null, playing: true, progress: 60000, duration: 204000, at: Date.now() } : null));
+  const nowPlaying = liveNp ?? fakeNp;
   const onPa = scenes[idx]?.kind === 'pa';
   const paIdle = onPa && !nowPlaying;
   // a 3 s fade to black, then nothing is drawn at all
@@ -2371,6 +2414,12 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
         return <CareerArcScene data={s.data} ovr={ovrMap.get(playerKey(s.data.player)) ?? null} sprites={sprites} />;
       case 'ringsweep':
         return <RingSweepScene all={s.all} picks={s.picks} sprites={sprites} />;
+      case 'twominute':
+        return <TwoMinuteScene data={s.data} />;
+      case 'milestone':
+        return <MilestoneScene data={s.data} sprites={sprites} />;
+      case 'oldnew':
+        return <OldVsNewScene data={s.data} sprites={sprites} />;
       case 'hofclass':
         return <HofClassScene label={s.label} members={s.members} sprites={sprites} />;
       case 'take':
@@ -2424,7 +2473,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
       <div className="sv-chrome" aria-hidden="true" hidden={asleep}>
         <Brand scene={idx} />
         <Corner onWeather={setWeather} scene={idx} />
-        {nowPlaying && !onPa && <NowPlayingCard np={nowPlaying} />}
+        {nowPlaying && !onPa && <NowPlayingCard np={nowPlaying} scene={idx} />}
         <span key={idx} className="sv-progress" style={{ '--sv-dur': `${SCENE_MS}ms` } as CSSProperties} />
       </div>
       <p className={hint ? 'sv-hint' : 'sv-hint sv-hint--gone'}>Move the mouse or press any key to return</p>

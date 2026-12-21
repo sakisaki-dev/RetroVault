@@ -1,20 +1,25 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { awardPack } from '@/utils/collection';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { MpTurn } from './passPlay/types';
 import InLeague from '@/components/InLeague';
 import PlayerSearchSelect from '@/components/PlayerSearchSelect';
 import type { Player } from '@/types/player';
 import { findNFLTeam, type NFLTeam } from '@/utils/nflTeams';
 import { cn } from '@/lib/utils';
 import { playerSkillGrades } from '@/config/skillGrades';
+import { CardName } from './cardLink';
+import { teamLook } from './rosterKit';
 import GameBanner from './GameBanner';
 import { ArcadeButton, Confetti, CountUp, Lamp, TeamLogo } from './ArcadeUI';
 import HowToStrip from './HowToStrip';
+import { useFieldArt } from '@/components/teamlab/fieldArt';
+import './passPlay/podiumStage.css';
 import { getTeamTextColor } from '@/utils/teamColors';
 import './guessTheLegend.css';
 import { bannerTeamOf } from '@/utils/playerExtras';
 import {
   MYSTERY_STYLE,
   STAT_KEYS,
+  awardPack,
   fmt,
   getRateScoutLine,
   getStatLine,
@@ -23,13 +28,16 @@ import {
   leagueScore,
   loadGameStat,
   playerKey,
+  rand,
   randomItem,
   saveGameStat,
   teamStyle,
   teamVars,
+  withSeed,
   type GamePlayer,
   useRatingTag
 } from './gameUtils';
+import { displayName } from '@/utils/displayName';
 
 /** A player's club colour, lifted to read on the dark arcade. */
 const teamInk = (p: Player) => getTeamTextColor(bannerTeamOf(p)) ?? 'var(--chalk)';
@@ -209,7 +217,7 @@ const makeDealer = (pool: Player[]) => {
   const recent: string[] = [];
   return (): Player => {
     if (!bag.length) {
-      bag = [...positions].sort(() => Math.random() - 0.5);
+      bag = [...positions].sort(() => rand() - 0.5);
       if (bag.length > 1 && bag[0] === lastPos) bag.push(bag.shift()!);
     }
     const pos = bag.shift()!;
@@ -223,7 +231,7 @@ const makeDealer = (pool: Player[]) => {
   };
 };
 
-const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<string, number> }) => {
+const GuessTheLegend = ({ players, ovrMap, mp }: { players: Player[]; ovrMap: Map<string, number>; mp?: MpTurn }) => {
   const tag = useRatingTag();
   // Prefer established players so puzzles are fair; fall back to everyone in small leagues.
   const pool = useMemo(() => {
@@ -236,7 +244,8 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
     if (!dealer.current || dealer.current.pool !== pool) dealer.current = { pool, next: makeDealer(pool) };
     return dealer.current.next();
   };
-  const [answer, setAnswer] = useState<Player>(() => deal());
+  // Pass-and-play: one legend a turn, dealt under the round's seed so everyone gets the same one
+  const [answer, setAnswer] = useState<Player>(() => withSeed(mp && `${mp.seed}:legend`, deal));
   const [guesses, setGuesses] = useState<Player[]>([]);
   const [selection, setSelection] = useState('');
   const [streak, setStreak] = useState(() => loadGameStat('legend:streak'));
@@ -251,6 +260,10 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
   const failed = !solved && guesses.length >= MAX_GUESSES;
   const finished = solved || failed;
   const revealed = finished ? clues.length : Math.min(guesses.length + 1, clues.length);
+  const mpEnd = mp?.end;
+  useEffect(() => {
+    if (mpEnd && finished) mpEnd(solved ? pointsFor(guesses.length) : 0);
+  }, [mpEnd, finished, solved, guesses.length]);
 
   const submitGuess = useCallback(
     (key: string) => {
@@ -305,14 +318,14 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
     const gTeam = findNFLTeam(bannerTeamOf(g));
     const aTeam = findNFLTeam(bannerTeamOf(answer));
     return (
-      <li key={playerKey(g)} className={cn('gl-row', correct && 'solved', latest && 'latest')}>
+      <li key={playerKey(g)} className={cn('gl-row', correct && 'solved', latest && 'latest')} style={teamVars(teamStyle(bannerTeamOf(g)))}>
         <div className="gl-row-name">
           <span aria-hidden="true" className={cn('gl-row-mark', correct ? 'turf' : 'flag')}>
             {correct ? '✓' : '✗'}
           </span>
           <TeamLogo team={gTeam} className="gl-row-logo" />
           <span className="gl-row-nm" style={{ color: teamInk(g) }}>
-            {g.name}
+            {displayName(g.name)}
           </span>
           <InLeague player={g} label={false} />
         </div>
@@ -330,36 +343,26 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
   return (
     <div className="gl">
       <Confetti fire={confetti} />
-      <HowToStrip
-        id="legend"
-        steps={[
-          <>A mystery player hides behind the card. Clue 1 is open.</>,
-          <>Search a name and press Guess. Every miss unlocks the next clue and the prize drops by a point.</>,
-          <>Name him early: 5 points on clue 1, nothing if every clue was needed.</>,
-        ]}
-      />
 
       <div className="gl-grid">
         <section className="gl-stage" aria-label="Mystery player">
-          <div className="gl-stats">
-            <Lamp label="Score" value={score} />
-            <Lamp label="Streak" value={streak} flicker={streak > 0 && !finished} />
-            <Lamp label="Best" value={best} />
-          </div>
-
-          {finished ? (
-            <div className="gl-revealed" key={`r-${playerKey(answer)}`}>
-              <GameBanner player={answer as GamePlayer} ovr={ovrOf(answer)} reveal className="flip-y" />
+          {!mp && (
+            <div className="gl-stats">
+              <Lamp label="Score" value={score} />
+              <Lamp label="Streak" value={streak} flicker={streak > 0 && !finished} />
+              <Lamp label="Best" value={best} />
             </div>
-          ) : (
-            <MysteryCard
-              key={`m-${playerKey(answer)}`}
-              answer={answer}
-              revealed={revealed}
-              ovr={ovrOf(answer)}
-              shake={misses}
-            />
           )}
+
+          <StageFloor club={revealed >= TEAM_CLUE || finished ? bannerTeamOf(answer) : ''}>
+            {finished ? (
+              <div className="gl-revealed" key={`r-${playerKey(answer)}`}>
+                <GameBanner player={answer as GamePlayer} ovr={ovrOf(answer)} reveal className="flip-y" />
+              </div>
+            ) : (
+              <MysteryCard key={`m-${playerKey(answer)}`} answer={answer} revealed={revealed} ovr={ovrOf(answer)} shake={misses} />
+            )}
+          </StageFloor>
 
           <ol className="gl-meter" aria-label={`Clue ${revealed} of ${clues.length} open`}>
             {clues.map((c, i) => (
@@ -387,7 +390,7 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
               </div>
               <div className="gl-guess-row">
                 <div className="gl-guess-pick">
-                  <PlayerSearchSelect players={players} value={selection} onValueChange={setSelection} placeholder="Who is it?" ariaLabel="Your guess" />
+                  <PlayerSearchSelect players={players} value={selection} onValueChange={setSelection} placeholder="Who is it?" ariaLabel="Your guess" openBelow />
                 </div>
                 <ArcadeButton tone="go" disabled={!selection} onClick={() => submitGuess(selection)}>
                   Guess
@@ -401,9 +404,11 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
                   <ol className="gl-rows">{guessRow(lastGuess, true)}</ol>
                 </div>
               )}
-              <button type="button" className="gl-skip" onClick={newPuzzle}>
-                Skip this legend
-              </button>
+              {!mp && (
+                <button type="button" className="gl-skip" onClick={newPuzzle}>
+                  Skip this legend
+                </button>
+              )}
             </div>
           ) : (
             <div className={cn('gl-result', solved && points > 0 ? 'good' : 'bad')} role="status">
@@ -422,18 +427,34 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
               </div>
               <div className="gl-result-name">
                 {solved ? 'It is ' : 'It was '}
-                <b style={{ color: answerInk }}>{answer.name}</b> <InLeague player={answer} />
+                <CardName player={answer} style={teamLook(answer).vars} /> <InLeague player={answer} />
               </div>
-              <div className="gl-result-streak px">
-                {points > 0 ? `Streak ${streak}${streak > 0 && streak === best ? ' · best ever' : ''}` : 'Streak reset'}
-              </div>
-              <ArcadeButton tone="go" wide onClick={newPuzzle} autoFocus>
-                Next legend
-              </ArcadeButton>
+              {!mp && (
+                <>
+                  <div className="gl-result-streak px">
+                    {points > 0 ? `Streak ${streak}${streak > 0 && streak === best ? ' · best ever' : ''}` : 'Streak reset'}
+                  </div>
+                  <ArcadeButton tone="go" wide onClick={newPuzzle} autoFocus>
+                    Next legend
+                  </ArcadeButton>
+                </>
+              )}
             </div>
           )}
         </section>
 
+        <div className="gl-right">
+        <div className="gl-how">
+      <HowToStrip
+        id="legend"
+        collapse
+        steps={[
+          <>A mystery player hides behind the card. Clue 1 is open.</>,
+          <>Search a name and Guess. Each miss opens a clue and costs a point.</>,
+          <>Name him early: 5 points on clue 1, nothing if every clue was needed.</>,
+        ]}
+      />
+        </div>
         <section className="gl-clues" aria-label="Clues">
           <h3 className="gl-h">
             Clues <span>{finished ? 'all open' : `${revealed} of ${clues.length} open`}</span>
@@ -472,6 +493,7 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
             </ol>
           )}
         </section>
+        </div>
 
         {guesses.length > 0 && (
           <section className="gl-log" aria-label="Your guesses">
@@ -490,6 +512,24 @@ const GuessTheLegend = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<st
           </section>
         )}
       </div>
+    </div>
+  );
+};
+
+/** The sealed card's stage: a night stadium floor (crowd behind, floodlights, a spotlight pool on the turf), tinted to the club once it is known. */
+const StageFloor = ({ club, children }: { club: string; children: ReactNode }) => {
+  const art = useFieldArt(club || 'Eagles', 'night');
+  const t = findNFLTeam(club);
+  const tint = t ? `hsl(${t.primaryColor})` : 'hsl(var(--gold))';
+  return (
+    <div className="nsx-stage gl-floor" style={{ ['--nsx-tint' as string]: tint }}>
+      <div className={cn('nsx-stage__crowd', art.crowd && 'nsx-stage__crowd--art')} style={art.crowd ? { backgroundImage: `url(${art.crowd})` } : undefined} aria-hidden="true" />
+      {art.stands && <div className="nsx-stage__stands" style={{ backgroundImage: `url(${art.stands})` }} aria-hidden="true" />}
+      <span className="nsx-stage__beam nsx-stage__beam--l" aria-hidden="true" />
+      <span className="nsx-stage__beam nsx-stage__beam--r" aria-hidden="true" />
+      <span className="nsx-stage__spot" aria-hidden="true" />
+      <div className={cn('nsx-stage__turf', art.turf && 'nsx-stage__turf--art')} style={art.turf ? { backgroundImage: `url(${art.turf})` } : undefined} aria-hidden="true" />
+      <div className="nsx-stage__content">{children}</div>
     </div>
   );
 };

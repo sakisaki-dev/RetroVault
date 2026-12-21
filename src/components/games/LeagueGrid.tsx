@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { awardPack } from '@/utils/collection';
+import type { MpTurn } from './passPlay/types';
 import InLeague from '@/components/InLeague';
 import { usePlayerSearch } from '@/utils/usePlayerSearch';
 import { buildSearchIndex } from '@/utils/playerSearch';
 import { useOfficialOvr } from '@/utils/useOfficialOvr';
 import { idleSlot } from '@/utils/quiet';
+import { pushOverlay } from '@/utils/overlayHistory';
 import { normalizeName, usePlayerExtras } from '@/utils/playerExtras';
 import type { Player } from '@/types/player';
 import { isHallOfFamer } from '@/config/stats';
@@ -12,7 +13,7 @@ import { NFL_TEAMS, findNFLTeam } from '@/utils/nflTeams';
 import { cn } from '@/lib/utils';
 import { useJerseyNumbers } from '@/utils/jerseys';
 import { ArcadeButton, Confetti, CountUp } from './ArcadeUI';
-import { STAT_KEYS, isDefender, isLegend, loadGameStat, playerKey, type GamePlayer, saveGameStat, shuffle } from './gameUtils';
+import { STAT_KEYS, awardPack, isDefender, isLegend, loadGameStat, playerKey, type GamePlayer, saveGameStat, shuffle, withSeed } from './gameUtils';
 import { bannerTeamOf } from '@/utils/playerExtras';
 import { ClubLogo, clubLook, playerClub, splitName, useReducedMotion } from './stageKit';
 import HowToStrip from './HowToStrip';
@@ -306,6 +307,10 @@ const ScoutSheet = ({
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), [row.id, col.id, focusTick, refocus]);
   const results = search.rows as GamePlayer[];
   useEffect(() => setHi(0), [q]);
+  // Back (the edge swipe, Android Back) closes the sheet instead of leaving the game (UX audit ARCADE-13)
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (docked ? undefined : pushOverlay(() => closeRef.current())), [docked]);
   // Escape closes from anywhere in the sheet (the docked desktop panel stays)
   useEffect(() => {
     if (docked) return;
@@ -429,11 +434,13 @@ const ScoutSheet = ({
 const verdictFor = (s: number) =>
   s === 9 ? 'Perfect grid' : s >= 7 ? 'All-Pro grid' : s >= 5 ? 'Starter grid' : s >= 3 ? 'Practice squad' : 'Back to the film room';
 
-const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number> }) => {
+const LeagueGrid = ({ players, mp }: { players: Player[]; ovrMap: Map<string, number>; mp?: MpTurn }) => {
   const extras = usePlayerExtras();
   const reduced = useReducedMotion();
   const teamsOf = useMemo(() => franchiseLookup(extras.franchises), [extras.franchises]);
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(() => makePuzzle(players, teamsOf));
+  // Pass-and-play: one grid a turn, built under the round's seed (the same grid for everyone)
+  const gridSeed = mp && `${mp.seed}:grid`;
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(() => withSeed(gridSeed, () => makePuzzle(players, teamsOf)));
   const [deal, setDeal] = useState(0);
   const [filled, setFilled] = useState<Record<string, Player>>({});
   const [guessesLeft, setGuessesLeft] = useState(MAX_GUESSES);
@@ -443,7 +450,7 @@ const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number
   useEffect(() => {
     if (dealtWith.current === teamsOf) return; // the first grid above was dealt with this very lookup
     dealtWith.current = teamsOf;
-    if (guessesLeft === MAX_GUESSES) setPuzzle(makePuzzle(players, teamsOf));
+    if (guessesLeft === MAX_GUESSES) setPuzzle(withSeed(gridSeed, () => makePuzzle(players, teamsOf)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the franchise history changes
   }, [teamsOf]);
   // The scout sheet's search index is built here in an idle slot, so a first tap on a square doesn't pay for it
@@ -511,6 +518,11 @@ const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number
     });
     return picks;
   }, [puzzle, finished, filled, usedKeys]);
+
+  const mpEnd = mp?.end;
+  useEffect(() => {
+    if (mpEnd && finished) mpEnd(score);
+  }, [mpEnd, finished, score]);
 
   // Bring the result panel into view when the grid ends.
   useEffect(() => {
@@ -624,13 +636,15 @@ const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number
             ))}
           </span>
         </div>
-        <div className="lg2-score best">
-          <span className="k">Best</span>
-          <span className="v num">
-            {best}
-            <small>/9</small>
-          </span>
-        </div>
+        {!mp && (
+          <div className="lg2-score best">
+            <span className="k">Best</span>
+            <span className="v num">
+              {best}
+              <small>/9</small>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className={cn('lg2-grid', finished && 'done')} key={deal} role="grid" aria-label="League grid">
@@ -722,7 +736,7 @@ const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number
               <small>/9</small>
             </span>
             <span className="lg2-verdict">{verdictFor(score)}</span>
-            {newBest && <span className="lg2-newbest">New best</span>}
+            {newBest && !mp && <span className="lg2-newbest">New best</span>}
           </div>
           <div className="lg2-recap" aria-hidden="true">
             {puzzle.rows.map((_, r) =>
@@ -742,27 +756,34 @@ const LeagueGrid = ({ players }: { players: Player[]; ovrMap: Map<string, number
                 </>
               )}
             </p>
-            <p className="lg2-reward">{score === 9 ? 'Premium pack earned' : score >= 6 ? 'Standard pack earned' : `${6 - score} more square${6 - score === 1 ? '' : 's'} would have earned a pack`}</p>
-            <ArcadeButton tone="go" onClick={reset} autoFocus>
-              Deal a new grid
-            </ArcadeButton>
+            {!mp && (
+              <>
+                <p className="lg2-reward">{score === 9 ? 'Premium pack earned' : score >= 6 ? 'Standard pack earned' : `${6 - score} more square${6 - score === 1 ? '' : 's'} would have earned a pack`}</p>
+                <ArcadeButton tone="go" onClick={reset} autoFocus>
+                  Deal a new grid
+                </ArcadeButton>
+              </>
+            )}
           </div>
         </div>
       ) : (
         <div className="lg2-actions">
-          <ArcadeButton
-            tone="ghost"
+          <button
+            type="button"
+            className="lg-giveup"
             onClick={() => {
               setRevealed(true);
               setActiveCell(null);
               recordBest(score);
             }}
           >
-            Give up and reveal
-          </ArcadeButton>
-          <ArcadeButton tone="ghost" onClick={reset}>
-            New grid
-          </ArcadeButton>
+            Give up
+          </button>
+          {!mp && (
+            <ArcadeButton tone="ghost" onClick={reset}>
+              New grid
+            </ArcadeButton>
+          )}
         </div>
       )}
     </div>

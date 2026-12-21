@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { CAREER_LABEL } from '@/config/ovr';
 import type { ArcadeRating } from './gameUtils';
-import { Segmented } from '@/components/controls';
+import { ArcadeToggle } from '@/components/arcade';
 import { FilterGroup, SettingsPopover } from '@/components/controls';
 import './gameToggles.css';
 
@@ -77,7 +77,7 @@ const GameToggles = ({ settings, onChange, showRating = true, note }: Props) => 
     <div className="gt" data-szn={szn ? '1' : undefined}>
       <SettingsPopover title="Game settings" summary={summary}>
         <FilterGroup label="Players">
-          <Segmented
+          <ArcadeToggle
             label="Players"
             size="md"
             value={pool}
@@ -90,7 +90,7 @@ const GameToggles = ({ settings, onChange, showRating = true, note }: Props) => 
         </FilterGroup>
         {showRating && (
           <FilterGroup label="Rating">
-            <Segmented<ArcadeRating>
+            <ArcadeToggle<ArcadeRating>
               label="Rating"
               size="md"
               value={settings.rating}

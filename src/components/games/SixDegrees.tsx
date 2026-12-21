@@ -3,7 +3,7 @@ import { isReducedMotion } from '@/hooks/usePerfMode';
 import PlayerSearchSelect from '@/components/PlayerSearchSelect';
 import InLeague from '@/components/InLeague';
 import { cn } from '@/lib/utils';
-import { awardPack } from '@/utils/collection';
+import type { MpTurn } from './passPlay/types';
 import { useLeagueContent } from '@/utils/leagueContent';
 import { bannerTeamOf, extrasCoreLoaded, usePlayerExtras } from '@/utils/playerExtras';
 import PixelLoader from '@/components/ui/PixelLoader';
@@ -12,7 +12,7 @@ import HowToStrip from './HowToStrip';
 import { getTeamTextColor } from '@/utils/teamColors';
 import './sixDegrees.css';
 import GameBanner from './GameBanner';
-import { loadGameStat, playerKey, saveGameStat, teamStyle, teamVars, type GamePlayer, useRatingTag } from './gameUtils';
+import { awardPack, loadGameStat, playerKey, rand, saveGameStat, teamStyle, teamVars, withSeed, type GamePlayer, useRatingTag } from './gameUtils';
 import {
   edgeBetween,
   hintNeighbors,
@@ -96,12 +96,15 @@ const Token = ({ p, label, ovr, tone, className }: { p: GamePlayer; label: strin
   );
 };
 
+/** Pass-and-play: a turn that never reaches the target scores par plus this many */
+const MP_NO_FINISH = 3;
+
 /**
  * The graph is built once everything it reads has arrived (league content and the extras), in a worker, with the cabinet
  * loader up meanwhile. It used to be rebuilt on the main thread as each piece landed, freezing the page for seconds each
  * time, and the round was re-dealt after each.
  */
-const SixDegrees = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap?: Map<string, number> }) => {
+const SixDegrees = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap?: Map<string, number>; mp?: MpTurn }) => {
   const { content, loading } = useLeagueContent();
   const extras = usePlayerExtras();
   const ready = !loading && extrasCoreLoaded();
@@ -116,10 +119,10 @@ const SixDegrees = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap?: Map<s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, players, content]);
   if (!graph) return <PixelLoader label="Linking" what="the players" minHeight={320} />;
-  return <SixDegreesGame graph={graph} ovrMap={ovrMap} />;
+  return <SixDegreesGame graph={graph} ovrMap={ovrMap} mp={mp} />;
 };
 
-const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<string, number> }) => {
+const SixDegreesGame = ({ graph, ovrMap, mp }: { graph: SixDegGraph; ovrMap?: Map<string, number>; mp?: MpTurn }) => {
   const pickable = useMemo(() => [...graph.nodes].sort((a, b) => a.name.localeCompare(b.name)), [graph]);
 
   const [streak, setStreak] = useState(0);
@@ -129,11 +132,13 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
 
   const deal = useCallback(
     (forStreak: number) => {
-      const pz = makePuzzle(graph, { streak: forStreak, recent: recent.current });
+      // Pass-and-play: one puzzle a turn, the round's seed gives everyone the same start and target
+      const pz = mp ? withSeed(`${mp.seed}:sd`, () => makePuzzle(graph, { streak: 0, recent: [] })) : makePuzzle(graph, { streak: forStreak, recent: recent.current });
       if (pz) recent.current = [pz.target, ...recent.current].slice(0, RECENT_TARGETS);
       return pz;
     },
-    [graph],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graph, mp?.seed],
   );
 
   const [puzzle, setPuzzle] = useState<SixDegPuzzle | null>(() => deal(0));
@@ -228,7 +233,7 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
   const showHint = () => {
     if (!puzzle || status !== 'play') return;
     if (!hintOptions.length) return;
-    const key = hintOptions[Math.floor(Math.random() * hintOptions.length)];
+    const key = hintOptions[Math.floor(rand() * hintOptions.length)];
     const edge = edgeBetween(graph, tail, key)!;
     setHints((h) => h + 1);
     setHint({ key, edge });
@@ -251,6 +256,12 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
     const id = window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), reduce ? 0 : 450);
     return () => window.clearTimeout(id);
   }, [status]);
+
+  const mpEnd = mp?.end;
+  useEffect(() => {
+    if (!mpEnd || !puzzle || status === 'play') return;
+    mpEnd(status === 'won' ? strokes + hints : parFor(puzzle.shortest) + MP_NO_FINISH);
+  }, [mpEnd, status, puzzle, strokes, hints]);
 
   if (!puzzle) return <p className="arc-empty">Not enough linked league players to build a puzzle yet.</p>;
 
@@ -300,12 +311,16 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
             <span>
               Strokes <b className={cn(total > par && 'flag')}>{total}</b>
             </span>
-            <span>
-              Streak <b>{streak}</b>
-            </span>
-            <span>
-              Best <b>{best}</b>
-            </span>
+            {!mp && (
+              <>
+                <span>
+                  Streak <b>{streak}</b>
+                </span>
+                <span>
+                  Best <b>{best}</b>
+                </span>
+              </>
+            )}
           </div>
           <ol className="sd-pips" aria-label={`${total} of par ${par} strokes used${hints ? `, ${hints} on hints` : ''}`}>
             {pips.map((k, i) => (
@@ -406,20 +421,20 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
               </div>
               <div className="sd-result-sub">
                 {hints ? `${hints} ${hints === 1 ? 'hint' : 'hints'} · ` : ''}
-                {total <= par ? `Streak ${streak}` : 'Over par, streak reset'}
+                {mp ? `${total - par > 0 ? '+' : ''}${total - par === 0 ? 'Even' : total - par} to par` : total <= par ? `Streak ${streak}` : 'Over par, streak reset'}
               </div>
             </>
           ) : (
             <>
               <div className="sd-result-k px">No finish</div>
               <div className="sd-result-label">{status === 'out' ? 'Out of links' : 'Gave up'}</div>
-              <div className="sd-result-sub">{status === 'out' ? `${maxLinks} links is the limit · streak reset` : 'Streak reset'}</div>
+              <div className="sd-result-sub">{mp ? `Scores ${par + MP_NO_FINISH} strokes` : status === 'out' ? `${maxLinks} links is the limit · streak reset` : 'Streak reset'}</div>
             </>
           )}
           {solution && (
             <>
               <div className="sd-result-k px sd-sol-k">
-                {status === 'won' && chain.length - 1 === puzzle.shortest ? 'You found a shortest chain. Another one:' : `A shortest chain · ${puzzle.shortest} links`}
+                {status === 'won' && chain.length - 1 === puzzle.shortest ? solution.every((k, i) => k === chain[i]) ? `That was the shortest chain · ${puzzle.shortest} links` : 'You found a shortest chain. Another one:' : `A shortest chain · ${puzzle.shortest} links`}
               </div>
               <ol className="sd-sol">
                 {solution.map((key, i) => {
@@ -439,9 +454,11 @@ const SixDegreesGame = ({ graph, ovrMap }: { graph: SixDegGraph; ovrMap?: Map<st
               </ol>
             </>
           )}
-          <ArcadeButton tone="go" wide onClick={nextPuzzle} autoFocus>
-            Next puzzle
-          </ArcadeButton>
+          {!mp && (
+            <ArcadeButton tone="go" wide onClick={nextPuzzle} autoFocus>
+              Next puzzle
+            </ArcadeButton>
+          )}
         </section>
       )}
     </div>

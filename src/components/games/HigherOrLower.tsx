@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { awardPack } from '@/utils/collection';
+import type { MpTurn } from './passPlay/types';
 import InLeague from '@/components/InLeague';
 import type { Player } from '@/types/player';
 import { cn } from '@/lib/utils';
@@ -8,6 +8,7 @@ import { Confetti, CountUp } from './ArcadeUI';
 import {
   STAT_CATEGORIES,
   STAT_KEYS,
+  awardPack,
   fmt,
   isLegend,
   legendLabel,
@@ -18,15 +19,18 @@ import {
   saveGameStat,
   type GamePlayer,
   type StatCategory,
-  useRatingTag
+  useRatingTag,
+  withSeed
 } from './gameUtils';
 import { ClubLogo, playerClub, splitName, useReducedMotion } from './stageKit';
+import { CardName } from './cardLink';
 import HowToStrip from './HowToStrip';
 import GameSprite from '../GameSprite';
 import { useFieldArt } from '@/components/teamlab/fieldArt';
 import { useMedia } from '@/components/teamlab/useMedia';
 import { useCurrentClub } from '@/utils/club';
 import './higherLower.css';
+import { displayName } from '@/utils/displayName';
 
 interface Round {
   category: StatCategory;
@@ -38,7 +42,8 @@ interface Round {
 const makeRound = (players: Player[], previous?: Round): Round | null => {
   for (let attempt = 0; attempt < 50; attempt++) {
     const category = randomItem(STAT_CATEGORIES);
-    const pool = playersForCategory(players, category);
+    // a player with no games has no line to compare
+    const pool = playersForCategory(players, category).filter((p) => (p.games ?? 0) > 0);
     if (pool.length < 2) continue;
     // Carry the previous "challenger" forward as the new anchor when it fits, like the classic game.
     const a = previous && attempt < 10 && pool.some((p) => playerKey(p) === playerKey(previous.b)) ? previous.b : randomItem(pool);
@@ -94,7 +99,7 @@ const Fighter = ({
     <article
       className={cn('hl-fighter', side, revealed && (winner ? 'win' : 'lose'))}
       style={look.vars}
-      aria-label={`${side === 'known' ? 'Known' : 'Challenger'}: ${player.name}, ${look.name}${sealed ? `, ${category.label} hidden` : `, ${fmt(value, category.decimals)} ${category.label}`}`}
+      aria-label={`${side === 'known' ? 'Known' : 'Challenger'}: ${displayName(player.name)}, ${look.name}${sealed ? `, ${category.label} hidden` : `, ${fmt(value, category.decimals)} ${category.label}`}`}
     >
       <div className="hl-card">
         <ClubLogo look={look} className="hl-card-logo" />
@@ -144,10 +149,12 @@ const HolCrowd = () => {
   );
 };
 
-const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<string, number> }) => {
+const HigherOrLower = ({ players, ovrMap, mp }: { players: Player[]; ovrMap: Map<string, number>; mp?: MpTurn }) => {
   const reduced = useReducedMotion();
   const rollMs = reduced ? 0 : ROLL_MS;
-  const [round, setRound] = useState<Round | null>(() => makeRound(players));
+  // Pass-and-play: one run a turn; matchup n is dealt under the round's seed, so everyone faces the same run
+  const seedFor = (n: number) => mp && `${mp.seed}:hol${n}`;
+  const [round, setRound] = useState<Round | null>(() => withSeed(seedFor(0), () => makeRound(players)));
   const [roundNo, setRoundNo] = useState(0);
   const [result, setResult] = useState<'correct' | 'wrong' | null>(null);
   const [guess, setGuess] = useState<'more' | 'fewer' | null>(null);
@@ -203,12 +210,13 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
       setRun([]);
       setStartBest(best);
     }
-    setRound(makeRound(players, result === 'correct' ? round ?? undefined : undefined));
+    setRound(withSeed(seedFor(roundNo + 1), () => makeRound(players, result === 'correct' ? round ?? undefined : undefined)));
     setRoundNo((n) => n + 1);
     setResult(null);
     setGuess(null);
     setSettled(false);
-  }, [result, best, players, round]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, best, players, round, roundNo]);
 
   // Keyboard: ↑ / ↓ to call it, Enter or Space moves on (ignored while typing anywhere)
   useEffect(() => {
@@ -223,6 +231,11 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [answer, result]);
+
+  const mpEnd = mp?.end;
+  useEffect(() => {
+    if (mpEnd && result === 'wrong' && settled) mpEnd(streak);
+  }, [mpEnd, result, settled, streak]);
 
   if (!round) return <p className="arc-empty">Not enough players to play yet.</p>;
 
@@ -261,18 +274,20 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
             {streak}
           </span>
         </div>
-        <div className="hl-meter" role="img" aria-label={`${toPack} more for a pack`}>
+        {!mp && <div className="hl-meter" role="img" aria-label={`${toPack} more for a pack`}>
           <span className="k">{toPack === PACK_EVERY && streak > 0 ? 'Pack earned' : `Pack in ${toPack}`}</span>
           <span className="hl-meter-bar">
             {Array.from({ length: PACK_EVERY }, (_, i) => (
               <i key={i} className={cn(i < streak % PACK_EVERY || (streak > 0 && streak % PACK_EVERY === 0) ? 'on' : '')} />
             ))}
           </span>
-        </div>
-        <div className="hl-streak best">
-          <span className="k">Best</span>
-          <span className="v num">{best}</span>
-        </div>
+        </div>}
+        {!mp && (
+          <div className="hl-streak best">
+            <span className="k">Best</span>
+            <span className="v num">{best}</span>
+          </div>
+        )}
       </div>
 
       <div className="hl-arena">
@@ -302,7 +317,7 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
         </div>
 
         {!result ? (
-          <div className="hl-calls" role="group" aria-label={`Does ${b.name} have more or fewer ${category.phrase} than ${a.name}?`}>
+          <div className="hl-calls" role="group" aria-label={`Does ${displayName(b.name)} have more or fewer ${category.phrase} than ${displayName(a.name)}?`}>
             <button type="button" className="hl-call more" onClick={() => answer(true)}>
               <span className="arrow" aria-hidden="true">
                 ▲
@@ -342,10 +357,10 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
               </span>
               <span className="hl-over-sub">{streak === 1 ? 'right call' : 'right calls in a row'}</span>
             </div>
-            <div className="hl-over-best">
+            {!mp && <div className="hl-over-best">
               {streak > startBest ? <span className="hl-newbest">New best</span> : <span>Best {best}</span>}
               <span className="hl-over-pack">{streak >= PACK_EVERY ? `${Math.floor(streak / PACK_EVERY)} pack${streak >= PACK_EVERY * 2 ? 's' : ''} earned` : `${PACK_EVERY - streak} short of a pack`}</span>
-            </div>
+            </div>}
           </div>
           {run.length > 0 && (
             <ol className="hl-run" aria-label="Your run">
@@ -356,18 +371,20 @@ const HigherOrLower = ({ players, ovrMap }: { players: Player[]; ovrMap: Map<str
                   <li key={w.id} style={{ animationDelay: `${i * 60}ms` }}>
                     <span className="hl-run-cat">{w.category.label}</span>
                     <span className="hl-run-names">
-                      <b style={{ color: playerClub(w.b).ink }}>{splitName(w.b.name).last}</b> {fmt(wb, w.category.decimals)}
+                      <CardName player={w.b} style={playerClub(w.b).vars}>{splitName(w.b.name).last}</CardName> {fmt(wb, w.category.decimals)}
                       <i>{wb > wa ? '>' : '<'}</i>
-                      <b style={{ color: playerClub(w.a).ink }}>{splitName(w.a.name).last}</b> {fmt(wa, w.category.decimals)}
+                      <CardName player={w.a} style={playerClub(w.a).vars}>{splitName(w.a.name).last}</CardName> {fmt(wa, w.category.decimals)}
                     </span>
                   </li>
                 );
               })}
             </ol>
           )}
-          <button type="button" className="btn go wide" ref={nextRef} onClick={next}>
-            Play again
-          </button>
+          {!mp && (
+            <button type="button" className="btn go wide" ref={nextRef} onClick={next}>
+              Play again
+            </button>
+          )}
         </section>
       )}
     </div>

@@ -1,5 +1,6 @@
 import type { Player, Position } from '@/types/player';
 import { playerKey, type GamePlayer } from '@/config/ovr';
+import { rand } from './rng';
 
 /**
  * Over/Under Lines: pure prop + line generation and bet settlement (no React, no storage).
@@ -69,7 +70,7 @@ export const PROP_STATS: PropStat[] = [
   { key: 'mvp', label: 'MVPs', phrase: 'MVP awards', kind: 'award', positions: [...OFFENSE_SKILL, ...DEFENSE], weight: 1 },
   { key: 'careerLegacy', label: 'Career Legacy', phrase: 'Career Legacy score', kind: 'metric', leagueOnly: true, weight: 1, decimals: 2 },
   { key: 'trueTalent', label: 'True Talent', phrase: 'True Talent score', kind: 'metric', leagueOnly: true, weight: 1, decimals: 2 },
-  { key: 'ovr', label: 'Rating', phrase: 'overall rating (OVR or SZN, as chosen)', kind: 'ovr', leagueOnly: true, weight: 1 },
+  { key: 'ovr', label: 'Rating', phrase: 'overall rating', kind: 'ovr', leagueOnly: true, weight: 1 },
 ];
 
 const isRealLegend = (p: Player) => (p as GamePlayer).isRealLegend === true;
@@ -137,7 +138,7 @@ const stepFor = (v: number, kind: Kind) => {
  * step and hooked (k·step + 0.5). The line is guaranteed to be strictly on the chosen side, so the
  * answer is never a push.
  */
-export const makeLine = (actual: number, kind: Kind, level: OULevel, rng: () => number = Math.random): number => {
+export const makeLine = (actual: number, kind: Kind, level: OULevel, rng: () => number = rand): number => {
   let side = rng() < 0.5 ? 1 : -1;
   const step = stepFor(actual, kind);
   const [lo, hiRaw] = JITTER[level];
@@ -153,6 +154,8 @@ export const makeLine = (actual: number, kind: Kind, level: OULevel, rng: () => 
   if (side < 0 && line >= actual) line = Math.ceil((actual - 0.5) / step - 1) * step + 0.5;
   if (line < 0.5) line = actual > 0.5 ? 0.5 : Math.floor(actual) + 0.5;
   if (line === actual) line += step; // only possible for fractional values already on a hook
+  // OVR lives on 62-99: a line outside it is a free Over (or Under), so keep it on the scale
+  if (kind === 'ovr') line = Math.min(98.5, Math.max(62.5, line));
   return line;
 };
 
@@ -190,7 +193,7 @@ export const makeSlip = (
   level: OULevel,
   opts: { ovrMap?: Map<string, number>; n?: number; rng?: () => number; avoid?: Set<string> } = {},
 ): OUProp[] | null => {
-  const { ovrMap, n = SLIP_SIZE, rng = Math.random, avoid } = opts;
+  const { ovrMap, n = SLIP_SIZE, rng = rand, avoid } = opts;
   const out: OUProp[] = [];
   const usedStats = new Set<string>();
   let legends = 0;

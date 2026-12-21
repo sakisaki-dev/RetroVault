@@ -10,8 +10,11 @@ import { findNFLTeam, type NFLTeam } from '@/utils/nflTeams';
 import { CountUp } from './ArcadeUI';
 import { getScoutLine, isLegend, legendLabel, type GamePlayer, type ScoutStat, useRatingTag } from './gameUtils';
 import { isHallOfFamer } from '@/config/stats';
+import { cardLinkProps } from './cardLink';
 import GameSprite from '../GameSprite';
 import './rosterkit.css';
+import { displayName, firstAndLast } from '@/utils/displayName';
+import { reducedMotion } from '@/utils/motion';
 
 /*
  * Shared presentation for the card-dealing games (Blind Rank, Keep 3 Cut 3, Who's the Imposter?):
@@ -20,7 +23,7 @@ import './rosterkit.css';
  */
 
 export const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && isReducedMotion();
+  reducedMotion();
 
 export const useMedia = (query: string) => {
   const [on, setOn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
@@ -62,9 +65,9 @@ export const teamLook = (p: GamePlayer): TeamLook => {
   };
 };
 
-const splitName = (name: string) => {
-  const i = name.lastIndexOf(' ');
-  return i > 0 ? [name.slice(0, i), name.slice(i + 1)] : ['', name];
+const splitName = (rawName: string) => {
+  const { first, last } = firstAndLast(rawName);
+  return [first, last];
 };
 
 const Logo = ({ team, className }: { team: NFLTeam | null; className?: string }) =>
@@ -123,7 +126,7 @@ export const Slab = ({
   const legend = isLegend(player);
   const line = stats ? keyStats(player, stats) : [];
   return (
-    <div className={cn('rk-slab', tone && `is-${tone}`, className)} style={{ ...look.vars, ...style }}>
+    <div className={cn('rk-slab', tone && `is-${tone}`, reveal && !legend && 'has-card', className)} style={{ ...look.vars, ...style }} {...cardLinkProps(player, reveal)}>
       <span className="rk-slab-no" aria-hidden="true">
         {rank ?? <small>#{numberFor(player)}</small>}
       </span>
@@ -203,7 +206,7 @@ export const DeckCard = ({
     <article
       className={cn('rk-deck', dragProps && (dragWhole ? 'drag-card' : 'drag-face'), className)}
       style={{ ...look.vars, ...(dragWhole ? dragStyle : null) }}
-      aria-label={`${player.name}, ${player.position}, ${look.name}`}
+      aria-label={`${displayName(player.name)}, ${player.position}, ${look.name}`}
       {...cardDrag}
     >
       <div className="rk-deck-face" style={dragWhole ? undefined : dragStyle} {...faceDrag}>

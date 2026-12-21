@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { awardPack } from '@/utils/collection';
+import type { MpTurn } from './passPlay/types';
 import { cn } from '@/lib/utils';
 import { ArcadeButton, ChipGroup, Confetti, CountUp } from './ArcadeUI';
 import {
   STAT_KEYS,
+  awardPack,
   dealDistinct,
   loadGameStat,
   matchesPos,
@@ -12,11 +13,13 @@ import {
   saveGameStat,
   type GamePlayer,
   type PosFilter,
-  useRatingTag
+  useRatingTag,
+  withSeed
 } from './gameUtils';
 import { DeckCard, Hud, HudStat, Land, Pips, Slab, launchFrom, teamLook, usePointerDrag, useRevealClock } from './rosterKit';
 import HowToStrip from './HowToStrip';
 import './blindrank.css';
+import { displayName, surnameOf } from '@/utils/displayName';
 
 const SIZE = 5;
 const POS_OPTIONS: PosFilter[] = ['QB', 'RB', 'WR', 'TE', 'DEF', 'ANY'];
@@ -43,7 +46,7 @@ const verdictFor = (pts: number) =>
         ? 'Solid, with a couple of reaches.'
         : 'The film room is open all night.';
 
-const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<string, number> }) => {
+const BlindRank = ({ players, ovrMap, mp }: { players: GamePlayer[]; ovrMap: Map<string, number>; mp?: MpTurn }) => {
   const tag = useRatingTag();
   const key = useMemo(() => rankKey(ovrMap), [ovrMap]);
 
@@ -55,7 +58,8 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
   const canPlay = (pos: PosFilter) => dealDistinct(poolFor(pos), SIZE, () => 0) != null;
   const firstPlayable = () => POS_OPTIONS.find(canPlay) ?? 'ANY';
 
-  const [round, setRound] = useState<Round | null>(() => deal(firstPlayable()));
+  // Pass-and-play: one board a turn, dealt under the round's seed (same five for everyone)
+  const [round, setRound] = useState<Round | null>(() => withSeed(mp && `${mp.seed}:rank`, () => deal(firstPlayable())));
   const [best, setBest] = useState(() => loadGameStat(STAT_KEYS.rankBest, -1));
   const [confetti, setConfetti] = useState<number | false>(false);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -119,6 +123,15 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round?.done, round?.players, round?.idx]);
 
+  const mpEnd = mp?.end;
+  const mpDone = !!round?.done && reveal.done;
+  useEffect(() => {
+    if (!mpEnd || !mpDone || !round) return;
+    const sorted = [...round.players].sort((a, b) => key(b) - key(a));
+    mpEnd(round.slots.reduce<number>((s, pi, i) => s + pointsFor(Math.abs(sorted.indexOf(round.players[pi!]) - i)), 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mpEnd, mpDone]);
+
   if (!round) return <p className="arc-empty">Not enough players to deal a round of five yet.</p>;
 
   const truth = round.done ? [...round.players].sort((a, b) => key(b) - key(a)) : null;
@@ -148,10 +161,12 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
         ]}
         keys="Keys 1 to 5 drop the card in that slot"
       />
-      <div className="rk-deal">
-        <span>Deal</span>
-        <ChipGroup label="Position" value={round.pos} options={posOptions} onChange={restart} />
-      </div>
+      {!mp && (
+        <div className="rk-deal">
+          <span>Deal</span>
+          <ChipGroup label="Position" value={round.pos} options={posOptions} onChange={restart} />
+        </div>
+      )}
 
       <div className="br-stage" ref={stageRef}>
         <Hud>
@@ -160,7 +175,7 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
             <i>Board</i>
             <Pips total={SIZE} done={round.done ? reveal.step : placed} tones={pipTones} label={`${placed} of ${SIZE} placed`} />
           </span>
-          <HudStat label="Best" value={best >= 0 ? `${best}/10` : '-'} />
+          {!mp && <HudStat label="Best" value={best >= 0 ? `${best}/10` : '-'} />}
         </Hud>
 
         <div className="br-table">
@@ -196,11 +211,13 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
                 <div className="rk-score-detail">
                   {rowPts.filter((p) => p === 2).length} exact · {rowPts.filter((p) => p === 1).length} one off · ranked by {tag}
                 </div>
-                <div className="rk-score-actions">
-                  <ArcadeButton tone="go" onClick={() => restart(round.pos)} autoFocus>
-                    Deal next five
-                  </ArcadeButton>
-                </div>
+                {!mp && (
+                  <div className="rk-score-actions">
+                    <ArcadeButton tone="go" onClick={() => restart(round.pos)} autoFocus>
+                      Deal next five
+                    </ArcadeButton>
+                  </div>
+                )}
                 {truth && (
                   <div className="br-truth" aria-label="The true order">
                     <span className="br-truth-h">True order</span>
@@ -208,7 +225,7 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
                       {truth.map((p, i) => (
                         <li key={playerKey(p)} style={teamLook(p).vars} className={cn(i < reveal.step && 'on')}>
                           <b>{i + 1}</b>
-                          <span>{p.name.split(' ').slice(-1)[0]}</span>
+                          <span>{surnameOf(p.name)}</span>
                           <em>{ovrOf(p)}</em>
                         </li>
                       ))}
@@ -233,7 +250,7 @@ const BlindRank = ({ players, ovrMap }: { players: GamePlayer[]; ovrMap: Map<str
                       data-drop={`br-${i}`}
                       className={cn('br-slot', over && 'over', drag.active && 'armed')}
                       onClick={(e) => place(i, faceRef.current ?? e.currentTarget)}
-                      aria-label={`Place ${current.name} at number ${i + 1}`}
+                      aria-label={`Place ${displayName(current.name)} at number ${i + 1}`}
                     >
                       <span className="br-slot-no">{i + 1}</span>
                       <span className="br-slot-cta">{over ? 'Drop here' : `Slot #${i + 1}`}</span>

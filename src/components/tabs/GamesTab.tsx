@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, typ
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import '../games/arcade.css';
 import '../games/arcadeHall.css';
+import '../games/arcadeFont.css';
 import ModeArt from '../games/ModeArt';
 import GameToggles, { useGameSettings } from '../games/GameToggles';
 import { isInLeague } from '@/components/InLeague';
@@ -25,6 +26,11 @@ const Imposter = lazyRetry(() => import('../games/Imposter'));
 const SixDegrees = lazyRetry(() => import('../games/SixDegrees'));
 const OverUnder = lazyRetry(() => import('../games/OverUnder'));
 const BuildALegend = lazyRetry(() => import('../games/BuildALegend'));
+import { ArcadeToggle } from '@/components/arcade';
+import { FilterGroup, SettingsPopover } from '@/components/controls';
+import PassPlayHost from '../games/passPlay/PassPlayHost';
+import { MP_FORMATS } from '../games/passPlay/formats';
+import type { MpTurn } from '../games/passPlay/types';
 
 type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build';
 
@@ -45,8 +51,10 @@ interface GameDef {
   /** This browser's best, or null before the first finished game */
   record: () => Best | null;
   /** `ovrMap` is the official OVR over the full game pool (same numbers as the stats pages) */
-  render: (players: GamePlayer[], ovrMap: Map<string, number>) => ReactNode;
+  render: (players: GamePlayer[], ovrMap: Map<string, number>, mp?: MpTurn) => ReactNode;
 }
+
+const firstSentence = (t: string) => t.split(/(?<=\.)\s/)[0];
 
 const best = (key: string, k: string, fmt: (n: number) => string) => (): Best | null => {
   const v = loadGameStat(key, -1);
@@ -73,7 +81,7 @@ const GAMES: GameDef[] = [
     rule: 'Five players arrive one at a time. Slot each from 1 to 5 by rating (OVR, or SZN) before you see who comes next. No moving them later.',
     color: 'var(--gold)',
     record: best(STAT_KEYS.rankBest, 'Best round', (n) => `${n}/10`),
-    render: (players, ovrMap) => <BlindRank players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <BlindRank players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'kc',
@@ -85,7 +93,7 @@ const GAMES: GameDef[] = [
       const n = loadGameStat(STAT_KEYS.kcRounds, 0);
       return n ? { k: 'Right keeps', v: `${loadGameStat(STAT_KEYS.kcCorrect, 0)}/${n * 3}` } : null;
     },
-    render: (players, ovrMap) => <KeepCut players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <KeepCut players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'legend',
@@ -94,7 +102,7 @@ const GAMES: GameDef[] = [
     rule: 'A sealed card and six clues that unlock with every miss. Name him on clue 1 for 5 points; needing all six scores nothing.',
     color: 'var(--sky)',
     record: best(STAT_KEYS.legendBest, 'Best streak', String),
-    render: (players, ovrMap) => <GuessTheLegend players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <GuessTheLegend players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'hol',
@@ -103,7 +111,7 @@ const GAMES: GameDef[] = [
     rule: 'Call more or fewer on career stats and awards. One wrong call ends the streak.',
     color: '#ff8a3d',
     record: best(STAT_KEYS.holBest, 'Best streak', String),
-    render: (players, ovrMap) => <HigherOrLower players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <HigherOrLower players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'grid',
@@ -112,7 +120,7 @@ const GAMES: GameDef[] = [
     rule: 'Fill all nine cells with a player who fits both the row and the column. Nine guesses, no repeats.',
     color: '#b48cff',
     record: best(STAT_KEYS.gridBest, 'Best grid', (n) => `${n}/9`),
-    render: (players, ovrMap) => <LeagueGrid players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <LeagueGrid players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'imposter',
@@ -121,7 +129,7 @@ const GAMES: GameDef[] = [
     rule: "Five players share a hidden trait. One doesn't. Find the imposter.",
     color: '#ff6fa8',
     record: best('imposter:best', 'Best streak', String),
-    render: (players, ovrMap) => <Imposter players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <Imposter players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'sixdeg',
@@ -130,7 +138,7 @@ const GAMES: GameDef[] = [
     rule: 'Connect the start player to the target through teammates, eras, family and lineages. Every link is a stroke and hints cost one. Beat par to keep the streak.',
     color: '#5ce0c6',
     record: best('sixdeg:best', 'Best streak', String),
-    render: (players, ovrMap) => <SixDegrees players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <SixDegrees players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'ou',
@@ -139,7 +147,7 @@ const GAMES: GameDef[] = [
     rule: 'Five career prop lines from the book. Take the over or the under, stake 1–3 units on each, or parlay all five for 5×. Lines tighten as your streak grows.',
     color: '#3ddc84',
     record: best('ou:best', 'Bankroll', (n) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}u`),
-    render: (players, ovrMap) => <OverUnder players={players} ovrMap={ovrMap} />,
+    render: (players, ovrMap, mp) => <OverUnder players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'build',
@@ -234,6 +242,9 @@ const GamesTab = () => {
   // Which rating the games rank by (owner, 2026-11-23): OVR (career, everyone; default) or SZN (this season, actives only)
   const [rating, setRating] = useState<ArcadeRating>(() => (loadGameStat('rating:szn', 0) ? 'szn' : 'car'));
   const [game, setGame] = useState<GameId | null>(null);
+  // Pass-and-play: 2-4 people, one device
+  const [multi, setMulti] = useState(false);
+  const [mpLive, setMpLive] = useState(false);
   // Each game keeps its own Players (All / Active) and Rating (SZN / OVR) choice; the hall's switch seeds a game with none saved
   const gs = useGameSettings(game, rating);
   const effRating: ArcadeRating = game ? gs.settings.rating : rating;
@@ -293,6 +304,8 @@ const GamesTab = () => {
   };
 
   const open = (id: GameId | null) => {
+    setMulti(false);
+    setMpLive(false);
     if (id) {
       writeLast(id);
       setLast(id);
@@ -317,15 +330,46 @@ const GamesTab = () => {
           <span className="hall-word">Arcade</span>
         </h1>
         <div className="hall-meta">
-          <div className="hall-progress" role="img" aria-label={`Records set in ${played} of ${GAMES.length} games`}>
-            <span className="hall-progress-k" aria-hidden="true">
-              Records <b className="num">{played}</b>/{GAMES.length}
-            </span>
-            <span className="hall-pips" aria-hidden="true">
-              {GAMES.map((g, i) => (
-                <i key={g.id} className={records[i] ? 'on' : undefined} style={mcVars(g)} />
-              ))}
-            </span>
+          {played > 0 && (
+            <div className="hall-progress" role="img" aria-label={`Records set in ${played} of ${GAMES.length} games`}>
+              <span className="hall-progress-k" aria-hidden="true">
+                Records <b className="num">{played}</b>/{GAMES.length}
+              </span>
+              <span className="hall-pips" aria-hidden="true">
+                {GAMES.map((g, i) => (
+                  <i key={g.id} className={records[i] ? 'on' : undefined} style={mcVars(g)} />
+                ))}
+              </span>
+            </div>
+          )}
+          {/* Phone: one chip holds the rating and legends switches (the full row stays on wider screens) */}
+          <div className="hall-chip">
+            <SettingsPopover title="Arcade settings" summary={`${rating === 'szn' ? 'SZN' : 'OVR'}${includeLegends && rating !== 'szn' ? ' · legends' : ''}`}>
+              <FilterGroup label="Rating">
+                <ArcadeToggle<ArcadeRating>
+                  label="Rating"
+                  size="md"
+                  value={rating}
+                  onChange={(r) => r !== rating && toggleRating()}
+                  options={[
+                    { value: 'szn', label: 'SZN' },
+                    { value: 'car', label: 'OVR' },
+                  ]}
+                />
+              </FilterGroup>
+              <FilterGroup label="NFL legends">
+                <ArcadeToggle<string>
+                  label="NFL legends"
+                  size="md"
+                  value={includeLegends && rating !== 'szn' ? 'on' : 'off'}
+                  onChange={(v) => (v === 'on') !== (includeLegends && rating !== 'szn') && toggleLegends()}
+                  options={[
+                    { value: 'on', label: 'In', disabled: rating === 'szn' },
+                    { value: 'off', label: 'Out' },
+                  ]}
+                />
+              </FilterGroup>
+            </SettingsPopover>
           </div>
           <div className="hall-switches">
             <Lamp label="Players" value={league.length} />
@@ -349,7 +393,7 @@ const GamesTab = () => {
       <div className="arcade">
         <div className="wrap">
           {marquee}
-          <PixelLoader label="Loading" what="the arcade" minHeight="50vh" />
+          <PixelLoader label="Loading" what="the arcade" minHeight="50dvh" />
         </div>
       </div>
     );
@@ -396,7 +440,7 @@ const GamesTab = () => {
                     Game of the day
                   </p>
                   <h2 id="hall-feature-title">{featured.title}</h2>
-                  <p className="hall-feature-rule">{featured.rule}</p>
+                  <p className="hall-feature-rule">{firstSentence(featured.rule)}</p>
                   <div className="hall-feature-foot">
                     <ArcadeButton tone="go" className="hall-play" onClick={() => open(featured.id)} aria-label={`Play ${featured.title}`}>
                       Play now
@@ -482,7 +526,21 @@ const GamesTab = () => {
                 </span>
                 <span className="gamebar-t">{active.title}</span>
               </h2>
-              <GameToggles settings={gs.settings} onChange={gs.set} showRating={active.id !== 'grid'} note={poolNote} />
+              {MP_FORMATS[active.id] && !mpLive && (
+                <ArcadeToggle
+                  label="Players: 1, or pass and play for 2 to 4"
+                  size="sm"
+                  className="pp-mode"
+                  value={multi ? 'mp' : 'solo'}
+                  onChange={(v) => setMulti(v === 'mp')}
+                  options={[
+                    { value: 'solo', label: '1P' },
+                    { value: 'mp', label: '2–4P' },
+                  ]}
+                />
+              )}
+              <span id="gamebar-help" className="gamebar-help" />
+              {!mpLive && <GameToggles settings={gs.settings} onChange={gs.set} showRating={active.id !== 'grid'} note={poolNote} />}
             </div>
             <p id="arcade-game-rule" className="sr-only">
               {active.rule}
@@ -491,7 +549,11 @@ const GamesTab = () => {
             {legendsLoaded ? (
               <ArcadeRatingContext.Provider value={effRating}>
                 <Suspense fallback={<PixelLoader label="Loading" what={active.title} minHeight={320} />}>
-                  <div key={`${active.id}-${dataVersion}-${effRating}-${wantActive && !widened ? 'a' : 'p'}-${includeLegends ? legends.length : 0}`}>{active.render(players, ovrMap)}</div>
+                  {multi && MP_FORMATS[active.id] ? (
+                    <PassPlayHost key={active.id} format={MP_FORMATS[active.id]} title={active.title} onExit={() => setMulti(false)} onLive={setMpLive} renderTurn={(turn) => active.render(players, ovrMap, turn)} />
+                  ) : (
+                    <div key={`${active.id}-${dataVersion}-${effRating}-${wantActive && !widened ? 'a' : 'p'}-${includeLegends ? legends.length : 0}`}>{active.render(players, ovrMap)}</div>
+                  )}
                 </Suspense>
               </ArcadeRatingContext.Provider>
             ) : (
