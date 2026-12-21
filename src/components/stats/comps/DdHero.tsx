@@ -9,7 +9,6 @@ import { findNFLTeam } from '@/utils/nflTeams';
 import { POSITION_NAMES } from '@/utils/playerMeta';
 import { useJerseyNumbers } from '@/utils/jerseys';
 import { normalizeName, signatureTeamOf, usePlayerExtras } from '@/utils/playerExtras';
-import PlayerSearchSelect from '../../PlayerSearchSelect';
 import ProPlayerBanner from '../../brand/ProPlayerBanner';
 import TeamLogo from '../../brand/TeamLogo';
 import { bannerStats } from '../../hof/hofUtils';
@@ -22,7 +21,7 @@ import './ddHero.css';
 import { SmallSampleChip } from './ddParts';
 
 const ctl =
-  'inline-flex h-12 items-center justify-center gap-1.5 rounded-md border border-line bg-night/60 px-3 font-display text-sm font-bold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-panel-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-40';
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-line bg-night/60 px-3 font-display text-sm font-bold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-panel-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-40';
 
 interface Props {
   player: Player;
@@ -44,7 +43,7 @@ interface Props {
 }
 
 /** Search + navigation bar and the full-width team-themed banner. */
-const DdHero = ({ player, options, ovr, ovrTitle, ovrLabel, ovrAlt, wide, onChoose, onRandom, prev, next, onOpenCard, family, onFamily }: Props) => {
+const DdHero = ({ player, ovr, ovrTitle, ovrLabel, ovrAlt, wide, onChoose, onRandom, prev, next, onOpenCard, family, onFamily }: Props) => {
   const { numberFor } = useJerseyNumbers();
   const extras = usePlayerExtras();
   // The banner wears his signature team (where he was best known); the franchise chips list them all
@@ -56,11 +55,9 @@ const DdHero = ({ player, options, ovr, ovrTitle, ovrLabel, ovrAlt, wide, onChoo
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1 [&_[role=combobox]]:h-12 [&_[role=combobox]]:text-base">
-          <PlayerSearchSelect showOvr players={options} value={keyOf(player)} onValueChange={(v) => v && onChoose(v)} placeholder="Search any league player..." ariaLabel="Deep Dive player" />
-        </div>
-        <div className="grid grid-cols-[1fr_auto_auto] gap-2 sm:flex">
+      {/* Random and Prev / Next (arrow-only on phones) sit to the right; search is the site's own (header and bar) */}
+      <div className="flex justify-end">
+        <div className="grid grid-cols-[auto_auto_auto] gap-2 sm:flex">
           <button type="button" onClick={onRandom} className={ctl}>
             <Shuffle className="h-4 w-4" aria-hidden="true" />
             Random
@@ -90,7 +87,7 @@ const DdHero = ({ player, options, ovr, ovrTitle, ovrLabel, ovrAlt, wide, onChoo
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative dd-herowrap">
       <button
         type="button"
         onClick={onOpenCard}
