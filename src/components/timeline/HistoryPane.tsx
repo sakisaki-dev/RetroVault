@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Flame, GitBranch, Trophy } from 'lucide-react';
 import type { Player } from '@/types/player';
-import { matchPlayerByName, type ContentSource, type LeagueContent } from '@/utils/leagueContent';
-import { peekProps } from '@/components/peek/peekProps';
+import { type ContentSource, type LeagueContent } from '@/utils/leagueContent';
 import { Rubric } from '@/components/news/Rubric';
 import { HeadlineList } from '@/components/news/WhatChanged';
 import RivalryFilesRow from '@/components/rivalry/RivalryFilesRow';
@@ -13,7 +12,6 @@ import EraDetail from './EraDetail';
 import Scorebug from './Scorebug';
 import FranchiseTitlesTable from './FranchiseTitlesTable';
 import CoverageControl from './CoverageControl';
-import Storylines from './Storylines';
 import { MarkerGlyph, type MarkerKind } from './SuperBowlMarker';
 
 const DETAIL_ID = 'timeline-era-detail';
@@ -37,7 +35,7 @@ interface Props {
 
 /**
  * The Timeline's History pane: everything the page held before it became a news page (the era track with its scorebug and
- * era detail, the franchise titles, lineages, storylines, the full "what changed" list, the rivalry files and the pointer
+ * era detail, the franchise titles, the full "what changed" list, the rivalry files and the pointer
  * to the Season page), in the news page's section headers. Its own text is unchanged.
  */
 const HistoryPane = ({ content, model, source, players, onPlayer }: Props) => {
@@ -147,37 +145,6 @@ const HistoryPane = ({ content, model, source, players, onPlayer }: Props) => {
 
       <FranchiseTitlesTable superBowls={content.superBowls} />
 
-      {content.lineages.length > 0 && (
-        <section className="en-section" aria-labelledby="tl-h-lineage" style={sec('#b69cff')}>
-          <Rubric id="tl-h-lineage" kicker="Handed down" count={content.lineages.length} big>
-            Lineages
-          </Rubric>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {content.lineages.map((l) => (
-              <div key={l.id} className="tl-card">
-                <h4 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">{l.label} lineage</h4>
-                <ol className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
-                  {l.chain.map((c, i) => (
-                    <li key={i} className="flex items-center gap-1">
-                      {i > 0 && (
-                        <span aria-hidden className="text-muted-foreground/60">
-                          →
-                        </span>
-                      )}
-                      <span className="rounded-md bg-secondary/50 px-2 py-1" {...peekProps(matchPlayerByName(c, players))}>
-                        {c}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {l.note && <p className="mt-3 text-xs text-muted-foreground">{l.note}</p>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <Storylines storylines={content.storylines} edition={content.edition} players={players} onPlayerSelect={onPlayer} />
 
       <RivalryFilesRow />
 
