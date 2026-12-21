@@ -73,7 +73,7 @@ const Achievements = ({ items }: { items: Achievement[] }) => {
           const Icon = ICONS[a.icon];
           return (
             <li key={a.id} className="stagger-in" style={staggerStyle(i)}>
-              <article className={cn('fo-badge', a.unlocked && 'fo-badge--on')} aria-labelledby={`fo-ach-${a.id}`}>
+              <article data-group={a.group} className={cn('fo-badge', a.unlocked && 'fo-badge--on')} aria-labelledby={`fo-ach-${a.id}`}>
                 <div className="flex items-start gap-3">
                   <span className="fo-medal" aria-hidden="true">
                     <Icon className="h-5 w-5" />
