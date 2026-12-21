@@ -48,6 +48,9 @@ import { rivalryFilesOf } from '@/utils/rivalryFiles';
 import CareerArcScene, { arcFor, type CareerArcData } from './scenes/CareerArcScene';
 import RivalryNightScene, { type RivalryNightData } from './scenes/RivalryNightScene';
 import RingSweepScene, { type RingClub } from './scenes/RingSweepScene';
+import { MilestoneScene, OldVsNewScene, TwoMinuteScene } from './scenes/RealScenes';
+import { milestoneScenes, oldNewScenes, twoMinScenes, type MilestoneData, type OldNewData, type TwoMinData } from './scenes/realSceneData';
+import { useSchedule } from '@/utils/schedule';
 import './screensaver.css';
 
 /*
@@ -78,6 +81,9 @@ type Scene =
   | { kind: 'rivalry'; data: RivalryNightData }
   | { kind: 'careerarc'; data: CareerArcData }
   | { kind: 'ringsweep'; all: RingClub[]; picks: string[] }
+  | { kind: 'twominute'; data: TwoMinData }
+  | { kind: 'milestone'; data: MilestoneData }
+  | { kind: 'oldnew'; data: OldNewData }
   | { kind: 'hofclass'; label: string; members: Player[] }
   | { kind: 'take'; take: WidgetTake; players: Player[] }
   | { kind: 'dynasty'; era: EraLite; players: Player[] }
@@ -2003,6 +2009,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
   const records = useClubRecords();
   const feed = useWidgetFeed();
   const careerFile = useCareerSeasons();
+  const schedule = useSchedule();
   const extras = usePlayerExtras();
   const extrasIn = Object.keys(extras.stints).length > 0;
   const marketHist = useMarket();
@@ -2025,7 +2032,7 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
     const t = window.setTimeout(() => setWaited(true), 4_000);
     return () => window.clearTimeout(t);
   }, []);
-  const ready = players.length > 0 && ((feed !== undefined && !contentLoading && hof !== undefined && !!records && poolLoaded && !!marketHist && live !== undefined && careerFile !== undefined && extrasIn) || waited);
+  const ready = players.length > 0 && ((feed !== undefined && !contentLoading && hof !== undefined && !!records && poolLoaded && !!marketHist && live !== undefined && careerFile !== undefined && schedule !== null && extrasIn) || waited);
   const deal = useMemo<Deal | null>(() => {
     if (!ready) return null;
     const spot = shuffle(players.slice(0, 80)).map((p): Scene => ({ kind: 'spotlight', player: p, roll: Math.random() }));
@@ -2205,8 +2212,12 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
     const stunts = shuffle([...stints.keys()]).map((club): Scene => ({ kind: 'stunt', club }));
     // the PA comes round a few times a run while Spotify is connected (skipped when nothing is playing)
     const pas: Scene[] = spotifyOn ? [{ kind: 'pa' }, { kind: 'pa' }, { kind: 'pa' }] : [];
-    const decks = [spot, pas, flyovers, cardScenes, duels, rewinds, dyks, lineups, trophies, champs, coachDeck, stunts, hofScenes, takeScenes, recs, rising, papers, chases, rivals, arcs, ringSweeps, market, classes, dynasties, gauntlet, farewell, rafters].filter((d) => d.length);
-    // dev only: ?saverScene=careerarc|rivalry|ringsweep plays just that scene kind (several runs of it)
+    // real-data scenes (scenes/realSceneData.ts): one-score finishes, a round career mark within reach, a retired legend against an active player
+    const twoMin = twoMinScenes(schedule).map((data): Scene => ({ kind: 'twominute', data }));
+    const milestones = milestoneScenes(players).map((data): Scene => ({ kind: 'milestone', data }));
+    const oldNew = oldNewScenes(players, careerFile ?? null).map((data): Scene => ({ kind: 'oldnew', data }));
+    const decks = [spot, pas, flyovers, cardScenes, duels, rewinds, dyks, lineups, trophies, champs, coachDeck, stunts, hofScenes, takeScenes, recs, rising, papers, chases, rivals, arcs, ringSweeps, twoMin, milestones, oldNew, market, classes, dynasties, gauntlet, farewell, rafters].filter((d) => d.length);
+    // dev only: ?saverScene=careerarc|rivalry|ringsweep plays just that scene kind (several runs of it); also twominute|milestone|oldnew
     const only = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('saverScene') : null;
     const mine = only ? decks.flat().filter((x) => x.kind === only) : [];
     if (mine.length) return { decks: [], fixed: Array.from({ length: 12 }, (_, i) => mine[i % mine.length]) };
@@ -2403,6 +2414,12 @@ const Screensaver = ({ onClose }: { onClose: () => void }) => {
         return <CareerArcScene data={s.data} ovr={ovrMap.get(playerKey(s.data.player)) ?? null} sprites={sprites} />;
       case 'ringsweep':
         return <RingSweepScene all={s.all} picks={s.picks} sprites={sprites} />;
+      case 'twominute':
+        return <TwoMinuteScene data={s.data} />;
+      case 'milestone':
+        return <MilestoneScene data={s.data} sprites={sprites} />;
+      case 'oldnew':
+        return <OldVsNewScene data={s.data} sprites={sprites} />;
       case 'hofclass':
         return <HofClassScene label={s.label} members={s.members} sprites={sprites} />;
       case 'take':
