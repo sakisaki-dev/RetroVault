@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
@@ -8,15 +8,12 @@ import { useCurrentClub } from '@/utils/club';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { useJerseyNumbers } from '@/utils/jerseys';
 import {
-  buildAchievements,
   buildCabinet,
   buildCoachFacts,
   buildNemeses,
   buildResume,
   buildStints,
-  readArcadeBests,
   seasonRows,
-  type ArcadeBests,
 } from '@/utils/frontOffice';
 import { usePlayerExtras } from '@/utils/playerExtras';
 import PlayerDetailCard from '@/components/PlayerDetailCard';
@@ -27,7 +24,6 @@ import SyncPanel from '@/components/frontoffice/SyncPanel';
 import { buildCoachAnalytics } from '@/utils/coachAnalytics';
 import FranchiseHistory from '@/components/frontoffice/FranchiseHistory';
 import TrophyCabinet from '@/components/frontoffice/TrophyCabinet';
-import Achievements from '@/components/frontoffice/Achievements';
 import RivalsPanel from '@/components/frontoffice/RivalsPanel';
 import ClubOffice from '@/components/frontoffice/ClubOffice';
 import '@/components/frontoffice/frontoffice.css';
@@ -35,22 +31,6 @@ import '@/components/frontoffice/foMotion.css';
 import '@/components/frontoffice/foColor.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useDeferredStage } from '@/hooks/useDeferredStage';
-
-/** Arcade bests live in localStorage; re-read when another tab writes or this window regains focus. */
-const useArcadeBests = (): ArcadeBests => {
-  const [bests, setBests] = useState(readArcadeBests);
-  useEffect(() => {
-    const refresh = () => setBests(readArcadeBests());
-    const onStorage = (e: StorageEvent) => (!e.key || e.key.startsWith('retroVault:games:')) && refresh();
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
-  return bests;
-};
 
 /** The current club's primary as an HSL triplet, lifted so it reads on the dark page (near-black clubs borrow their secondary). */
 const clubTriplet = (club: string | null): string => {
@@ -69,7 +49,6 @@ const FrontOfficeTab = () => {
   const { getAllPlayers } = useLeague();
   const players = useMemo(() => getAllPlayers(), [getAllPlayers]);
   const { numberFor } = useJerseyNumbers();
-  const arcade = useArcadeBests();
   const extras = usePlayerExtras();
   const [selected, setSelected] = useState<Player | null>(null);
   // Only the coach's header (the one block on the first screen) opens with the page; the sections below it follow one per
@@ -94,11 +73,6 @@ const FrontOfficeTab = () => {
       nemeses: buildNemeses(resume),
     };
   }, [content, players, extras.stints]);
-
-  const achievements = useMemo(
-    () => (content && model ? buildAchievements(content, model.resume, players, arcade) : []),
-    [content, model, players, arcade],
-  );
 
   if (loading) {
     return <PixelLoader label="Office" what="the front office" minHeight="60vh" className="container justify-start pt-[14vh]" />;
@@ -129,7 +103,6 @@ const FrontOfficeTab = () => {
       {stage >= 4 && <FranchiseHistory stints={stints} onPlayerSelect={setSelected} numberFor={numberFor} />}
       {stage >= 5 && (
         <>
-          <Achievements items={achievements} />
           {(content.rivalries.length > 0 || nemeses.length > 0) && (
             <RivalsPanel rivalries={editionRotate(content.rivalries, content.edition, 'fo-rivals')} nemeses={nemeses} resume={resume} />
           )}
