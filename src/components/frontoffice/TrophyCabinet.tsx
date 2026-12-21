@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { FINISH_META, seasonRecord, yourScore, type SeasonRow, type YourGame } from '@/utils/frontOffice';
 import { staggerStyle, teamColor, teamVars } from './shared';
+import CountUp from '@/components/brand/CountUp';
+import { stag } from '@/components/motion/Reveal';
 
 interface Shelf {
   team: string;
@@ -32,7 +34,7 @@ const TrophyCabinet = ({ shelves, seasonByYear }: { shelves: Shelf[]; seasonByYe
           Trophy cabinet
         </h2>
         <p className="text-xs text-muted-foreground max-sm:basis-full">
-          {totalW} trophies, {totalL} runner-up plaques. Hover, focus or tap one for the game.
+          <CountUp value={totalW} /> trophies, <CountUp value={totalL} /> runner-up plaques. Hover, focus or tap one for the game.
         </p>
       </div>
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -56,13 +58,13 @@ const TrophyCabinet = ({ shelves, seasonByYear }: { shelves: Shelf[]; seasonByYe
                 <TeamLogo team={team ?? s.team} size={32} decorative />
                 <h3 className="min-w-0 flex-1 truncate font-display text-lg uppercase tracking-tight">{team?.fullName ?? s.team}</h3>
                 <span className="lamp">
-                  <b>{s.wins}</b>–{s.losses}
+                  <b><CountUp value={s.wins} /></b>–<CountUp value={s.losses} />
                 </span>
               </div>
               <ul className="fo-shelf__row" aria-label={`${team?.name ?? s.team} trophies and plaques`}>
-                {s.games.map((g) =>
+                {s.games.map((g, gi) =>
                   g.won ? (
-                    <li key={g.year}>
+                    <li key={g.year} className="mo-pop" style={stag(gi, 45)}>
                       <button
                         type="button"
                         className="fo-trophy"
@@ -82,7 +84,7 @@ const TrophyCabinet = ({ shelves, seasonByYear }: { shelves: Shelf[]; seasonByYe
                       </button>
                     </li>
                   ) : (
-                    <li key={g.year}>
+                    <li key={g.year} className="mo-pop" style={stag(gi, 45)}>
                       <button
                         type="button"
                         className="fo-plaque"

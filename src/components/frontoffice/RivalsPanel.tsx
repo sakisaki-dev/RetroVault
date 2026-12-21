@@ -11,6 +11,7 @@ import { peekProps } from '@/components/peek/peekProps';
 import { useLeagueContent } from '@/utils/leagueContent';
 import { rivalryFilesOf } from '@/utils/rivalryFiles';
 import { RivalryFileStrip } from '@/components/rivalry/RivalryFilesRow';
+import NumText from '@/components/motion/NumText';
 
 /** A rival player's name: press and hold for his quick look */
 const RivalName = ({ name }: { name: string }) => {
@@ -107,7 +108,7 @@ const RivalsPanel = ({ rivalries, nemeses, resume }: RivalsPanelProps) => {
                     <div className="flex w-full shrink-0 gap-4 sm:w-auto sm:text-right">
                       {games.length > 0 && (
                         <div>
-                          <p className="fo-vs text-3xl leading-none">{record(games)}</p>
+                          <p className="fo-vs text-3xl leading-none"><NumText text={record(games)} /></p>
                           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Your SB record</p>
                         </div>
                       )}

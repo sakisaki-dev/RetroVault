@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { Achievement } from '@/utils/frontOffice';
 import { staggerStyle } from './shared';
+import CountUp from '@/components/brand/CountUp';
 
 const ICONS: Record<Achievement['icon'], LucideIcon> = {
   crown: Crown,
@@ -53,7 +54,7 @@ const Achievements = ({ items }: { items: Achievement[] }) => {
         </h2>
         <div className="flex w-full items-center gap-2 sm:w-64">
           <span className="whitespace-nowrap text-xs text-muted-foreground">
-            <b className="text-foreground">{unlocked}</b> of {items.length} unlocked
+            <b className="text-foreground"><CountUp value={unlocked} /></b> of {items.length} unlocked
           </span>
           <span
             className="fo-progress flex-1"

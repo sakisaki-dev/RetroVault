@@ -1,0 +1,44 @@
+/*
+ * Hall of Fame motion (the NFL edition's vocabulary: src/hooks/motion.css, src/components/motion/Reveal.tsx). The page's
+ * blocks rise in as they scroll into view (useAutoReveal marks each one data-mo="go"); inside them the score bars grow,
+ * a shine crosses every Perfect Hundred, and the newest class's moment waits for the scroll: curtains open, confetti
+ * falls and the cards rise one after another once the section is on screen (HallOfFameTab marks it data-mo itself).
+ * Transform and opacity only, under the "no preference" query: reduced motion (the OS or the site's switch) shows the
+ * finished page, and a Perfect Hundred only shines while its block is on screen.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-mo='go'], [data-mo='seen']) .hof-gauge__fill {
+    transform-origin: 0 50%;
+    animation: mo-grow 900ms var(--ease-out) 200ms backwards;
+  }
+  /* the plaque opens on demand, so its bars grow as it mounts */
+  .hof-plaque-fill {
+    transform-origin: 0 50%;
+    animation: mo-grow 800ms var(--ease-out) 300ms backwards;
+  }
+
+  /* the newest class: held closed until it scrolls into view */
+  [data-mo='wait'] .hof-curtain,
+  [data-mo='wait'] .hof-confetti i {
+    animation-play-state: paused;
+  }
+
+  /* a shine across the Perfect Hundreds */
+  .hof-coin--perfect .hof-coin__disc { overflow: hidden; }
+  .hof-coin--perfect .hof-coin__disc::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, hsl(0 0% 100% / 0.75), transparent);
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  :is([data-mo='go'], [data-mo='seen']) .hof-coin--perfect .hof-coin__disc::after {
+    animation: hof-perfect-shine 4.5s ease-in-out 700ms 3;
+  }
+  @keyframes hof-perfect-shine {
+    0%, 62% { transform: translateX(-130%) skewX(-18deg); }
+    100% { transform: translateX(330%) skewX(-18deg); }
+  }
+}

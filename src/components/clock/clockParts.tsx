@@ -1,10 +1,14 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import TeamLogo from '@/components/brand/TeamLogo';
 import GameSprite from '@/components/GameSprite';
 import type { SpriteAction } from '@/utils/gameSprites';
 import { getReadableTextOn, getTeamColors, liftForDarkBg } from '@/utils/teamColors';
 import type { Player } from '@/types/player';
+import CountUp from '@/components/brand/CountUp';
+import { stag, useReveal } from '@/components/motion/Reveal';
+import { peekProps } from '@/components/peek/peekProps';
+import { usePhone } from '@/hooks/usePhone';
 import { RATINGS, type Rating } from './saveData';
 import { isDefense, longClock, type ClockPlayer } from './clockModel';
 
@@ -92,6 +96,99 @@ export const ClockStage = ({
     </span>
     <GameSprite player={{ name: c.name, position: c.pos, team: c.team }} team={c.team} kind={size === 'row' ? 'bust' : 'figure'} size={size === 'spot' ? 'l' : 'm'} action={action} className="clk-stage__sprite" />
   </span>
+  );
+};
+
+/**
+ * A leaver's poster figure: his real sprite (GameSprite) over a silhouette of itself. The sprite fades to the shape
+ * and back on a loop, as if the clock ran out (clock.css; it runs only while the rail is on screen, never under
+ * reduced motion). With no private sprites (the public build) the club's logo stands in, full strength.
+ */
+export const PosterFigure = ({ c, delay = 0 }: { c: Pick<ClockPlayer, 'name' | 'pos' | 'team'>; delay?: number }) => {
+  const [ref, shown] = useSpriteShown();
+  const phone = usePhone();
+  const sprite = <GameSprite player={{ name: c.name, position: c.pos, team: c.team }} team={c.team} kind="figure" size={phone ? 'm' : 'l'} action="idle" />;
+  return (
+    <span ref={ref} className={cn('clk-pz__fig', shown && 'is-sprite')} aria-hidden="true" style={{ '--d': `${delay}ms` } as CSSProperties}>
+      <span className="clk-pz__logo">
+        <TeamLogo team={c.team} size={96} decorative />
+      </span>
+      <span className="clk-pz__sil">{sprite}</span>
+      <span className="clk-pz__fg">{sprite}</span>
+    </span>
+  );
+};
+
+/** Keeps `on` true while the element is on screen (the posters' fade loop only runs then) */
+const useOnScreen = () => {
+  const ref = useRef<HTMLElement | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.1 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, on] as const;
+};
+
+export interface PosterItem {
+  c: ClockPlayer;
+  no: number;
+  /** The corner tag ("ENDS Y98", "+16 ROOM") */
+  tag: string;
+  /** The tag is red (a final season) */
+  hot?: boolean;
+  /** Three figures under the name; `gold` marks the headline one */
+  stats: { label: string; value: number; gold?: boolean }[];
+  label: string;
+}
+
+/**
+ * Swipeable posters in club colours (a scroll-snap rail on a phone, an even grid on a desktop): the three best careers
+ * on their way out, or the three with most room to grow. Each rises in as the rail scrolls into view, its figures roll
+ * like an odometer, and the sprite fades to its silhouette and back while the rail is on screen.
+ */
+export const PosterRail = ({ items, onSelect }: { items: PosterItem[]; onSelect: (p: Player) => void }) => {
+  const [rail, live] = useOnScreen();
+  const reveal = useReveal<HTMLOListElement>();
+  const setRail = (el: HTMLOListElement | null) => {
+    rail.current = el;
+    reveal(el);
+  };
+  return (
+    <ol ref={setRail} data-no-mo className="clk-rail" data-live={live ? '' : undefined} style={{ '--n': items.length } as CSSProperties}>
+      {items.map(({ c, no, tag, hot, stats, label }, i) => (
+        <li key={c.key} className="clk-pz mo-pop" style={{ ...clubVars(c.team), ...stag(i, 90) }}>
+          <button type="button" className="clk-pz__btn" {...peekProps(c.player)} onClick={() => c.player && onSelect(c.player)} aria-label={label}>
+            <span className={cn('clk-pz__end', hot && 'is-final')}>{tag}</span>
+            <span className="clk-pz__no" aria-hidden="true">
+              {no}
+            </span>
+            <PosterFigure c={c} delay={i * 700 + 1000} />
+            <span className="clk-pz__name">
+              <small>{c.name.split(' ')[0]}</small>
+              {c.name.split(' ').slice(1).join(' ') || c.name}
+            </span>
+            <span className="clk-pz__meta">
+              {c.pos} · AGE {c.age}
+            </span>
+            {c.player && <Medals p={c.player} className="clk-pz__medals" />}
+            <span className="clk-pz__st">
+              {stats.map((x) => (
+                <span key={x.label} className={x.gold ? 'is-gold' : undefined}>
+                  <b>
+                    <CountUp value={x.value} />
+                  </b>
+                  <em>{x.label}</em>
+                </span>
+              ))}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 };
 
@@ -218,12 +315,12 @@ export const StarRow = ({ half, px = 2, className, label }: { half: number; px?:
 // ---------- Scoreboard pieces: lamp stat bar, the countdown pips, medals ----------
 
 /** A tight scoreboard stat bar: small pixel labels over gold lamp digits */
-export const LampBar = ({ cells, className }: { cells: { label: string; value: string; tone?: 'gold' | 'chalk' | 'turf' }[]; className?: string }) => (
+export const LampBar = ({ cells, className }: { cells: { label: string; value: string; count?: number; tone?: 'gold' | 'chalk' | 'turf' }[]; className?: string }) => (
   <dl className={cn('clk-lamps', className)}>
     {cells.map((x) => (
       <div key={x.label} className={x.tone ? `is-${x.tone}` : undefined}>
         <dt>{x.label}</dt>
-        <dd>{x.value}</dd>
+        <dd>{x.count === undefined ? x.value : <CountUp value={x.count} />}</dd>
       </div>
     ))}
   </dl>

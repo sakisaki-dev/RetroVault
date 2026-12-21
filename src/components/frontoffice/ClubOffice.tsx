@@ -26,6 +26,7 @@ import {
 import CapSheet, { Stars } from './CapSheet';
 import { Desk, Lamp, PickToken, inkOf } from './board';
 import { Coach, Facility, PixelIcon, SafeSign, WarnSign, type PixelIconId } from './pixelArt';
+import CountUp from '@/components/brand/CountUp';
 
 /**
  * The club office: the coached club's cap sheet, coordinators, front desk, facilities and the game's lifetime counters,
@@ -79,7 +80,7 @@ const StrengthGauge = ({ s, role, note }: { s: Strength; role: string; note?: st
       <div className="flex items-center justify-between gap-2">
         <span className="fo-label">Team {s.side}</span>
         <span className="fo-gauge__read">
-          <b>{s.rating}</b>/10
+          <b><CountUp value={s.rating} /></b>/10
         </span>
       </div>
       <div className="fo-gauge__track" role="img" aria-label={`Team ${s.side} ${s.rating} of 10; the raw sum is ${s.raw.toFixed(1)}`}>
@@ -178,7 +179,7 @@ const FrontDesk = ({ state }: { state: OfficeState }) => {
         <span className="fo-tile__top">
           <span className="fo-label">Fans</span>
           <span className="fo-tile__read">
-            <b>{st.fans}</b>/100
+            <b><CountUp value={st.fans} /></b>/100
           </span>
         </span>
         <Leds value={st.fans} of={100} segments={10} label="Fan rating" />
@@ -187,7 +188,7 @@ const FrontDesk = ({ state }: { state: OfficeState }) => {
         <span className="fo-tile__top">
           <span className="fo-label">Coach rating</span>
           <span className="fo-tile__read">
-            <b>{st.coach_rating}</b>/20
+            <b><CountUp value={st.coach_rating} /></b>/20
           </span>
         </span>
         <Leds value={st.coach_rating} of={20} segments={10} label="Coach rating" />
@@ -292,7 +293,7 @@ const Facilities = ({ state }: { state: OfficeState }) => {
               <div className="flex items-baseline justify-between gap-1">
                 <span className="fo-station__name">{FACILITY_NAME[f.id]}</span>
                 <span className="fo-tile__read">
-                  <b>{f.level}</b>/{FACILITY_MAX}
+                  <b><CountUp value={f.level} /></b>/{FACILITY_MAX}
                 </span>
               </div>
               <span className="fo-pips" role="img" aria-label={`Level ${f.level} of ${FACILITY_MAX}`}>

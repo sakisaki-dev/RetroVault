@@ -3,6 +3,7 @@ import { findNFLTeam } from '@/utils/nflTeams';
 import TeamLogo from '../brand/TeamLogo';
 import { HallHeading, ScoreGauge } from './hofParts';
 import { clubColors } from './hofUtils';
+import CountUp from '@/components/brand/CountUp';
 
 export interface BallotRow {
   entry: HofCase & { since?: string; yearsOnBallot?: number };
@@ -29,7 +30,9 @@ const Row = ({ row, bar, note }: { row: BallotRow; bar: number; note: string }) 
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`block pr-0.5 font-display text-2xl font-extrabold italic leading-none tabular-nums ${over ? 'hof-metal-text' : 'text-chalk'}`}>{entry.score}</span>
+          <span className={`block pr-0.5 font-display text-2xl font-extrabold italic leading-none tabular-nums ${over ? 'hof-metal-text' : 'text-chalk'}`}>
+            <CountUp value={entry.score} />
+          </span>
           <span className="block font-pixel text-[8px] uppercase text-muted-foreground">{over ? 'Over the bar' : `${bar - entry.score} short`}</span>
         </span>
       </span>

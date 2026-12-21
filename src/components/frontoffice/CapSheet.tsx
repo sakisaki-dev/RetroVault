@@ -10,6 +10,7 @@ import { usePhone } from '@/hooks/usePhone';
 import type { CapRow, OfficeState } from '@/utils/clubOffice';
 import { Desk, Lamp, PickToken } from './board';
 import { peekProps } from '../peek/peekProps';
+import CountUp from '@/components/brand/CountUp';
 
 /** Half-stars (1 to 10) as five stars. */
 export const Stars = ({ half, className }: { half: number; className?: string }) => {
@@ -113,7 +114,7 @@ const CapSheet = ({ state, rows, playerFor, onPlayerSelect }: CapSheetProps) => 
       title="Cap sheet"
       chip={
         <Lamp>
-          <b>{payroll}</b>/{cap}
+          <b><CountUp value={payroll} /></b>/{cap}
         </Lamp>
       }
       caption={
@@ -200,7 +201,7 @@ const CapSheet = ({ state, rows, playerFor, onPlayerSelect }: CapSheetProps) => 
           const player = playerFor(r);
           const grow = r.ceiling - r.stars;
           return (
-            <div key={r.key} className="fo-cap__row" role="row" {...peekProps(player)}>
+            <div key={`${sort.key}${sort.desc ? 'd' : 'a'}${r.key}`} className="fo-cap__row mo-xfade" role="row" {...peekProps(player)}>
               <div role="cell" className="fo-cap__who">
                 <span className="fo-cap__face" aria-hidden="true">
                   <Bust player={player} r={r} team={state.club} size="s" />

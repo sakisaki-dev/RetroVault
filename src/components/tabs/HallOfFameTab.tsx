@@ -19,6 +19,9 @@ import HofLegends from '../hof/HofLegends';
 import { Laurel, MedalCoin, RibbonBanner } from '../hof/hofParts';
 import { roman } from '../hof/hofUtils';
 import PixelLoader from '@/components/ui/PixelLoader';
+import { stag, useReveal } from '@/components/motion/Reveal';
+import CountUp from '@/components/brand/CountUp';
+import '../hof/hofMotion.css';
 
 const keyOf = (p: Pick<Player, 'name' | 'position'>) => `${p.position}:${p.name}`;
 const shortClass = (label: string, season: string) => (/inaugural/i.test(label) ? 'Inaugural' : season);
@@ -44,6 +47,8 @@ const HallOfFameTab = () => {
   const extras = usePlayerExtras();
   const { index: jerseys, numberFor } = useJerseyNumbers();
   const currentClub = useCurrentClub();
+  // the newest class's moment (curtains, confetti, cards rising) plays when it scrolls into view, not while it is below the fold
+  const revealDebut = useReveal<HTMLElement>();
 
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [cardPlayer, setCardPlayer] = useState<Player | null>(null);
@@ -167,20 +172,20 @@ const HallOfFameTab = () => {
         </h1>
         <p className="hof-inscription mt-3 text-[13px] sm:text-base" aria-label={`${hof.members.length} members enshrined`}>
           <span aria-hidden="true">
-            {roman(hof.members.length)} <span className="text-gold/70">·</span> {hof.members.length} enshrined
+            {roman(hof.members.length)} <span className="text-gold/70">·</span> <CountUp value={hof.members.length} /> enshrined
           </span>
         </p>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground sm:text-base">
-          <span className="mr-1.5 inline-block rounded-sm bg-gold px-1.5 py-0.5 align-middle font-pixel text-[9px] uppercase text-night">Bar {hof.bar}</span>
+          <span className="mr-1.5 inline-block rounded-sm bg-gold px-1.5 py-0.5 align-middle font-pixel text-[9px] uppercase text-night">Bar <CountUp value={hof.bar} /></span>
           Retired players with a Hall of Fame Score of {hof.bar}, at most {hof.cap} a class
         </p>
 
         <nav aria-label="Classes" className="hof-floor -mx-12 -mb-5 mt-5 px-3 pb-3 pt-3.5 sm:-mx-20 sm:-mb-6 sm:px-6">
           <ol className="relative -mx-1 flex gap-2 overflow-x-auto px-1 pb-1.5 pt-0.5 scrollbar-none sm:justify-center">
-            {hof.classes.map((c) => {
+            {hof.classes.map((c, ci) => {
               const on = classFilter === c.season;
               return (
-                <li key={c.season} className="shrink-0">
+                <li key={c.season} className="hof-reveal shrink-0" style={{ ['--i' as string]: Math.min(ci, 12) }}>
                   <button
                     type="button"
                     aria-pressed={on}
@@ -200,7 +205,7 @@ const HallOfFameTab = () => {
 
       {/* 2. Newest class */}
       {latest && latestMembers.length > 0 && (
-        <section aria-labelledby="hof-class-title" className="hof-debut mb-10 pb-5 pt-5 sm:pb-6">
+        <section ref={revealDebut} aria-labelledby="hof-class-title" className="hof-debut mo-auto mb-10 pb-5 pt-5 sm:pb-6">
           <span aria-hidden="true" className="hof-debut__spot" />
           <span aria-hidden="true" className="hof-curtain hof-curtain--l" />
           <span aria-hidden="true" className="hof-curtain hof-curtain--r" />
@@ -230,8 +235,8 @@ const HallOfFameTab = () => {
             </h2>
           </div>
           <ul className={`mx-auto mt-4 grid gap-4 ${latestMembers.length > 1 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'max-w-md'}`}>
-            {latestMembers.map((i) => (
-              <li key={i.member.key}>
+            {latestMembers.map((i, ix) => (
+              <li key={i.member.key} className="mo-rise" style={stag(ix, 120)}>
                 <button
                   type="button"
                   onClick={() => setOpenKey(i.member.key)}
@@ -242,7 +247,7 @@ const HallOfFameTab = () => {
                     <ProPlayerBanner size="compact" name={i.member.name} position={i.member.pos} team={i.club} number={i.number} hallOfFamer interactive />
                   </span>
                   <span className="mt-3 flex items-center gap-3 px-1">
-                    <MedalCoin score={i.member.score} size={46} />
+                    <MedalCoin score={i.member.score} size={46} count />
                     <span className="min-w-0 flex-1">
                       <RibbonBanner firstBallot={i.member.firstBallot} veteran={i.member.veteran} />
                       <span className="mt-1 block text-sm text-chalk/85">

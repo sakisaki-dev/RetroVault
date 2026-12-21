@@ -29,6 +29,7 @@ import Achievements from '@/components/frontoffice/Achievements';
 import RivalsPanel from '@/components/frontoffice/RivalsPanel';
 import ClubOffice from '@/components/frontoffice/ClubOffice';
 import '@/components/frontoffice/frontoffice.css';
+import '@/components/frontoffice/foMotion.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useDeferredStage } from '@/hooks/useDeferredStage';
 

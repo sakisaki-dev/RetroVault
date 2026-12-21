@@ -5,7 +5,9 @@ import type { Player, Position } from '@/types/player';
 import { TOP_PICKS_CEILING, draftBands, draftCeiling, growthSeasons, improveChance, prospectBoard, PROSPECT_MAX_AGE, starsOf, type ClockPlayer } from './clockModel';
 import ClubStrip from '@/components/brand/ClubStrip';
 import TeamLogo from '@/components/brand/TeamLogo';
-import { ClockStage, LampBar, RatingBars, StarRow, clubVars, starText } from './clockParts';
+import CountUp from '@/components/brand/CountUp';
+import { stag, useReveal } from '@/components/motion/Reveal';
+import { ClockStage, LampBar, PosterRail, RatingBars, StarRow, clubVars, starText } from './clockParts';
 import { peekProps } from '@/components/peek/peekProps';
 
 /** The coach's record the next draft is built from (ClockPage works it out from coach.json and the save) */
@@ -62,8 +64,11 @@ const DraftStrip = ({ d }: { d: DraftInfo }) => {
   );
 };
 
-const Row = ({ c, rank, onSelect }: { c: ClockPlayer; rank: number; onSelect: (p: Player) => void }) => {
+const Row = ({ c, rank, i, onSelect }: { c: ClockPlayer; rank: number; i: number; onSelect: (p: Player) => void }) => {
   const st = starsOf(c);
+  const reveal = useReveal<HTMLLIElement>();
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  const reached = sum(c.max) ? sum(c.now) / sum(c.max) : 1;
   const inner = (
     <>
       <span className="clk-bs__mark" aria-hidden="true">
@@ -84,7 +89,7 @@ const Row = ({ c, rank, onSelect }: { c: ClockPlayer; rank: number; onSelect: (p
         <StarRow half={st.potential} px={2} label="" />
       </span>
       <span className="clk-plus" aria-label={`${c.room} rating points of room to grow`}>
-        +{c.room}
+        +<CountUp value={c.room} />
       </span>
       <RatingBars c={c} className="clk-bars--mini" />
       <LampBar
@@ -94,10 +99,13 @@ const Row = ({ c, rank, onSelect }: { c: ClockPlayer; rank: number; onSelect: (p
           { label: 'SEASONS', value: growthSeasons(c.age).toFixed(1), tone: 'chalk' },
         ]}
       />
+      <span className="clk-drain clk-drain--up" aria-hidden="true">
+        <i style={{ transform: `scaleX(${Math.max(0.03, reached).toFixed(3)})` }} />
+      </span>
     </>
   );
   return (
-    <li>
+    <li ref={reveal} className="mo-auto" style={stag(i % 6)}>
       {c.player ? (
         <button type="button" className="clk-bs clk-bs--pro" style={clubVars(c.team)} {...peekProps(c.player)} onClick={() => onSelect(c.player!)} aria-label={`${rank}. ${c.name}, ${c.pos}, ${c.team}, age ${c.age}. Open his card`}>
           {inner}
@@ -118,6 +126,8 @@ const ProspectBoard = ({ all, onSelect, draft }: Props) => {
   const list = pos === 'ALL' ? board : board.filter((c) => c.pos === pos);
   if (!board.length) return <p className="clk-empty">No players under 25 in the save.</p>;
   const top = board[0];
+  const lead = board.slice(0, 3);
+  const leadKeys = new Set(lead.map((c) => c.key));
   const capped = board.filter((c) => c.room === 0).length;
   return (
     <div className="clk-stack">
@@ -127,15 +137,37 @@ const ProspectBoard = ({ all, onSelect, draft }: Props) => {
       </p>
       {draft && <DraftStrip d={draft} />}
       <Choice<string> label="Filter by position" prefix="POS" value={pos} onChange={(v) => setPos(v as typeof pos)} options={(['ALL', ...positions] as const).map((p) => ({ value: p as string, label: p === 'ALL' ? 'All' : p, text: p === 'ALL' ? 'All' : p }))} />
+      <section aria-labelledby="clk-rise">
+        <h3 id="clk-rise" className="clk-sb">
+          <span className="clk-sb__t">On the rise</span>
+          <span className="clk-sb__note">the most room to grow</span>
+        </h3>
+        <PosterRail
+          items={lead.map((c, i) => ({
+            c,
+            no: i + 1,
+            tag: `+${c.room} ROOM`,
+            stats: [
+              { label: 'AGE', value: c.age },
+              { label: 'GROWS %', value: Math.round(improveChance(c.age) * 100) },
+              { label: 'ROOM', value: c.room, gold: true },
+            ],
+            label: `No. ${i + 1}, ${c.name}, ${c.pos}, ${c.team}, age ${c.age}, ${c.room} rating points of room to grow. Open his card`,
+          }))}
+          onSelect={onSelect}
+        />
+      </section>
       <section aria-labelledby="clk-room">
         <h3 id="clk-room" className="clk-sb clk-sb--sticky">
           <span className="clk-sb__t">Room to grow</span>
-          <span className="clk-sb__n">{list.length}</span>
+          <span className="clk-sb__n">
+            <CountUp value={list.filter((c) => !leadKeys.has(c.key)).length} now />
+          </span>
           <span className="clk-sb__note">stars now › potential · bars: now and room to his ceiling</span>
         </h3>
-        <ol className="clk-strips">
-          {list.map((c) => (
-            <Row key={c.key} c={c} rank={board.indexOf(c) + 1} onSelect={onSelect} />
+        <ol key={pos} data-no-mo className="clk-strips">
+          {list.filter((c) => !leadKeys.has(c.key)).map((c, i) => (
+            <Row key={c.key} c={c} rank={board.indexOf(c) + 1} i={i} onSelect={onSelect} />
           ))}
         </ol>
       </section>

@@ -9,6 +9,8 @@ import type { CoachInfo } from '@/utils/leagueContent';
 import { FinishTag } from './SeasonLog';
 import { FINISH_ICONS } from './finishIcons';
 import { staggerStyle, teamColor, yearSpan } from './shared';
+import NumText from '@/components/motion/NumText';
+import CountUp from '@/components/brand/CountUp';
 
 const abbrOf = (team: string) => findNFLTeam(team)?.abbreviation ?? team;
 const pct1 = (n: number) => `${Math.round(n * 100)}%`;
@@ -201,16 +203,16 @@ const StintReport = ({ a }: { a: CoachAnalytics }) => {
                     <span className="text-muted-foreground">{yearSpan(s.firstYear, s.lastYear)}</span>
                   </span>
                 </td>
-                <td className="num font-mono whitespace-nowrap">{`${r.w}–${r.l}–${r.t}`}</td>
+                <td className="num font-mono whitespace-nowrap"><NumText text={`${r.w}–${r.l}–${r.t}`} /></td>
                 <td>
                   <span className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs">{fmtPct(r.pct)}</span>
+                    <span className="font-mono text-xs"><NumText text={fmtPct(r.pct)} /></span>
                     <span className="fo-minibar" aria-hidden="true">
                       <span style={{ width: `${8 + ((r.pct - minPct) / Math.max(0.001, 1 - minPct)) * 92}%`, ['--fo-team' as string]: teamColor(s.team) }} />
                     </span>
                   </span>
                 </td>
-                <td className="num font-display font-bold text-gold">{r.titles}</td>
+                <td className="num font-display font-bold text-gold"><CountUp value={r.titles} /></td>
                 <td className="num font-mono">{r.titlesPerSeason.toFixed(2)}</td>
                 <td className="num font-mono whitespace-nowrap">{`${r.titles}/${r.playoffTrips}`}</td>
                 <td className="num font-mono">{r.firstTitleIn ? `Yr ${r.firstTitleIn}` : '—'}</td>
@@ -232,8 +234,8 @@ const TitleConversion = ({ a }: { a: CoachAnalytics }) => {
   return (
     <>
       <p className="fo-big">
-        {a.titles}
-        <span className="text-muted-foreground"> / {a.playoffTrips}</span>
+        <CountUp value={a.titles} />
+        <span className="text-muted-foreground"> / <CountUp value={a.playoffTrips} /></span>
       </p>
       <p className="text-xs text-muted-foreground">
         {pct1(a.titles / Math.max(1, a.playoffTrips))} of playoff trips ended with a ring · {a.playoffTrips} trips in {a.seasons} seasons
@@ -253,7 +255,7 @@ const TitleConversion = ({ a }: { a: CoachAnalytics }) => {
               <span className={`fo-swatch fo-seg--${p.kind}`} aria-hidden="true" />
               <Icon className={`h-3.5 w-3.5 shrink-0 fo-fin--${p.kind}`} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{FINISH_META[p.kind].label}</span>
-              <b className="font-mono tabular-nums">{p.count}</b>
+              <b className="font-mono tabular-nums"><CountUp value={p.count} /></b>
             </li>
           );
         })}
@@ -267,8 +269,8 @@ const RebuildSpeed = ({ a }: { a: CoachAnalytics }) => {
   return (
     <>
       <p className="fo-big">
-        {a.yearOneTitles}
-        <span className="text-muted-foreground"> / {a.stints.length}</span>
+        <CountUp value={a.yearOneTitles} />
+        <span className="text-muted-foreground"> / <CountUp value={a.stints.length} /></span>
       </p>
       <p className="text-xs text-muted-foreground">
         stops where he won it all in year 1
@@ -281,7 +283,7 @@ const RebuildSpeed = ({ a }: { a: CoachAnalytics }) => {
             <span className="fo-minibar fo-minibar--tall" aria-hidden="true">
               <span className={cn(b.bucket === 'Never' && 'is-never')} style={{ width: `${(b.count / max) * 100}%` }} />
             </span>
-            <b className="text-right font-mono tabular-nums">{b.count}</b>
+            <b className="text-right font-mono tabular-nums"><CountUp value={b.count} /></b>
           </li>
         ))}
       </ul>
@@ -298,9 +300,9 @@ const ConferenceSplit = ({ a }: { a: CoachAnalytics }) => {
         {a.conferences.map((c) => (
           <div key={c.conf} className="rounded-md border border-border/60 bg-black/30 p-2">
             <p className="font-pixel text-[9px] uppercase text-muted-foreground">{c.conf}</p>
-            <p className="font-display text-lg leading-tight">{seasonRecord(c)}</p>
+            <p className="font-display text-lg leading-tight"><NumText text={seasonRecord(c)} /></p>
             <p className="text-xs text-muted-foreground">
-              {fmtPct(c.pct)} · <b className="text-gold">{c.titles}</b> titles · {c.seasons} yrs
+              <NumText text={fmtPct(c.pct)} /> · <b className="text-gold"><CountUp value={c.titles} /></b> titles · <CountUp value={c.seasons} /> yrs
             </p>
             <p className="mt-1 flex flex-wrap gap-0.5" aria-label={`${c.conf} teams: ${c.teams.join(', ')}`}>
               {c.teams.map((t) => (
@@ -332,7 +334,7 @@ const PlayoffEdge = ({ a }: { a: CoachAnalytics }) => {
   return (
     <>
       <p className="fo-big">
-        {signed(a.clutch ?? 0)}
+        <NumText text={signed(a.clutch ?? 0)} />
         <span className="ml-1 text-sm font-semibold uppercase text-muted-foreground">clutch</span>
       </p>
       <p className="text-xs text-muted-foreground">playoff win % minus regular-season win %</p>
@@ -346,7 +348,7 @@ const PlayoffEdge = ({ a }: { a: CoachAnalytics }) => {
             <span className="fo-minibar fo-minibar--tall" aria-hidden="true">
               <span className={i ? 'is-gold' : undefined} style={{ width: `${r.pct * 100}%` }} />
             </span>
-            <b className="text-right font-mono">{fmtPct(r.pct)}</b>
+            <b className="text-right font-mono"><NumText text={fmtPct(r.pct)} /></b>
           </li>
         ))}
       </ul>
@@ -509,7 +511,7 @@ const AdvancedStats = ({ analytics: a, facts, coach, rows }: AdvancedStatsProps)
             {tiles(facts, a).map((t, i) => (
               <li key={t.label} className="fo-lamp fo-lamp--sm stagger-in" style={staggerStyle(i)}>
                 <span className="fo-lamp__label">{t.label}</span>
-                <span className="fo-lamp__value">{t.value}</span>
+                <span className="fo-lamp__value"><NumText text={t.value} /></span>
                 <span className="fo-lamp__sub">{t.sub}</span>
               </li>
             ))}

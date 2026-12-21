@@ -55,7 +55,7 @@ const HofLegends = ({ items, onOpen }: { items: GalleryItem[]; onOpen: (key: str
                   <span className="!absolute left-3 top-3">
                     <TeamLogo team={team ?? club} size={30} decorative backed />
                   </span>
-                  <MedalCoin score={member.score} size={44} className="!absolute right-3 top-3" />
+                  <MedalCoin score={member.score} size={44} count className="!absolute right-3 top-3" />
 
                   {sprites && (
                     <span className="hof-legend__stage" aria-hidden="true" style={{ ['--hof-club' as string]: team ? `hsl(${team.primaryColor})` : 'hsl(var(--gold))' }}>

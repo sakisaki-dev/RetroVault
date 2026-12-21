@@ -6,6 +6,7 @@ import { HallHeading } from './hofParts';
 import { clubColors, fmt } from './hofUtils';
 import { cn } from '@/lib/utils';
 import { peekKeyProps } from '@/components/peek/peekProps';
+import CountUp from '@/components/brand/CountUp';
 
 /** Rings of Honor: pick a club, see its ring (Hall of Famers first, in gold), in the club's colours. */
 const RingsOfHonor = ({
@@ -91,12 +92,18 @@ const RingsOfHonor = ({
           <div className="min-w-0">
             <h3 className="truncate font-display text-xl font-extrabold uppercase italic text-chalk">{team?.fullName ?? 'Club'}</h3>
             <p className="font-pixel text-[9px] uppercase text-muted-foreground">
-              {list.length ? `${list.length} in the ring · ${list.filter((e) => e.hof).length} Hall of Famer${list.filter((e) => e.hof).length === 1 ? '' : 's'}` : 'No ring yet'}
+              {list.length ? (
+                <>
+                  <CountUp value={list.length} /> in the ring · <CountUp value={list.filter((e) => e.hof).length} /> Hall of Famer{list.filter((e) => e.hof).length === 1 ? '' : 's'}
+                </>
+              ) : (
+                'No ring yet'
+              )}
             </p>
           </div>
         </div>
         {list.length ? (
-          <ol className="divide-y divide-line/60">
+          <ol key={teamId} className="divide-y divide-line/60 mo-xfade">
             {list.map((e) => (
               <li key={`${e.pos}:${e.name}`}>
                 <button

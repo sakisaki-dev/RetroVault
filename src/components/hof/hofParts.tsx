@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import { tierClass, tierOf } from './hofUtils';
 import './hof.css';
+import CountUp from '@/components/brand/CountUp';
 
 /** The 0-100 Hall of Fame Score as a small gold medal. */
 export const ScoreMedal = ({ score, size = 'md', className }: { score: number; size?: 'sm' | 'md' | 'lg'; className?: string }) => {
@@ -25,13 +26,13 @@ export const ScoreMedal = ({ score, size = 'md', className }: { score: number; s
  * The score as a medal on a ribbon: a metallic coin in its tier's finish (diamond, gold, bronze) with two
  * V-cut ribbon tails. `size` is the coin's diameter in px; the tails hang about half a coin below it.
  */
-export const MedalCoin = ({ score, size = 34, className }: { score: number; size?: number; className?: string }) => {
+export const MedalCoin = ({ score, size = 34, className, count = false }: { score: number; size?: number; className?: string; count?: boolean }) => {
   const tail = Math.round(size * 0.55);
   const w = size;
   const h = size + tail;
   return (
     <span
-      className={cn('hof-coin', tierClass(score), className)}
+      className={cn('hof-coin', tierClass(score), score >= 100 && 'hof-coin--perfect', className)}
       style={{ width: w, height: h }}
       role="img"
       aria-label={`Hall of Fame Score ${score} of 100`}
@@ -46,7 +47,7 @@ export const MedalCoin = ({ score, size = 34, className }: { score: number; size
         style={{ width: size, height: size, fontSize: Math.round(size * 0.47) }}
         aria-hidden="true"
       >
-        {score}
+        {count ? <CountUp value={score} /> : score}
       </span>
     </span>
   );
@@ -183,7 +184,7 @@ export const ScoreGauge = ({ score, bar, label, className }: { score: number; ba
       aria-valuetext={`${score} of 100; the bar is ${bar}`}
     >
       <span
-        className="absolute inset-y-0 left-0 rounded-full"
+        className="hof-gauge__fill absolute inset-y-0 left-0 rounded-full"
         style={{
           width: `${Math.max(2, Math.min(100, score))}%`,
           background: over ? 'linear-gradient(180deg, hsl(45 100% 80%), hsl(43 100% 58%) 50%, hsl(36 90% 40%))' : 'hsl(var(--sky) / 0.75)',
