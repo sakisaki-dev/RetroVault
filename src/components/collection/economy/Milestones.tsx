@@ -17,6 +17,7 @@ import Pennant from './Pennant';
 import SlabFrame from './SlabFrame';
 import { PixelRows, PyroCannon } from './pixel';
 import { jerseyOf, type TopCard } from './useRewards';
+import { PackSettings, packRewardAction, packRewardOn, packRewardPreview, withWrapperTiles, type Tile } from './PackRewardParts';
 import './rewards.css';
 
 interface MilestonesProps {
@@ -29,7 +30,7 @@ interface MilestonesProps {
 }
 
 const short = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}K`);
-const KIND_LABEL: Record<Milestone['kind'], string> = { binder: 'Binder cover', back: 'Card back', slab: 'Display', pyro: 'Walkout', case: 'Collection' };
+const KIND_LABEL: Record<Milestone['kind'], string> = { binder: 'Binder cover', back: 'Card back', slab: 'Display', pyro: 'Walkout', case: 'Collection', wrapper: 'Pack wrapper', tear: 'Pack slasher', reveal: 'Walkout reveal', confetti: 'Pull confetti' };
 const CUP_BANDS = ['140 45% 32%', '215 70% 45%', '38 85% 52%', '0 70% 46%', '270 50% 48%', '190 70% 40%', '330 60% 50%', '45 90% 55%'];
 
 // ---------- the value track ----------
@@ -122,7 +123,9 @@ const SlabPreview = ({ info, state, total }: { info?: CardInfo; state: Collectio
   );
 };
 
-const Preview = ({ m, props }: { m: Milestone; props: { state: CollectionState; top: TopCard[]; byKey: Map<string, CardInfo>; total: number; pyro: boolean; cups: number } }) => {
+const Preview = ({ m, props }: { m: Tile; props: { state: CollectionState; top: TopCard[]; byKey: Map<string, CardInfo>; total: number; pyro: boolean; cups: number } }) => {
+  const pack = packRewardPreview(m, props.state);
+  if (pack) return pack;
   switch (m.kind) {
     case 'binder':
       return (
@@ -160,7 +163,7 @@ const Preview = ({ m, props }: { m: Milestone; props: { state: CollectionState; 
 const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   const unlocked = new Set(state.unlocks ?? []);
   const next = MILESTONES.find((m) => !unlocked.has(m.id));
-  const active = { binder: activeCosmetic(state, 'binder'), back: activeCosmetic(state, 'back') };
+  const active = { binder: activeCosmetic(state, 'binder'), back: activeCosmetic(state, 'back'), wrapper: activeCosmetic(state, 'wrapper'), tear: activeCosmetic(state, 'tear'), reveal: activeCosmetic(state, 'reveal') };
   const slab = slabKey(state);
   const pyro = pyroOn(state);
   const total = byKey.size;
@@ -194,8 +197,10 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   });
   const doneClubs = wall.filter((w) => w.done).length;
 
-  const action = (m: Milestone, open: boolean) => {
+  const action = (m: Tile, open: boolean) => {
     if (!open) return null;
+    const packAct = packRewardAction(m, active, state);
+    if (packAct) return packAct;
     if (m.kind === 'binder' || m.kind === 'back') {
       const on = active[m.kind] === m.key;
       return (
@@ -247,6 +252,7 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
         )}
       </div>
       <Track value={value} />
+      <PackSettings state={state} />
 
       <ul className="rw-grid">
         {/* the default back stays; it is not a reward */}
@@ -268,12 +274,12 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
             )}
           </div>
         </li>
-        {MILESTONES.map((m) => {
+        {withWrapperTiles(MILESTONES).map((m) => {
           const open = unlocked.has(m.id);
-          const on = (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
+          const on = packRewardOn(m, active, state, open) || (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
           const share = value == null ? 0 : Math.min(1, value / m.at);
           return (
-            <li key={m.id} className={cn('rw-card', open && 'is-open', on && 'is-on')}>
+            <li key={`${m.id}:${m.kind}`} className={cn('rw-card', open && 'is-open', on && 'is-on')}>
               <div className="rw-card__stage">
                 <div className={cn('rw-card__prev', !open && 'is-locked')}>
                   <Preview m={m} props={{ state, top, byKey, total, pyro: open && pyro, cups }} />
