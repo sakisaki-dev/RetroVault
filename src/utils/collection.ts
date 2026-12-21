@@ -7,7 +7,7 @@ import { parseRoll, parseSnapshot, rollAutograph, type AutographRoll, type Autog
 
 /** Old cosmetic ids after the 2026-11-27 rework: an unlocked old reward grants its replacement (same unlock id). */
 export const LEGACY_COSMETICS: Record<'binder' | 'back', Record<string, string>> = {
-  binder: { 'gold-leaf': 'ball', marble: 'locker' },
+  binder: { 'gold-leaf': 'ball' },
   back: { gold: 'field', black: 'wax' },
 };
 
@@ -47,6 +47,8 @@ export * from '@/config/cardTiers';
 
 export const STORAGE_KEY = 'retroVault:collection:v2';
 export const STORAGE_KEY_V1 = 'retroVault:collection';
+/** The binder as it was before the last restore / reset / unreadable-value reset (raw text, one slot). Not under "collection" so transfer codes skip it. */
+export const SAFETY_KEY = 'retroVault:safety:collection:v2';
 /** window CustomEvent fired after every write; detail is a CollectionChange. */
 export const CHANGE_EVENT = 'retroVault:collection';
 
@@ -550,7 +552,8 @@ const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >=
 const isFinish = (x: unknown): x is Finish => FINISHES.some((f) => f.key === x);
 const isPack = (x: unknown): x is PackType => SHELF_ORDER.includes(x as PackType);
 const isTier = (x: unknown): x is Tier => TIERS.some((t) => t.key === x);
-const KEY_RE = /^[A-Z]{2}:.+/;
+// Card keys are "POS:Name"; one-letter positions (kickers, punters) must pass too
+const KEY_RE = /^[A-Z]{1,4}:.+/;
 
 /** One variant entry (or a whole pre-variant card): needs a valid best finish. */
 const parseVariant = (x: unknown): VariantCard | null => {
@@ -764,11 +767,59 @@ const parse = (raw: string | null): CollectionState | null => {
   }
 };
 
-const persist = (s: CollectionState) => {
+/*
+ * Storage writes are coalesced: a big binder is a multi-MB JSON, and every write (a pack's cards, a sale, a display
+ * pick) stringified and stored it on the spot, in the middle of the tap's frame. The in-memory copy is always current
+ * (every read goes through it), the write lands a moment later, and is flushed at once when the page is hidden or closed.
+ */
+let pendingSave: CollectionState | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const flushSave = () => {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const s = pendingSave;
+  pendingSave = null;
+  if (!s) return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch {
     // Storage unavailable or full; keep the in-memory copy for this visit
+  }
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSave());
+}
+const persist = (s: CollectionState, delay = 400) => {
+  pendingSave = s;
+  if (saveTimer === undefined) saveTimer = setTimeout(flushSave, delay);
+};
+
+/**
+ * Copies the stored binder, byte for byte, to SAFETY_KEY before something replaces it whole. An empty binder never
+ * overwrites a copy that has cards; an unreadable value is kept too (it may be recoverable by hand).
+ */
+const keepSafetyCopy = () => {
+  try {
+    flushSave(); // a write still waiting for its timer belongs in the copy
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw) as { cards?: Record<string, unknown> } | null;
+    if (!d || typeof d !== 'object') return;
+    if (d.cards && typeof d.cards === 'object' && Object.keys(d.cards).length === 0) return;
+    localStorage.setItem(SAFETY_KEY, raw);
+  } catch {
+    // Unreadable text or storage unavailable: nothing to keep
+  }
+};
+
+/** The safety copy as a restorable backup (null when none, or when it no longer parses). */
+export const readSafetyCopy = () => {
+  try {
+    const raw = localStorage.getItem(SAFETY_KEY);
+    return raw ? readBackup(raw) : null;
+  } catch {
+    return null;
   }
 };
 
@@ -779,11 +830,12 @@ export const readCollection = (): CollectionState => {
     const stored = parse(localStorage.getItem(STORAGE_KEY));
     if (stored) {
       memory = stored;
-      persist(stored); // write back the validated shape (drops malformed entries)
+      persist(stored, 5000); // write back the validated shape (drops malformed entries), once the page has opened
       // A v1 binder written later (e.g. by a tab still running the old build) is ignored and removed
       if (localStorage.getItem(STORAGE_KEY_V1) != null) localStorage.removeItem(STORAGE_KEY_V1);
     } else {
-      // First run of v2, or a malformed v2 value (it is replaced with a fresh state)
+      // First run of v2, or a malformed v2 value (it is replaced with a fresh state; the old text is kept first)
+      keepSafetyCopy();
       // Drop the v1 binder (its cards were granted directly by game events)
       const hadV1 = localStorage.getItem(STORAGE_KEY_V1) != null;
       if (hadV1) localStorage.removeItem(STORAGE_KEY_V1);
@@ -1470,20 +1522,34 @@ export const claimCard = (p: Pick<Player, 'name' | 'position'>, tier: Tier): Var
  * for "about N packs to go" next to claims and upgrades (an estimate: it ignores the no-repeat rule within a pack).
  */
 export const expectedShardsPerPack = (type: EarnablePack, cards: Record<string, OwnedCard>, pool: Record<Tier, string[]>): number => {
+  // The same sum as over every pool card × finish × art, walked over owned cards only: a card not owned adds 0
+  // (perf pass: ~150,000 dupeChance calls on a full binder became one per owned art × finish)
   const j = expectedJoint(type);
+  const tierOf = new Map<string, Tier>();
+  TIERS.forEach(({ key: t }) => pool[t].forEach((k) => tierOf.set(k, t)));
+  const pvs = new Map<string, (v: Variant) => number>();
+  const pvOf = (t: Tier, f: Finish) => {
+    const id = `${t}|${f}`;
+    let pv = pvs.get(id);
+    if (!pv) pvs.set(id, (pv = norm(variantWeights(type, t, f))));
+    return pv;
+  };
   let perCard = 0;
-  TIERS.forEach(({ key: t }) => {
-    const keys = pool[t];
-    if (!keys.length) return;
-    FINISHES.forEach(({ key: f }) => {
-      if (!j[t][f]) return;
-      const pv = norm(variantWeights(type, t, f));
-      VARIANTS.forEach(({ key: v }) => {
-        const have = keys.reduce((n, k) => n + dupeChance(type, cards[k]?.variants[v], v, f), 0);
-        perCard += j[t][f] * pv(v) * (have / keys.length) * duplicateShards(f, t);
-      });
-    });
-  });
+  for (const k in cards) {
+    const t = tierOf.get(k);
+    if (!t) continue;
+    const n = pool[t].length;
+    const card = cards[k];
+    for (const v in card.variants) {
+      const vc = card.variants[v as Variant];
+      if (!vc) continue;
+      for (const f in vc.counts) {
+        const jf = j[t][f as Finish];
+        if (!jf || !vc.counts[f as Finish]) continue;
+        perCard += (jf * pvOf(t, f as Finish)(v as Variant) * dupeChance(type, vc, v as Variant, f as Finish) * duplicateShards(f as Finish, t)) / n;
+      }
+    }
+  }
   return perCard * PACKS[type].size + PACK_SHARDS[type];
 };
 
@@ -1785,4 +1851,10 @@ export const readBackup = (text: string): { state: CollectionState; summary: Bac
 };
 
 /** Replaces the binder with a backup read by readBackup. */
-export const restoreCollection = (state: CollectionState) => write(state, { kind: 'other' });
+export const restoreCollection = (state: CollectionState): boolean => {
+  // an empty backup never replaces a binder that has cards; the old binder is kept first
+  if (!Object.keys(state.cards).length && Object.keys(readCollection().cards).length) return false;
+  keepSafetyCopy();
+  write(state, { kind: 'other' });
+  return true;
+};

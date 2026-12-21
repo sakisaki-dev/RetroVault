@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { Lock } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CollectionState } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
@@ -28,8 +28,28 @@ interface MilestonesProps {
   sets: CollectionSet[];
 }
 
+/** One panel per kind of reward. Kinds with no milestone yet (wrappers, slashers, reveals, sleeves, icons …) simply
+ *  don't show a panel; a panel appears as soon as an entry of its kind exists. */
+interface Category {
+  id: string;
+  title: string;
+  line: string;
+  kinds: string[];
+}
+const CATEGORIES: Category[] = [
+  { id: 'backs', title: 'Card backs', line: 'The back of every card.', kinds: ['back'] },
+  { id: 'wrappers', title: 'Pack wrappers', line: 'How your packs look.', kinds: ['wrapper'] },
+  { id: 'tear', title: 'Slashers', line: 'What slashes a pack open.', kinds: ['tear'] },
+  { id: 'reveal', title: 'Walkout reveal', line: 'How a walkout card opens.', kinds: ['reveal'] },
+  { id: 'pulls', title: 'Pull effects', line: 'Shown when a big card comes out.', kinds: ['confetti', 'pyro'] },
+  { id: 'sleeves', title: 'Card sleeves', line: 'What your binder cards wear.', kinds: ['sleeve'] },
+  { id: 'binders', title: 'Binders', line: 'Covers for your binder.', kinds: ['binder'] },
+  { id: 'display', title: 'Display', line: 'Show off your best cards.', kinds: ['slab', 'case'] },
+  { id: 'icons', title: 'App icon', line: 'The Home Screen icon.', kinds: ['icon'] },
+  { id: 'opening', title: 'Opening screen', line: 'What shows while the app opens.', kinds: ['launch'] },
+];
+const SHUT_KEY = 'retroVault:milestonesShut:v1';
 const short = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}K`);
-const KIND_LABEL: Record<Milestone['kind'], string> = { binder: 'Binder cover', back: 'Card back', slab: 'Display', pyro: 'Walkout', case: 'Collection' };
 const CUP_BANDS = ['140 45% 32%', '215 70% 45%', '38 85% 52%', '0 70% 46%', '270 50% 48%', '190 70% 40%', '330 60% 50%', '45 90% 55%'];
 
 // ---------- the value track ----------
@@ -159,6 +179,26 @@ const Preview = ({ m, props }: { m: Milestone; props: { state: CollectionState; 
  */
 const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   const unlocked = new Set(state.unlocks ?? []);
+  // categories fold shut on a tap of their header; remembered on this device
+  const [shut, setShut] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(SHUT_KEY) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const fold = (id: string) =>
+    setShut((prev) => {
+      const nx = new Set(prev);
+      if (nx.has(id)) nx.delete(id);
+      else nx.add(id);
+      try {
+        localStorage.setItem(SHUT_KEY, JSON.stringify([...nx]));
+      } catch {
+        /* private mode: the fold just isn't remembered */
+      }
+      return nx;
+    });
   const next = MILESTONES.find((m) => !unlocked.has(m.id));
   const active = { binder: activeCosmetic(state, 'binder'), back: activeCosmetic(state, 'back') };
   const slab = slabKey(state);
@@ -175,6 +215,11 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
     el.querySelectorAll('.rw-card__stage').forEach((n) => io.observe(n));
     return () => io.disconnect();
   });
+
+  const sections = CATEGORIES.map((c) => {
+    const items = MILESTONES.filter((t) => c.kinds.includes(t.kind)).sort((a, b) => a.at - b.at);
+    return { ...c, items, got: items.filter((t) => unlocked.has(t.id)).length, count: items.length + (c.id === 'backs' ? 1 : 0) };
+  }).filter((c) => c.items.length);
 
   const owned = useMemo(
     () =>
@@ -248,59 +293,72 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
       </div>
       <Track value={value} />
 
-      <ul className="rw-grid">
-        {/* the default back stays; it is not a reward */}
-        <li className={cn('rw-card is-open', !active.back && 'is-on')}>
-          <div className="rw-card__stage">
-            <div className="rw-back">
-              <CardBackArt finish="chrome" />
-            </div>
-          </div>
-          <p className="ec-kicker">Default · Card back</p>
-          <p className="rw-card__name">White chrome</p>
-          <div className="rw-card__act">
-            {active.back ? (
-              <button type="button" className="ec-btn ec-btn--sm ec-btn--gold" onClick={() => setCosmetic('back', null)}>
-                Use it
-              </button>
-            ) : (
-              <span className="ec-kicker text-gold">In use</span>
-            )}
-          </div>
-        </li>
-        {MILESTONES.map((m) => {
-          const open = unlocked.has(m.id);
-          const on = (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
-          const share = value == null ? 0 : Math.min(1, value / m.at);
-          return (
-            <li key={m.id} className={cn('rw-card', open && 'is-open', on && 'is-on')}>
-              <div className="rw-card__stage">
-                <div className={cn('rw-card__prev', !open && 'is-locked')}>
-                  <Preview m={m} props={{ state, top, byKey, total, pyro: open && pyro, cups }} />
-                </div>
-                {!open && <Lock className="rw-card__lock" aria-hidden="true" />}
-              </div>
-              <p className="ec-kicker">
-                {short(m.at)} · {KIND_LABEL[m.kind]}
-              </p>
-              <p className="rw-card__name">{m.label}</p>
-              <p className="rw-card__blurb">{m.blurb}</p>
-              <div className="rw-card__act">
-                {open ? (
-                  action(m, open)
-                ) : (
-                  <div className="flex w-full items-center gap-2">
-                    <span className="ec-meter flex-1" role="progressbar" aria-label={`${m.label}: ${Math.round(share * 100)}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
-                      <i style={{ width: `${share * 100}%` }} />
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
+      <div className="rw-cats">
+        {sections.map((c) => (
+          <section key={c.id} id={`rw-cat-${c.id}`} className={cn('rw-cat', c.got === c.items.length && 'is-done', shut.has(c.id) && 'is-shut')} style={{ ['--n' as string]: shut.has(c.id) ? 1 : c.count } as CSSProperties} aria-labelledby={`rw-cat-${c.id}-t`}>
+            <button type="button" className="rw-cat__head" aria-expanded={!shut.has(c.id)} aria-controls={`rw-cat-${c.id}-g`} onClick={() => fold(c.id)}>
+              <h3 id={`rw-cat-${c.id}-t`}>{c.title}</h3>
+              <span className="rw-cat__count">
+                <b>{c.got}</b>/{c.items.length}
+              </span>
+              <ChevronDown className="rw-cat__chev" aria-hidden="true" />
+              {!shut.has(c.id) && <p>{c.line}</p>}
+            </button>
+            <ul className="rw-grid" id={`rw-cat-${c.id}-g`} hidden={shut.has(c.id)}>
+              {c.id === 'backs' && (
+              <li className={cn('rw-card is-open', !active.back && 'is-on')}>
+                <div className="rw-card__stage">
+                  <div className="rw-back">
+                    <CardBackArt finish="chrome" />
                   </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                </div>
+                <p className="ec-kicker">Default</p>
+                <p className="rw-card__name">White chrome</p>
+                <div className="rw-card__act">
+                  {active.back ? (
+                    <button type="button" className="ec-btn ec-btn--sm ec-btn--gold" onClick={() => setCosmetic('back', null)}>
+                      Use it
+                    </button>
+                  ) : (
+                    <span className="ec-kicker text-gold">In use</span>
+                  )}
+                </div>
+              </li>
+              )}
+              {c.items.map((m) => {
+                const open = unlocked.has(m.id);
+                const on = (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
+                const share = value == null ? 0 : Math.min(1, value / m.at);
+                return (
+                  <li key={m.id} className={cn('rw-card', open && 'is-open', on && 'is-on')}>
+                    <div className="rw-card__stage">
+                      <div className={cn('rw-card__prev', !open && 'is-locked')}>
+                        <Preview m={m} props={{ state, top, byKey, total, pyro: open && pyro, cups }} />
+                      </div>
+                      {!open && <Lock className="rw-card__lock" aria-hidden="true" />}
+                    </div>
+                    <p className="ec-kicker">{open ? `Unlocked at ${short(m.at)}` : `Unlocks at ${short(m.at)}`}</p>
+                    <p className="rw-card__name">{m.label}</p>
+                    <p className="rw-card__blurb">{m.blurb}</p>
+                    <div className="rw-card__act">
+                      {open ? (
+                        action(m, open)
+                      ) : (
+                        <div className="flex w-full items-center gap-2">
+                          <span className="ec-meter flex-1" role="progressbar" aria-label={`${m.label}: ${Math.round(share * 100)}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+                            <i style={{ width: `${share * 100}%` }} />
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       <section aria-labelledby="rw-pen-title" className="rw-wall">
         <div className="flex flex-wrap items-end justify-between gap-2">

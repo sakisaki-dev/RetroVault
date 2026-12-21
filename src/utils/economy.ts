@@ -557,7 +557,9 @@ export const MILESTONES: Milestone[] = [
   { id: 'm-case', at: 8_000_000, kind: 'case', key: 'case', label: 'Trophy case', blurb: 'Your best cards and trophies, in glass.' },
   { id: 'm-30m', at: 12_000_000, kind: 'binder', key: 'locker', label: 'Locker room', blurb: 'Stalls hung with your top three jerseys.' },
   { id: 'm-ice', at: 12_000_000, kind: 'back', key: 'ice', label: 'Black ice', blurb: 'Dark glass with light in the cracks.' },
-  { id: 'm-ring', at: 25_000_000, kind: 'binder', key: 'ring', label: 'Championship ring', blurb: 'Gold and a blue stone on velvet.' },
+  { id: 'm-marble', at: 18_000_000, kind: 'binder', key: 'marble', label: 'Marble', blurb: 'Polished white stone, grey veins, a gold inlay.' },
+  // the key stays 'ring' so a saved pick carries over (the Championship ring became the Gold jacket)
+  { id: 'm-ring', at: 25_000_000, kind: 'binder', key: 'ring', label: 'Gold jacket', blurb: 'The Hall of Fame blazer: gold wool, lapels, a crest.' },
 ];
 
 /** Records every milestone the portfolio value has reached (never removes one). Returns the ones new now. */

@@ -58,9 +58,17 @@ export const writeMinePref = (mine: boolean) => {
 
 /** Accent- and case-blind name match for the search box */
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’.]/g, '').toLowerCase();
+/** A card's folded name and nickname, worked out once per card (folding twice a card was most of a keystroke's cost) */
+const foldedNames = new WeakMap<CardInfo, [string, string]>();
+const namesOf = (c: CardInfo) => {
+  let f = foldedNames.get(c);
+  if (!f) foldedNames.set(c, (f = [fold(c.player.name), fold(c.player.nickname ?? '')]));
+  return f;
+};
 export const matchesQuery = (c: CardInfo, q: string) => {
   const t = fold(q.trim());
   if (!t) return true;
-  return fold(c.player.name).includes(t) || fold(c.player.nickname ?? '').includes(t);
+  const [nm, nick] = namesOf(c);
+  return nm.includes(t) || nick.includes(t);
 };
 

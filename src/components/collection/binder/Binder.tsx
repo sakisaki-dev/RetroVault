@@ -32,6 +32,14 @@ import './binder.css';
  */
 
 /** Pockets per page and whether two pages sit side by side, by the viewport width */
+const touchOnly = () => {
+  try {
+    return window.matchMedia('(hover: none)').matches;
+  } catch {
+    return false;
+  }
+};
+
 const useLayout = () => {
   const read = () => {
     if (typeof window === 'undefined') return { cols: 3, rows: 3, spread: false };
@@ -126,6 +134,25 @@ const Binder = ({
   // moves once a swipe has settled, so no card mounts mid-swipe (that was the stutter). A button turn mounts first.
   const [view, setView] = useState(0);
   const [mounted, setMounted] = useState(0);
+  // The first paint carries cards only on the page on show; its neighbours (the next swipe's) follow in the next idle
+  // slot, or at the first touch. Mounting them with the first paint was about half the binder's opening cost.
+  const [warm, setWarm] = useState(false);
+  const hasCards = loaded && n > 0;
+  useEffect(() => {
+    if (warm || !hasCards) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const go = () => startTransition(() => setWarm(true));
+    const id = w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 900 }) : window.setTimeout(go, 400);
+    const t = trackRef.current;
+    t?.addEventListener('touchstart', go, { once: true, passive: true });
+    t?.addEventListener('pointerdown', go, { once: true, passive: true });
+    return () => {
+      if (w.requestIdleCallback) w.cancelIdleCallback?.(id);
+      else window.clearTimeout(id);
+      t?.removeEventListener('touchstart', go);
+      t?.removeEventListener('pointerdown', go);
+    };
+  }, [warm, hasCards]);
   const viewRef = useRef(0);
   const raf = useRef(0);
   const settle = useRef(0);
@@ -205,13 +232,19 @@ const Binder = ({
 
   // Counts for the sheet: how many cards each choice would show with the other filters as they are
   const dq = useDeferredValue(f.q); // typing never waits for the binder
-  const pool = useMemo(() => cards.filter((c) => (!f.mine || !!owned[c.key]) && matchesQuery(c, dq)), [cards, owned, f.mine, dq]);
+  // Only the open sheet reads them: tapping a sort or typing never matches all ~7,500 cards a second time
+  const poolRef = useRef<CardInfo[]>([]);
+  const pool = useMemo(() => (sheet ? cards.filter((c) => (!f.mine || !!owned[c.key]) && matchesQuery(c, dq)) : poolRef.current), [sheet, cards, owned, f.mine, dq]);
+  poolRef.current = pool; // the counts hold through the sheet's closing animation
   const tierCount = (t: Tier) => pool.filter((c) => c.tier === t).length;
   const posCount = (p: Position) => pool.filter((c) => c.player.position === p).length;
 
   const first = view * step * per;
   const shownTo = Math.min(n, first + step * per);
 
+  // Touch screens (no hover: the same media query as hooks/perf.css's "a tap leaves :hover stuck" block) get the pocket
+  // face: the same pixels on about a third fewer elements. Reduced motion keeps the full card (it shows the sparks)
+  const lite = touchOnly() && !reducedMotion();
   const renderPocket = (c: CardInfo | undefined, i: number, live: boolean) => {
     if (!c) return <li key={`empty-${i}`} className="bk-pocket bk-pocket--empty" aria-hidden="true" />;
     const entry = owned[c.key];
@@ -240,6 +273,7 @@ const Binder = ({
           setTotal={cards.length}
           hint={c.hint}
           marks={entry?.marks}
+          lite={lite}
           onOpen={entry ? (from) => openRef.current(c, from) : undefined}
         />
         {entry && slab === c.key && <SlabFrame />}
@@ -254,7 +288,12 @@ const Binder = ({
   const pageEls = useMemo(
     () =>
       Array.from({ length: pages }, (_, p) => {
-        const live = p >= (mounted - 1) * step && p < (mounted + 2) * step;
+        const live = warm ? p >= (mounted - 1) * step && p < (mounted + 2) * step : p >= mounted * step && p < (mounted + 1) * step;
+        // owner: "collections gets slow the more cards u have": a page far from the open one is one empty box at the
+        // page's size (the track, snap points and counter are unchanged), never its pockets. 7,000 cards were ~18,500
+        // nodes re-laid out on every keystroke; now only the pages a swipe can reach carry pockets (ghosts or cards)
+        const near = p >= (mounted - 3) * step && p < (mounted + 4) * step;
+        if (!near) return <div key={p} className={cn('bk__page bk__page--far', spread && (p % 2 ? 'bk__page--right' : 'bk__page--left'))} aria-hidden="true" />;
         const slice = filtered.slice(p * per, p * per + per);
         return (
           <div key={p} className={cn('bk__page', spread && (p % 2 ? 'bk__page--right' : 'bk__page--left'), p === 0 && pennants?.length && 'bk__page--pen')}>
@@ -276,7 +315,7 @@ const Binder = ({
       }),
     // renderPocket reads owned / display / fresh / cards from this render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, mounted, step, per, spread, filtered, owned, display, fresh, cards.length, slab, pennants],
+    [pages, mounted, warm, step, per, spread, filtered, owned, display, fresh, cards.length, slab, pennants],
   );
 
   return (
