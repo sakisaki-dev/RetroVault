@@ -30,8 +30,10 @@ import {
   Users,
   type LucideIcon,
   Search,
+  Vibrate,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { setHaptics, tick as hapticTick, useHaptics } from '@/utils/haptics';
 import { setPerfSetting, suggestLite, usePerfMode, type PerfSetting } from '@/hooks/usePerfMode';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import type { Route, StatsSub } from '@/components/stats/hub/hashRoute';
@@ -158,6 +160,33 @@ type Menu = { kind: 'more' } | { kind: 'sections'; tab: string };
 type Shown = Menu & { cx: number };
 type Rect = { l: number; r: number; t: number; b: number };
 
+/** Settings: haptics on or off (default on). utils/haptics.ts; the choice is kept with the other display preferences. */
+const HapticsRow = () => {
+  const on = useHaptics();
+  return (
+    <div className="rounded-lg border border-line/70 p-3">
+      <p className="flex items-center gap-2 text-[15px] font-semibold">
+        <Vibrate className={cn('h-5 w-5', on ? 'text-turf' : 'text-muted-foreground')} aria-hidden="true" />
+        Haptics
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">A light tap on tabs, swipes and answers.</p>
+      <div role="group" aria-label="Haptics" className="mt-2 grid grid-cols-2 gap-1.5">
+        {([true, false] as const).map((v) => (
+          <button
+            key={String(v)}
+            type="button"
+            aria-pressed={on === v}
+            onClick={() => setHaptics(v)}
+            className={cn('h-11 rounded-md border text-sm font-semibold', on === v ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground')}
+          >
+            {v ? 'On' : 'Off'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const PerfRow = () => {
   const { setting, lite } = usePerfMode();
   const opts: { v: PerfSetting; label: string }[] = [
@@ -178,7 +207,7 @@ const PerfRow = () => {
             key={o.v}
             type="button"
             aria-pressed={setting === o.v}
-            onClick={() => setPerfSetting(o.v)}
+            onClick={() => { hapticTick(); setPerfSetting(o.v); }}
             className={cn(
               'h-11 rounded-md border text-sm font-semibold',
               setting === o.v ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground',
@@ -610,8 +639,9 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
               </li>
             ))}
           </ul>
-          <div className="mt-4">
+          <div className="mt-4 space-y-3">
             <PerfRow />
+            <HapticsRow />
           </div>
         </SheetContent>
       </Sheet>
