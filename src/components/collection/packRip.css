@@ -1,0 +1,1097 @@
+/* The phone's pack opening (PackRip.tsx): tear the foil, the stack rises out of the torn mouth, flick each card into the tray,
+   press and hold the walkout card, then the tray opens into the whole pull. Only transform / opacity move. */
+
+.pr {
+  --hd-clip: polygon(0% 8.5%, 6% 4.2%, 17% 3%, 27% 0.6%, 73% 0.6%, 83% 3%, 94% 4.2%, 100% 8.5%, 100% 85%, 90% 91%, 66% 95.4%, 50% 100%, 34% 95.4%, 10% 91%, 0% 85%);
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 74px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  overflow: visible;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- The pack ---------- */
+.pr-rigbox {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 220px;
+  height: 340px;
+  z-index: 6;
+  transform-origin: 0 0;
+}
+.pr-rig {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
+}
+.pr-pw {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  animation: pr-float 3.6s ease-in-out infinite;
+}
+.pr-rig[data-still] .pr-pw {
+  animation: none;
+}
+@keyframes pr-float {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-7px) rotate(1.2deg); }
+}
+.pr-pw::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -26px;
+  height: 30px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+}
+.pr-pw.is-gone::before {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.pr-part {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.pr-part.is-ss { z-index: 4; }
+.pr-part.is-peel { z-index: 5; }
+.pr-cw,
+.pr-pc,
+.pr-jc {
+  position: absolute;
+  inset: 0;
+}
+/* the tear's sliding window (renderTear): its own layers, clipped by the box, never repainted while it moves */
+.pr-part.is-ss > .pr-cw,
+.pr-part.is-peel > .pr-cw {
+  overflow: hidden;
+}
+.pr--sealed .pr-part.is-ss > .pr-cw,
+.pr--sealed .pr-part.is-ss > .pr-cw > .pr-pc,
+.pr--sealed .pr-part.is-peel > .pr-cw,
+.pr--sealed .pr-part.is-peel > .pr-cw > .pr-pc {
+  will-change: transform;
+}
+.pr-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 112px;
+  z-index: 8;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.pr-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  z-index: 9;
+  opacity: 0;
+  pointer-events: none;
+}
+.pr-perf {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 57px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 5px, transparent 5px 10px);
+  opacity: 0.7;
+  z-index: 7;
+  pointer-events: none;
+}
+.pr-chev {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 100%;
+  height: 28px;
+  z-index: 7;
+  pointer-events: none;
+  overflow: hidden;
+}
+.pr-chev i {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+  animation: pr-chev 1.3s ease-in-out infinite;
+}
+@keyframes pr-chev {
+  0% { transform: translateX(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(150px); opacity: 0; }
+}
+
+/* ---------- The wrapper (the layers are shared; pr-d-<type> below colours each pack) ---------- */
+.pr-foil {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-display, sans-serif);
+  --ink: #14204d;
+  --sealc: 18, 30, 80;
+}
+.pr-film,
+.pr-prism {
+  position: absolute;
+  inset: 0;
+}
+.pr-prism { display: none; }
+.pr-art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--ink);
+}
+.pr-kick {
+  position: absolute;
+  top: 63px;
+  left: 0;
+  right: 0;
+  font: 400 9px var(--font-pixel, monospace);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.pr-ico {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  width: 62px;
+  height: 62px;
+  margin-left: -31px;
+  /* (an icon's drop-shadow filter re-rasterised under the moving sheen; the icons are strokes, so a soft text-shadow-like halo is dropped) */
+}
+.pr-pt {
+  position: absolute;
+  top: 156px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 0.9;
+}
+.pr-pt b {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  font-weight: 800;
+  font-size: 46px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.pr-pt[data-lines='2'] b { font-size: 38px; }
+.pr-pack {
+  position: absolute;
+  top: 244px;
+  left: 0;
+  right: 0;
+  font: 800 15px var(--font-display, sans-serif);
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+}
+.pr-ps {
+  position: absolute;
+  top: 266px;
+  left: 14px;
+  right: 14px;
+  font: 400 8.5px/1.25 var(--font-pixel, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+/* The wrinkled film: baked once from the old live SVG filters (turbulence + lighting + displacement), which stalled the tear.
+   wr-d: shading (black with alpha, was multiplied), wr-s: glare (white with alpha), wr-r: the warped ribs */
+.pr-wr-d {
+  position: absolute;
+  inset: 0;
+  background: url('./wrap/wr-d.png') 0 0 / 100% 100%;
+  opacity: 0.55;
+}
+.pr-wr-s {
+  position: absolute;
+  inset: 0;
+  background: url('./wrap/wr-s.png') 0 0 / 100% 100%;
+  opacity: 0.85;
+}
+.pr-rib {
+  position: absolute;
+  inset: 0;
+  background: url('./wrap/wr-r.png') 0 0 / 100% 100%;
+}
+.pr-seal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  image-rendering: pixelated;
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.45) 0 25%, rgba(0, 0, 0, 0.18) 0 50%) 0 0 / 8px 8px,
+    linear-gradient(rgba(var(--sealc), 0.3), rgba(var(--sealc), 0.3)),
+    linear-gradient(180deg, rgba(235, 244, 255, 0.75), rgba(190, 215, 255, 0.45));
+}
+/* the seal bands sit flush to the edge, each with a hard darker line on its inner edge */
+.pr-st { top: 0; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); }
+.pr-sb { bottom: 0; box-shadow: 0 -4px 0 rgba(0, 0, 0, 0.25); }
+.pr-sheen {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -70%;
+  width: 240%;
+  background:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.12) 44%, rgba(255, 255, 255, 0.75) 49.5%, rgba(255, 255, 255, 0.12) 55%, transparent 59%),
+    linear-gradient(100deg, transparent 60%, rgba(255, 255, 255, 0.35) 63%, transparent 66%);
+  animation: pr-sheen 4.2s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes pr-sheen {
+  from { transform: translateX(-70px); }
+  to { transform: translateX(95px); }
+}
+.pr-vig {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(80% 70% at 50% 50%, transparent 50%, rgba(5, 12, 50, 0.5));
+}
+
+/* Standard: the game's gold foil, a bronze band, the football */
+.pr-d-standard { --ink: #fff3c4; --sealc: 90, 50, 8; }
+.pr-d-standard .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0.5) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.35) 82%, rgba(255, 255, 255, 0) 92%),
+    linear-gradient(172deg, #fff3c4 0%, #ffd36a 16%, #e0a21e 40%, #b5831f 60%, #f2c758 82%, #fff0a8 100%);
+}
+.pr-d-standard .pr-ico { color: #fff3c4; }
+.pr-d-standard .pr-pt b { text-shadow: 0 2px 0 rgba(60, 30, 0, 0.5); }
+.pr-d-standard .pr-seal {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.45) 0 25%, rgba(0, 0, 0, 0.18) 0 50%) 0 0 / 8px 8px,
+    linear-gradient(180deg, rgba(255, 232, 160, 0.8), rgba(222, 170, 70, 0.5));
+}
+.pr-d-standard .pr-ps { color: #ffe9a8; }
+
+/* Premium: the game's blue foil, a navy band, the shield */
+.pr-d-premium { --ink: #ffffff; --sealc: 18, 30, 80; }
+.pr-d-premium .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0.5) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.34) 82%, rgba(255, 255, 255, 0) 92%),
+    conic-gradient(from 200deg at 50% 40%, #2b6fd6, #b9d6ff, #1b3f8f, #e6f0ff, #3a7be0, #2b6fd6);
+}
+.pr-d-premium .pr-ico { color: #e6f0ff; fill: rgba(185, 214, 255, 0.35); }
+.pr-d-premium .pr-pt b { text-shadow: 0 2px 4px rgba(5, 15, 60, 0.7); }
+
+/* Elite: the game's rainbow foil, a deep violet band, the crown */
+.pr-d-elite { --ink: #ffffff; --sealc: 60, 20, 90; }
+.pr-d-elite .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0.5) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.36) 82%, rgba(255, 255, 255, 0) 92%),
+    conic-gradient(from 180deg at 50% 45%, #ff6ad5, #ffd36a, #6affb0, #6ad5ff, #b16aff, #ff6ad5);
+}
+.pr-d-elite .pr-ico { color: #fff; fill: rgba(255, 255, 255, 0.28); }
+.pr-d-elite .pr-pt b { text-shadow: 0 0 14px rgba(255, 255, 255, 0.5), 0 2px 3px rgba(40, 10, 80, 0.8); letter-spacing: 0.08em; font-size: 54px; }
+
+/* Perfect Season: the black pack with the gold frame, pinstripes and the trophy */
+.pr-d-perfect { --ink: #f2c25a; --sealc: 10, 10, 14; box-shadow: inset 0 0 0 3px #e0b545, inset 0 0 0 6px #0a0a0c, inset 0 0 0 7px rgba(224, 181, 69, 0.6); }
+.pr-d-perfect .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 235, 170, 0.3) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 70%, rgba(255, 235, 170, 0.22) 84%, rgba(255, 255, 255, 0) 92%),
+    radial-gradient(circle at 50% 42%, #2c261b 0, #0a0a0c 72%);
+}
+.pr-d-perfect .pr-ico { color: #f2c25a; }
+.pr-d-perfect .pr-pt b { text-shadow: 0 0 14px rgba(242, 194, 90, 0.55); }
+.pr-d-perfect .pr-kick { color: #f2c25a; top: 64px; font-size: 10px; }
+.pr-d-perfect .pr-seal {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.45) 0 25%, rgba(0, 0, 0, 0.18) 0 50%) 0 0 / 8px 8px,
+    linear-gradient(180deg, rgba(60, 58, 70, 0.8), rgba(20, 20, 26, 0.6));
+}
+
+.pr-d-perfect .pr-wr-s { opacity: 0.55; }
+
+/* Holo Showcase: black foil with the prism stripes drifting across it, the sparkles */
+.pr-d-holo { --ink: #ffffff; --sealc: 20, 10, 40; box-shadow: inset 0 0 0 3px #0b0a0c, inset 0 0 0 5px rgba(255, 255, 255, 0.85); }
+.pr-d-holo .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0.4) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.3) 82%, rgba(255, 255, 255, 0) 92%),
+    #111;
+}
+.pr-d-holo .pr-prism {
+  display: block;
+  left: 0;
+  width: 300%;
+  background: repeating-linear-gradient(110deg, #ff6ad5 0 8%, #ffd36a 8% 16%, #6affb0 16% 24%, #6ad5ff 24% 32%, #b16aff 32% 40%);
+  opacity: 0.92;
+  animation: pr-prism 7s linear infinite;
+  will-change: transform;
+}
+@keyframes pr-prism {
+  to { transform: translateX(-33.33%); }
+}
+.pr-d-holo .pr-ico { color: #fff; }
+.pr-d-holo .pr-pt b { text-shadow: 0 0 14px rgba(255, 255, 255, 0.6), 0 2px 4px rgba(20, 8, 50, 0.9); letter-spacing: 0.06em; }
+.pr-d-holo .pr-pt[data-lines='2'] b:first-child { font-size: 54px; }
+.pr-d-holo .pr-pt[data-lines='2'] b:last-child { font-size: 31px; }
+.pr-d-holo .pr-pack { top: 252px; }
+.pr-d-holo .pr-ps { top: 272px; }
+
+/* Legends Exchange: deep green with gold trim, the swap arrows */
+.pr-d-exchange { --ink: #f2c25a; --sealc: 8, 30, 20; box-shadow: inset 0 0 0 2px rgba(230, 190, 80, 0.85), inset 0 0 0 5px #0a1f17, inset 0 0 0 6px rgba(60, 170, 110, 0.6); }
+.pr-d-exchange .pr-film {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0) 6%, rgba(255, 235, 170, 0.3) 13%, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 70%, rgba(255, 235, 170, 0.22) 84%, rgba(255, 255, 255, 0) 92%),
+    linear-gradient(160deg, #136a46 0%, #0a1f17 48%, #2a2008 100%);
+}
+.pr-d-exchange .pr-ico { color: #f2c25a; }
+.pr-d-exchange .pr-pt b { text-shadow: 0 2px 4px rgba(0, 20, 10, 0.9); letter-spacing: 0.05em; }
+.pr-d-exchange .pr-pt[data-lines='2'] b:first-child { font-size: 42px; }
+.pr-d-exchange .pr-pt[data-lines='2'] b:last-child { font-size: 31px; }
+.pr-d-exchange .pr-pack { top: 252px; }
+.pr-d-exchange .pr-ps { top: 272px; }
+.pr-d-exchange .pr-seal {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.45) 0 25%, rgba(0, 0, 0, 0.18) 0 50%) 0 0 / 8px 8px,
+    linear-gradient(180deg, rgba(40, 90, 64, 0.8), rgba(10, 30, 20, 0.6));
+}
+
+/* Performance mode: the wrinkles are drawn by filters; without them the film is smooth but still foil */
+[data-perf='lite'] .pr-wr-d,
+[data-perf='lite'] .pr-wr-s,
+[data-perf='lite'] .pr-rib {
+  display: none;
+}
+/* once the pack is torn the wrapper is gone: nothing keeps animating under the rise and the flicks */
+.pr:not(.pr--sealed) .pr-pw,
+.pr:not(.pr--sealed) .pr-sheen,
+.pr:not(.pr--sealed) .pr-prism {
+  animation-play-state: paused;
+}
+[data-perf='lite'] .pr-pw,
+[data-perf='lite'] .pr-sheen,
+[data-perf='lite'] .pr-prism {
+  animation: none;
+}
+
+/* ---------- The cards ---------- */
+.pr-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.pr-cards[data-front] {
+  z-index: 8;
+}
+.pr-stk {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.pr-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cw, 260px);
+  height: var(--ch, 369px);
+  margin: calc(var(--ch, 369px) / -2) 0 0 calc(var(--cw, 260px) / -2);
+  transform-origin: 50% 50%;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
+  will-change: transform;
+}
+.pr-card[data-drag],
+.pr-card[data-fly] {
+  transition: none;
+}
+.pr-card[data-tray],
+.pr-card[data-grid] {
+  pointer-events: none;
+}
+.pr-front {
+  position: absolute;
+  inset: 0;
+}
+.pr-ex {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pr-card[data-pos='fly'] .pr-ex,
+.pr-card[data-pos='tray'] .pr-ex,
+.pr-card[data-pos='grid'] .pr-ex {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.pr-sh {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -1.5%;
+  height: 7%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, hsl(228 60% 2% / 0.75), transparent 70%);
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.pr-card[data-pos='tray'] .pr-sh,
+.pr-card[data-pos='grid'] .pr-sh {
+  opacity: 0;
+}
+.pr-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  clip-path: var(--hd-clip);
+  opacity: var(--dim, 0);
+  transition: opacity 0.45s;
+  pointer-events: none;
+}
+/* the walkout card: a blank white front (nothing about the player shows), and a glow that builds as it nears the top */
+/* the walkout card waits face down: the card back (owner: "for the reveal on the blank white card press to hold use the
+   card back for the design"), the active back finish included; the shine still sweeps over it as the tease */
+.pr-blank {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--hd-clip);
+  opacity: 0;
+  pointer-events: none;
+}
+.pr-card[data-walk] .pr-blank {
+  opacity: 1;
+  transition: opacity 0.5s 0.05s;
+}
+.pr-card[data-walk][data-lifted] .pr-blank,
+.pr-card[data-walk]:not([data-blank]) .pr-blank {
+  opacity: 0;
+}
+.pr-card[data-blank] .pr-front > *,
+.pr-card[data-blank] .pr-ex {
+  visibility: hidden;
+}
+.pr-blank::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.9) 48%, rgba(190, 200, 230, 0.4) 54%, transparent 64%);
+  background-size: 260% 100%;
+  animation: pr-blank 3.2s ease-in-out infinite;
+}
+@keyframes pr-blank {
+  0% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
+}
+.pr-blank .pk-back__shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pr-glow {
+  position: absolute;
+  inset: -10% -16%;
+  background: radial-gradient(closest-side, hsl(48 100% 86% / 0.95), hsl(32 100% 58% / 0.35) 62%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 0.5s;
+  will-change: opacity;
+}
+.pr-card[data-tease='1'] .pr-glow {
+  opacity: 1;
+  animation: pr-pulse 1.3s ease-in-out infinite;
+}
+.pr-card[data-tease='2'] .pr-glow {
+  opacity: 1;
+  animation: pr-pulse 0.85s ease-in-out infinite;
+}
+@keyframes pr-pulse {
+  50% { opacity: 0.4; }
+}
+.pr-card[data-hold] .pr-glow {
+  animation: none;
+  opacity: var(--gl, 0.3);
+}
+.pr-card[data-walk][data-tease] .pr-blank::before {
+  animation-duration: 1.8s;
+}
+
+.pr-hits {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+.pr-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+  pointer-events: none;
+}
+.pr-hit[data-in] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pr-hit:focus-visible {
+  outline: 2px solid hsl(var(--gold));
+  outline-offset: 2px;
+}
+/* the walkout card in the tray keeps a gold ring */
+.pr-card[data-walk][data-pos='tray']::before,
+.pr-card[data-walk][data-pos='grid']::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  clip-path: var(--hd-clip);
+  background: hsl(45 100% 60% / 0.85);
+}
+
+/* ---------- The hold ---------- */
+.pr-bar {
+  position: absolute;
+  left: 50%;
+  width: 160px;
+  margin-left: -80px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  z-index: 40;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.pr-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  background: hsl(var(--gold));
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.pr-flash {
+  position: absolute;
+  inset: -80px -20px;
+  z-index: 42;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 240, 190, 0.95), rgba(255, 200, 61, 0.35) 40%, transparent 70%);
+}
+.pr-fx {
+  position: absolute;
+  z-index: 43;
+  pointer-events: none;
+}
+
+/* ---------- Words ---------- */
+.pr-ui {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--hint-h, 46px);
+  padding: 0 16px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  pointer-events: none;
+  background: linear-gradient(transparent, hsl(228 60% 3% / 0.7) 55%);
+}
+.pr-hint {
+  margin: 0;
+  font: 400 9px var(--font-pixel, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+}
+.pr-hint[data-hot] {
+  color: hsl(var(--gold));
+}
+.pr-ui .hd-sum {
+  margin: 0;
+}
+
+/* ---------- The inspector: a card from the tray, big, flipping to its info back ---------- */
+.pr-insp {
+  --hd-clip: polygon(0% 8.5%, 6% 4.2%, 17% 3%, 27% 0.6%, 73% 0.6%, 83% 3%, 94% 4.2%, 100% 8.5%, 100% 85%, 90% 91%, 66% 95.4%, 50% 100%, 34% 95.4%, 10% 91%, 0% 85%);
+  position: absolute;
+  inset: -74px 0 -68px;
+  z-index: 50;
+  background: rgba(4, 6, 12, 0.88);
+  animation: pr-in 0.25s ease-out both;
+  touch-action: none;
+}
+@keyframes pr-in {
+  from { opacity: 0; }
+}
+.pr-insp[data-out] {
+  animation: pr-out 0.22s ease-in both;
+}
+@keyframes pr-out {
+  to { opacity: 0; }
+}
+.pr-insp__card {
+  position: absolute;
+  perspective: 1100px;
+}
+.pr-insp__card[data-from='left'] { animation: pr-slide-l 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.pr-insp__card[data-from='right'] { animation: pr-slide-r 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes pr-slide-l {
+  from { transform: translateX(-60px); opacity: 0; }
+}
+@keyframes pr-slide-r {
+  from { transform: translateX(60px); opacity: 0; }
+}
+.pr-insp__x {
+  position: absolute;
+  left: 50%;
+  margin-left: -20px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid hsl(var(--line));
+  background: hsl(var(--night) / 0.85);
+  color: hsl(var(--foreground));
+  touch-action: manipulation;
+}
+.pr-insp__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 400 9px var(--font-pixel, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Reduced motion and performance mode: no glare drift, no pulses */
+.pk-rm .pr-pw,
+.pk-rm .pr-sheen,
+.pk-rm .pr-prism,
+.pk-rm .pr-chev i,
+.pk-rm .pr-blank::before,
+.pk-rm .pr-glow {
+  animation: none;
+}
+.pk-rm .pr-card,
+.pk-rm .pr-dim {
+  transition-duration: 0.01s;
+}
+.pr[data-stage='sealed'] .pr-cards {
+  visibility: hidden;
+}
+
+/* the pixel football is 16:9 (the line icons are square) */
+.pr-ico.pl-ball {
+  width: 80px;
+  height: 45px;
+  margin-left: -40px;
+  top: 96px;
+  animation: none;
+  filter: none;
+}
+
+/* ---------- Wrapper skins (milestone rewards): every skin has its own look for each of the six pack types ----------
+   The shared rules come first (outline, wrinkles, seal bands and texts stay the pack's own); then .pr-sk-<skin>.pr-d-<type>
+   sets the film, the accent and the frame. Everything is a static gradient: no filters, no animation. */
+.pr-foil.pr-sk { box-shadow: none; }
+.pr-foil.pr-sk .pr-prism { display: none; animation: none; will-change: auto; }
+.pr-foil.pr-sk .pr-film { background-blend-mode: normal; opacity: 1; }
+.pr-sk .pr-art { z-index: 1; }
+.pr-sk .pr-film::before,
+.pr-sk .pr-film::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.pr-sk .pr-film::after { box-shadow: var(--frame, none); }
+.pr-sk .pr-ico { color: var(--ink); }
+.pr-sk .pr-kick,
+.pr-sk .pr-ps { color: var(--ink2, var(--ink)); }
+.pr-sk .pr-pt b { text-shadow: var(--ts); }
+.pr-sk-wax .pr-seal,
+.pr-sk-ice .pr-seal {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.45) 0 25%, rgba(0, 0, 0, 0.18) 0 50%) 0 0 / 8px 8px,
+    linear-gradient(180deg, var(--s1), var(--s2));
+}
+/* the type's one-line message (painted lettering, the board's ticker, the engraving) sits above the bottom seal */
+.pr-skmsg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 288px;
+  z-index: 2;
+  text-align: center;
+  font: 400 8px/1 var(--font-pixel, monospace);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  color: var(--mc, var(--ink));
+  pointer-events: none;
+}
+
+/* ===== Wax pack: printed card stock. The stock colour, the number of stripe bands and the gum badge change with the type ===== */
+.pr-sk-wax { --ink: #7a2418; --stock: #f1e4c4; --dot: 122 36 24; --b1: #b4261c; --b2: #f1e4c4; --b3: #1e4a9a; --ts: 0 2px 0 rgba(255, 255, 255, 0.55); --s1: rgba(180, 38, 28, 0.85); --s2: rgba(122, 36, 24, 0.7); --gum: #b4261c; --gumi: #f1e4c4; }
+.pr-sk-wax .pr-film {
+  background:
+    linear-gradient(180deg, transparent 0 11%, var(--b1) 11% 12.6%, var(--b2) 12.6% 13.6%, var(--b3) 13.6% 15.2%, transparent 15.2% 83.5%, var(--b3) 83.5% 85%, var(--b2) 85% 86%, var(--b1) 86% 87.6%, transparent 87.6%),
+    radial-gradient(circle, rgb(var(--dot) / 0.13) 1px, transparent 1.7px) 0 0 / 5px 5px,
+    var(--stock);
+}
+.pr-sk-wax .pr-vig { background: radial-gradient(80% 70% at 50% 50%, transparent 55%, rgba(90, 50, 10, 0.3)); }
+.pr-sk-wax.pr-d-premium { --ink: #12306a; --stock: #c9dcf3; --dot: 18 48 106; --b1: #12306a; --b2: #c9dcf3; --b3: #3a78d0; --ts: 0 2px 0 rgba(255, 255, 255, 0.6); --s1: rgba(30, 70, 150, 0.85); --s2: rgba(18, 48, 106, 0.7); --gum: #12306a; --gumi: #c9dcf3; }
+.pr-sk-wax.pr-d-premium .pr-film::before { background: linear-gradient(180deg, transparent 0 16.4%, var(--b1) 16.4% 17.4%, transparent 17.4% 88%, var(--b1) 88% 89%, transparent 89%); }
+.pr-sk-wax.pr-d-elite { --ink: #4a1d7a; --stock: #e6d6f4; --dot: 74 29 122; --b1: #4a1d7a; --b2: #f2c25a; --b3: #c0409a; --ts: 0 2px 0 rgba(255, 255, 255, 0.6); --s1: rgba(120, 50, 170, 0.85); --s2: rgba(74, 29, 122, 0.7); --gum: #4a1d7a; --gumi: #f2c25a; }
+.pr-sk-wax.pr-d-elite .pr-film::before { background: linear-gradient(180deg, transparent 0 15.6%, var(--b1) 15.6% 16.4%, transparent 16.4% 17%, var(--b3) 17% 17.6%, transparent 17.6% 87.6%, var(--b3) 87.6% 88.2%, transparent 88.2% 88.6%, var(--b1) 88.6% 89.4%, transparent 89.4%); }
+.pr-sk-wax.pr-d-perfect { --ink: #f2c25a; --stock: #17171d; --dot: 242 194 90; --b1: #e0b545; --b2: #17171d; --b3: #f2c25a; --ts: 0 0 12px rgba(242, 194, 90, 0.5), 0 2px 0 #000; --ink2: #f2c25a; --s1: rgba(60, 56, 40, 0.9); --s2: rgba(20, 20, 26, 0.8); --gum: #e0b545; --gumi: #17171d; --frame: inset 0 0 0 3px #e0b545, inset 0 0 0 6px #17171d, inset 0 0 0 7px rgba(224, 181, 69, 0.6); }
+.pr-sk-wax.pr-d-perfect .pr-film::before { background: linear-gradient(180deg, transparent 0 16.4%, #e0b545 16.4% 17.4%, transparent 17.4% 88%, #e0b545 88% 89%, transparent 89%); }
+.pr-sk-wax.pr-d-perfect .pr-vig { background: radial-gradient(80% 70% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.5)); }
+.pr-sk-wax.pr-d-holo { --ink: #3a2a6a; --stock: #efeaf6; --dot: 120 90 190; --b1: #ff6ad5; --b2: #ffd36a; --b3: #6ad5ff; --ts: 0 2px 0 rgba(255, 255, 255, 0.7); --s1: rgba(150, 120, 220, 0.8); --s2: rgba(58, 42, 106, 0.7); --gum: #3a2a6a; --gumi: #efeaf6; }
+.pr-sk-wax.pr-d-holo .pr-film::before { background: linear-gradient(180deg, transparent 0 15.6%, #6affb0 15.6% 16.4%, #b16aff 16.4% 17.2%, transparent 17.2% 87.8%, #b16aff 87.8% 88.6%, #6affb0 88.6% 89.4%, transparent 89.4%), repeating-linear-gradient(110deg, rgb(255 106 213 / 0.12) 0 8%, rgb(255 211 106 / 0.12) 8% 16%, rgb(106 255 176 / 0.12) 16% 24%, rgb(106 213 255 / 0.12) 24% 32%); }
+.pr-sk-wax.pr-d-exchange { --ink: #0f4a2e; --stock: #c4e3cf; --dot: 15 74 46; --b1: #0f4a2e; --b2: #c4e3cf; --b3: #c9a13a; --ts: 0 2px 0 rgba(255, 255, 255, 0.55); --s1: rgba(40, 120, 80, 0.85); --s2: rgba(15, 74, 46, 0.7); --gum: #c9a13a; --gumi: #0f4a2e; --frame: inset 0 0 0 2px #c9a13a, inset 0 0 0 4px #c4e3cf, inset 0 0 0 5px #0f4a2e; }
+.pr-skgum {
+  position: absolute;
+  right: 10px;
+  top: 104px;
+  width: var(--gs, 38px);
+  height: var(--gs, 38px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--gum);
+  color: var(--gumi);
+  font: 400 5.5px/1.25 var(--font-pixel, monospace);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: rotate(-12deg);
+  box-shadow: 0 0 0 2px var(--gumi), 0 0 0 3px var(--gum);
+  padding: 7px;
+}
+.pr-sk-wax.pr-d-premium .pr-skgum { --gs: 40px; }
+.pr-sk-wax.pr-d-elite .pr-skgum { --gs: 42px; }
+.pr-sk-wax.pr-d-perfect .pr-skgum { --gs: 44px; }
+.pr-sk-wax.pr-d-holo .pr-skgum { --gs: 44px; background: conic-gradient(#ff6ad5, #ffd36a, #6affb0, #6ad5ff, #b16aff, #ff6ad5); color: #1c1238; }
+.pr-sk-wax.pr-d-exchange .pr-skgum { --gs: 42px; }
+
+/* ===== Black ice: dark glass. Standard has two ice-blue cracks, Premium more with frost, Elite dense white-hot cracks with a violet glint,
+   Perfect gold veins on black, Holo rainbow cracks, Exchange emerald ice with a gold edge ===== */
+.pr-sk-ice {
+  --ink: #cfe3ff; --mc: #cfe3ff; --cc: 207 227 255; --ts: 0 0 12px rgba(140, 190, 255, 0.7), 0 2px 3px rgba(0, 0, 20, 0.8); --s1: rgba(60, 90, 150, 0.8); --s2: rgba(14, 20, 46, 0.75);
+  --k1: linear-gradient(32deg, transparent 48%, rgb(var(--cc) / 0.65) 48.3%, transparent 49%);
+  --k2: linear-gradient(-58deg, transparent 60%, rgb(var(--cc) / 0.5) 60.3%, transparent 60.9%);
+  --k3: linear-gradient(80deg, transparent 30%, rgb(var(--cc) / 0.45) 30.3%, transparent 30.9%);
+  --k4: linear-gradient(-20deg, transparent 72%, rgb(var(--cc) / 0.4) 72.3%, transparent 72.8%);
+  --k5: linear-gradient(14deg, transparent 20%, rgb(var(--cc) / 0.45) 20.3%, transparent 20.8%);
+  --k6: linear-gradient(-72deg, transparent 82%, rgb(var(--cc) / 0.45) 82.3%, transparent 82.8%);
+  --k7: linear-gradient(55deg, transparent 66%, rgb(var(--cc) / 0.4) 66.3%, transparent 66.8%);
+  --k8: linear-gradient(-40deg, transparent 38%, rgb(var(--cc) / 0.4) 38.3%, transparent 38.8%);
+}
+.pr-sk-ice .pr-skmsg { text-shadow: 0 0 6px rgb(var(--cc) / 0.7), 0 1px 0 #000; }
+.pr-sk-ice.pr-d-standard .pr-film { background: linear-gradient(160deg, #0b0f1d, #1a2240 45%, #0b0f1d 65%, #243258); }
+.pr-sk-ice.pr-d-standard .pr-film::before { background: var(--k1), var(--k2); }
+.pr-sk-ice.pr-d-premium { --cc: 120 205 255; --ink: #e2f2ff; --s1: rgba(40, 110, 190, 0.85); --s2: rgba(10, 24, 60, 0.8); --frame: inset 0 0 0 2px rgb(120 205 255 / 0.55); }
+.pr-sk-ice.pr-d-premium .pr-film { background: radial-gradient(60% 40% at 15% 12%, rgb(160 220 255 / 0.28), transparent), radial-gradient(60% 40% at 90% 92%, rgb(160 220 255 / 0.22), transparent), linear-gradient(160deg, #08142c, #17305e 45%, #08142c 65%, #214a86); }
+.pr-sk-ice.pr-d-premium .pr-film::before { background: var(--k1), var(--k2), var(--k3), var(--k4); }
+.pr-sk-ice.pr-d-elite { --cc: 255 255 255; --ink: #fff; --s1: rgba(120, 90, 190, 0.85); --s2: rgba(30, 20, 70, 0.8); --frame: inset 0 0 0 2px rgb(255 255 255 / 0.7), inset 0 0 0 5px #120b2a, inset 0 0 0 6px rgb(190 140 255 / 0.7); }
+.pr-sk-ice.pr-d-elite .pr-film { background: conic-gradient(from 0deg at 30% 40%, transparent, rgb(190 140 255 / 0.32), transparent 20%), conic-gradient(from 90deg at 72% 70%, transparent, rgb(255 140 230 / 0.26), transparent 25%), radial-gradient(60% 40% at 15% 12%, rgb(220 200 255 / 0.3), transparent), linear-gradient(160deg, #0d0a22, #2a1f58 45%, #0d0a22 65%, #3d2c7a); }
+.pr-sk-ice.pr-d-elite .pr-film::before { background: var(--k1), var(--k2), var(--k3), var(--k4), var(--k5), var(--k6), var(--k7); }
+.pr-sk-ice.pr-d-perfect { --cc: 242 194 90; --ink: #f2c25a; --mc: #f2c25a; --ts: 0 0 12px rgba(242, 194, 90, 0.5), 0 2px 0 #000; --s1: rgba(70, 60, 36, 0.9); --s2: rgba(16, 14, 12, 0.85); --frame: inset 0 0 0 3px #e0b545, inset 0 0 0 6px #0a0a0c, inset 0 0 0 7px rgba(224, 181, 69, 0.6); }
+.pr-sk-ice.pr-d-perfect .pr-film { background: radial-gradient(circle at 50% 42%, #2c261b 0, #0a0a0c 74%); }
+.pr-sk-ice.pr-d-perfect .pr-film::before { background: var(--k1), var(--k2), var(--k3), var(--k5), var(--k7), var(--k8); }
+.pr-sk-ice.pr-d-holo { --cc: 0 0 0; --ink: #fff; --mc: #fff; --frame: inset 0 0 0 3px #0b0a0c, inset 0 0 0 5px rgba(255, 255, 255, 0.85); --s1: rgba(70, 60, 110, 0.85); --s2: rgba(16, 10, 36, 0.8); }
+.pr-sk-ice.pr-d-holo .pr-film { background: linear-gradient(160deg, #0a0a14, #1a1a30 45%, #0a0a14 65%, #26264a); }
+.pr-sk-ice.pr-d-holo .pr-film::before {
+  background: repeating-linear-gradient(110deg, #ff6ad5 0 8%, #ffd36a 8% 16%, #6affb0 16% 24%, #6ad5ff 24% 32%, #b16aff 32% 40%);
+  -webkit-mask: var(--k1), var(--k2), var(--k3), var(--k4), var(--k5), var(--k6), var(--k7), var(--k8);
+  mask: var(--k1), var(--k2), var(--k3), var(--k4), var(--k5), var(--k6), var(--k7), var(--k8);
+}
+.pr-sk-ice.pr-d-exchange { --cc: 110 255 190; --ink: #d6ffe6; --mc: #8ff5bd; --s1: rgba(30, 110, 80, 0.85); --s2: rgba(6, 24, 20, 0.8); --frame: inset 0 0 0 2px rgba(230, 190, 80, 0.85), inset 0 0 0 5px #06181a, inset 0 0 0 6px rgb(110 255 190 / 0.5); }
+.pr-sk-ice.pr-d-exchange .pr-film { background: linear-gradient(160deg, #061815, #0f3a34 45%, #061815 65%, #144a40); }
+.pr-sk-ice.pr-d-exchange .pr-film::before { background: var(--k1), var(--k2), var(--k3), var(--k5), var(--k7); }
+
+/* ---------- Pull confetti (milestone reward) ---------- */
+.pr-conf {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pr-cf {
+  position: absolute;
+  top: -20px;
+  width: 5px;
+  height: 16px;
+  opacity: 0;
+  animation: pr-conf-fall 2.2s cubic-bezier(.3, .1, .6, 1) both;
+}
+.pr-cf--ball {
+  width: 12px;
+  height: 8px;
+  background: linear-gradient(90deg, transparent 44%, #fff 44% 56%, transparent 56%), #8a4a1c;
+  clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
+  image-rendering: pixelated;
+}
+@keyframes pr-conf-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate3d(var(--dx), var(--fy), 0) rotate(var(--r)); opacity: 0; }
+}
+
+/* ===== Playbook, Night aerial, Fan cam and Bulb marquee: an inline SVG scene (packSkinArt.tsx) per pack type, drawn on its own
+   MATERIAL (its own palette, finish and texture). The pack type only changes accents inside that world. The shared film layers are
+   re-used: .pr-wr-d / .pr-wr-s (the cellophane wrinkles) carry each material's texture, .pr-vig carries the grain and the edge
+   falloff, .pr-sheen is kept only where the material would shine. The grains are small tiled SVG noise, rasterised once. ===== */
+.pr-sk-playbook, .pr-sk-night, .pr-sk-fancam, .pr-sk-marquee {
+  --gD: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -3.3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --gL: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 6 0 0 0 -3.4'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --gN: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.12 .9' numOctaves='3' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -2.5'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --ts: none;
+}
+.pr-sk-playbook .pr-film, .pr-sk-night .pr-film, .pr-sk-fancam .pr-film, .pr-sk-marquee .pr-film { background: var(--bg, #05070f); }
+.pr-sk-playbook .pr-rib, .pr-sk-night .pr-rib, .pr-sk-fancam .pr-rib, .pr-sk-marquee .pr-rib { display: none; }
+.pr-sk-playbook .pr-sheen, .pr-sk-fancam .pr-sheen, .pr-sk-marquee .pr-sheen { display: none; }
+.pr-sk-night .pr-sheen { opacity: 0.4; }
+.pr-sk-playbook .pr-wr-d, .pr-sk-night .pr-wr-d, .pr-sk-fancam .pr-wr-d, .pr-sk-marquee .pr-wr-d { background: none; opacity: 1; }
+.pr-sk-playbook .pr-wr-s, .pr-sk-night .pr-wr-s, .pr-sk-fancam .pr-wr-s, .pr-sk-marquee .pr-wr-s { background: none; opacity: 1; }
+.pr-sk .pr-skmsg { text-shadow: var(--mts, none); }
+.pr-sk-playbook .pr-skmsg, .pr-sk-night .pr-skmsg, .pr-sk-fancam .pr-skmsg, .pr-sk-marquee .pr-skmsg { color: var(--ink2); }
+
+/* ---------- Playbook: a matte slate coach's board in a wooden frame; chalk dust, eraser haze, no cellophane glare ---------- */
+.pr-sk-playbook {
+  --ink: #f4f1e4; --ink2: #f4f1e4; --mc: #f4f1e4;
+  --bg: radial-gradient(70% 45% at 30% 28%, rgba(255, 255, 255, 0.07), transparent), radial-gradient(60% 40% at 72% 66%, rgba(255, 255, 255, 0.06), transparent), linear-gradient(172deg, #2f3b36, #232d29 50%, #1b2320);
+  --frame: inset 0 0 0 5px #7a5632, inset 0 0 0 6px #3a2410, inset 0 0 0 9px #5c4024, inset 0 0 0 10px rgba(0, 0, 0, 0.55);
+  --ts: 0 0 1px rgba(255, 255, 255, 0.55), 0 0 6px rgba(255, 255, 255, 0.12);
+}
+.pr-sk-playbook .pr-wr-d { background: var(--gL) 0 0 / 70px 70px; opacity: 0.2; }
+.pr-sk-playbook .pr-wr-s {
+  background:
+    radial-gradient(34px 12px at 24% 22%, rgba(255, 255, 255, 0.1), transparent),
+    radial-gradient(48px 14px at 70% 38%, rgba(255, 255, 255, 0.08), transparent),
+    radial-gradient(40px 12px at 38% 74%, rgba(255, 255, 255, 0.09), transparent),
+    radial-gradient(30px 10px at 82% 84%, rgba(255, 255, 255, 0.07), transparent);
+}
+.pr-sk-playbook .pr-vig { background: var(--gD) 0 0 / 70px 70px, radial-gradient(85% 75% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.35)); opacity: 0.55; }
+.pr-sk-playbook .pr-film::before { background: linear-gradient(180deg, transparent 0 91%, rgba(0, 0, 0, 0.25) 91% 92.5%, rgba(214, 196, 150, 0.5) 92.5% 94%, transparent 94%); }
+.pr-sk-playbook .pr-pt b { text-shadow: var(--ts); }
+.pr-sk-playbook .pr-seal { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 9px), linear-gradient(180deg, #8a6238, #5c4024 60%, #3a2410); }
+.pr-sk-playbook .pr-st { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45); }
+.pr-sk-playbook .pr-sb { box-shadow: 0 -3px 0 rgba(0, 0, 0, 0.45); }
+.pr-sk-playbook .pr-skmsg { top: 43px; font-size: 8px; text-shadow: none; }
+.pr-sk-playbook.pr-d-premium { --ink: #ffe27a; --ink2: #ffe27a; --mc: #ffe27a; }
+.pr-sk-playbook.pr-d-elite { --ink: #ffb199; --ink2: #ffb199; --mc: #ffb199; --frame: inset 0 0 0 5px #7a5632, inset 0 0 0 6px #3a2410, inset 0 0 0 9px #5c4024, inset 0 0 0 10px rgba(0, 0, 0, 0.55), inset 0 0 0 12px rgba(255, 177, 153, 0.35); }
+.pr-sk-playbook.pr-d-perfect { --ink: #f2c25a; --ink2: #f2c25a; --mc: #f2c25a; --frame: inset 0 0 0 5px #c9a24a, inset 0 0 0 6px #5a4210, inset 0 0 0 9px #8a6a24, inset 0 0 0 10px rgba(0, 0, 0, 0.55); --ts: 0 0 1px rgba(255, 226, 150, 0.7), 0 0 8px rgba(242, 194, 90, 0.28); }
+.pr-sk-playbook.pr-d-perfect .pr-seal { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 9px), linear-gradient(180deg, #b8923a, #8a6a24 60%, #5a4210); }
+.pr-sk-playbook.pr-d-holo { --ink: #fff; --ink2: #fff; --mc: #fff; }
+.pr-sk-playbook.pr-d-exchange { --ink: #9ee6c0; --ink2: #9ee6c0; --mc: #9ee6c0; }
+.pr-sk-playbook.pr-d-exchange .pr-skmsg { top: 288px; }
+
+/* ---------- Night aerial: deep midnight navy, sodium floodlight bloom, a soft photographic grain, a dark glossy finish ---------- */
+.pr-sk-night {
+  --ink: #fff4e0; --ink2: #ffcf8a; --mc: #ffcf8a; --bl: 255, 170, 70;
+  --bg: linear-gradient(180deg, #070c1c, #0b1730 55%, #050914);
+  --frame: inset 0 0 0 2px rgba(var(--bl), 0.45), inset 0 0 0 4px #04070f, inset 0 0 22px rgba(0, 0, 0, 0.7);
+  --ts: 0 0 14px rgba(var(--bl), 0.65), 0 2px 0 rgba(0, 0, 0, 0.85);
+  --mts: 0 0 6px rgba(var(--bl), 0.7);
+}
+.pr-sk-night .pr-film::before {
+  background:
+    radial-gradient(70px 56px at 8% 14%, rgba(var(--bl), 0.42), transparent),
+    radial-gradient(70px 56px at 92% 14%, rgba(var(--bl), 0.42), transparent),
+    radial-gradient(70px 56px at 8% 88%, rgba(var(--bl), 0.3), transparent),
+    radial-gradient(70px 56px at 92% 88%, rgba(var(--bl), 0.3), transparent);
+}
+.pr-sk-night .pr-wr-s { background: linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.07) 36%, rgba(255, 255, 255, 0.02) 44%, transparent 50%); }
+.pr-sk-night .pr-vig { background: var(--gL) 0 0 / 90px 90px, radial-gradient(85% 75% at 50% 50%, transparent 50%, rgba(2, 4, 12, 0.6)); opacity: 0.45; }
+.pr-sk-night .pr-seal { background: radial-gradient(circle, rgba(var(--bl), 0.85) 1.2px, transparent 1.9px) 0 0 / 8px 8px, linear-gradient(180deg, #0c162c, #04070f); }
+.pr-sk-night .pr-skmsg { top: 286px; }
+.pr-sk-night.pr-d-premium { --bl: 255, 217, 160; }
+.pr-sk-night.pr-d-elite { --bl: 255, 240, 220; --ink2: #fff; --mc: #fff; }
+.pr-sk-night.pr-d-perfect { --bl: 255, 215, 90; --ink: #ffe9a8; --ink2: #ffd75a; --mc: #ffd75a; --frame: inset 0 0 0 3px #e0b545, inset 0 0 0 5px #04070f, inset 0 0 0 6px rgba(224, 181, 69, 0.6), inset 0 0 22px rgba(0, 0, 0, 0.7); }
+.pr-sk-night.pr-d-holo { --bl: 200, 220, 255; --ink2: #fff; --mc: #fff; --frame: inset 0 0 0 2px rgba(255, 255, 255, 0.5), inset 0 0 0 4px #04070f, inset 0 0 22px rgba(0, 0, 0, 0.7); }
+.pr-sk-night.pr-d-exchange { --bl: 255, 170, 70; }
+.pr-sk-night.pr-d-exchange .pr-film::before {
+  background:
+    radial-gradient(70px 56px at 8% 14%, rgba(90, 168, 255, 0.4), transparent),
+    radial-gradient(70px 56px at 8% 88%, rgba(90, 168, 255, 0.3), transparent),
+    radial-gradient(70px 56px at 92% 14%, rgba(255, 170, 70, 0.42), transparent),
+    radial-gradient(70px 56px at 92% 88%, rgba(255, 170, 70, 0.3), transparent);
+}
+
+/* ---------- Fan cam: a screen. RGB subpixel grid, scanlines, CRT bezel and falloff, blown-out highlights, split-colour text ---------- */
+.pr-sk-fancam {
+  --ink: #fff; --ink2: #9ad8ff; --mc: #9ad8ff; --dc: 154 216 255;
+  --bg: radial-gradient(95% 80% at 50% 45%, #101c4a, #060a1e 70%, #02030a);
+  --frame: inset 0 0 0 4px #0b0c14, inset 0 0 0 5px rgba(120, 140, 200, 0.4), inset 0 0 36px rgba(0, 0, 0, 0.85);
+  --ts: -1.5px 0 0 rgba(255, 40, 120, 0.8), 1.5px 0 0 rgba(0, 190, 255, 0.8), 0 0 10px rgba(255, 255, 255, 0.85);
+  --mts: -1px 0 0 rgba(255, 40, 120, 0.8), 1px 0 0 rgba(0, 190, 255, 0.8);
+}
+.pr-sk-fancam .pr-wr-d { background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0 1px, transparent 1px 3px); }
+.pr-sk-fancam .pr-wr-s {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 0, 60, 0.1) 0 1px, rgba(0, 255, 90, 0.08) 1px 2px, rgba(40, 80, 255, 0.14) 2px 3px),
+    radial-gradient(30% 22% at 22% 16%, rgba(255, 255, 255, 0.22), transparent);
+}
+.pr-sk-fancam .pr-film::before { background: radial-gradient(55px 40px at 74% 70%, rgba(255, 255, 255, 0.18), transparent); }
+.pr-sk-fancam .pr-vig { background: radial-gradient(75% 68% at 50% 50%, transparent 38%, rgba(0, 0, 0, 0.78)); }
+.pr-sk-fancam .pr-seal { background: repeating-linear-gradient(90deg, #232838 0 3px, #0b0d16 3px 6px); }
+.pr-sk-fancam .pr-st { box-shadow: 0 2px 0 rgba(120, 140, 200, 0.35); }
+.pr-sk-fancam .pr-sb { box-shadow: 0 -2px 0 rgba(120, 140, 200, 0.35); }
+.pr-sk-fancam .pr-skmsg { top: 285px; font-size: 8.5px; }
+.pr-sk-fancam.pr-d-premium { --ink2: #ff8fd0; --mc: #ff8fd0; --bg: radial-gradient(95% 80% at 50% 45%, #2a1048, #0a0620 70%, #02030a); }
+.pr-sk-fancam.pr-d-elite { --ink2: #c9a0ff; --mc: #c9a0ff; --bg: radial-gradient(95% 80% at 50% 45%, #1c1260, #080620 70%, #02030a); }
+.pr-sk-fancam.pr-d-perfect { --ink2: #ffe28a; --mc: #ffe28a; --bg: radial-gradient(95% 80% at 50% 45%, #1c1848, #070820 70%, #02030a); --frame: inset 0 0 0 4px #0b0c14, inset 0 0 0 5px rgba(255, 226, 138, 0.7), inset 0 0 36px rgba(0, 0, 0, 0.85); }
+.pr-sk-fancam.pr-d-holo { --ink2: #fff; --mc: #fff; --bg: radial-gradient(95% 80% at 50% 45%, #1a1470, #060628 70%, #02030a); }
+.pr-sk-fancam.pr-d-exchange { --ink2: #6affd8; --mc: #6affd8; --bg: radial-gradient(95% 80% at 50% 45%, #0c2a5a, #050e24 70%, #02030a); }
+
+/* ---------- Bulb marquee: oxblood velvet curtain with a nap, brushed brass trim, warm tungsten bulbs; no glare ---------- */
+.pr-sk-marquee {
+  --ink: #ffe9c0; --ink2: #ffd68a; --mc: #ffd68a; --br: #c9a24a;
+  --bg: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 5px, rgba(255, 110, 100, 0.09) 13px, rgba(0, 0, 0, 0.4) 24px), radial-gradient(75% 60% at 50% 45%, #6a1520, #3a0a12 70%, #240509);
+  --frame: inset 0 0 0 3px var(--br), inset 0 0 0 5px #2a1606, inset 0 0 0 6px rgba(255, 228, 160, 0.55);
+  --ts: 0 0 12px rgba(255, 196, 110, 0.55), 0 2px 0 rgba(30, 4, 8, 0.95);
+  --mts: 0 0 6px rgba(255, 196, 110, 0.6);
+}
+.pr-sk-marquee .pr-wr-d { background: var(--gN) 0 0 / 90px 90px; opacity: 0.5; }
+.pr-sk-marquee .pr-wr-s { background: var(--gL) 0 0 / 110px 110px; opacity: 0.16; }
+.pr-sk-marquee .pr-film::before { background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.35)); }
+.pr-sk-marquee .pr-vig { background: radial-gradient(80% 70% at 50% 50%, transparent 45%, rgba(20, 2, 6, 0.55)); }
+.pr-sk-marquee .pr-seal { background: radial-gradient(circle, rgba(255, 240, 200, 0.9) 1px, rgba(90, 60, 10, 0.6) 2px, transparent 2.4px) 0 0 / 14px 36px, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, rgba(0, 0, 0, 0.1) 1px 3px), linear-gradient(180deg, #f0d88a, #b8903a 45%, #7a5a1c); }
+.pr-sk-marquee .pr-skmsg { top: 283px; font-size: 8px; }
+.pr-sk-marquee.pr-d-premium { --br: #ddd6bc; --bg: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 5px, rgba(255, 110, 100, 0.09) 13px, rgba(0, 0, 0, 0.4) 24px), radial-gradient(75% 60% at 50% 45%, #5a1220, #320a10 70%, #200508); --ink2: #fff2d6; --mc: #fff2d6; }
+.pr-sk-marquee.pr-d-premium .pr-seal { background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 1px, rgba(90, 90, 80, 0.6) 2px, transparent 2.4px) 0 0 / 14px 36px, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, rgba(0, 0, 0, 0.1) 1px 3px), linear-gradient(180deg, #f2efe0, #b8b29c 45%, #78725c); }
+.pr-sk-marquee.pr-d-elite { --br: #e8b49a; --ink2: #ffc4d6; --mc: #ffc4d6; }
+.pr-sk-marquee.pr-d-elite .pr-seal { background: radial-gradient(circle, rgba(255, 240, 230, 0.95) 1px, rgba(110, 50, 40, 0.6) 2px, transparent 2.4px) 0 0 / 14px 36px, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, rgba(0, 0, 0, 0.1) 1px 3px), linear-gradient(180deg, #f6cdb8, #c28468 45%, #7a4430); }
+.pr-sk-marquee.pr-d-perfect { --br: #ffd75a; --ink: #ffe9a8; --ink2: #ffd75a; --mc: #ffd75a; --bg: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 5px, rgba(255, 90, 80, 0.07) 13px, rgba(0, 0, 0, 0.5) 24px), radial-gradient(75% 60% at 50% 45%, #3c0c14, #1c0509 70%, #0e0204); --frame: inset 0 0 0 3px var(--br), inset 0 0 0 5px #1c0e02, inset 0 0 0 7px rgba(255, 215, 90, 0.7), inset 0 0 0 8px #1c0e02; }
+.pr-sk-marquee.pr-d-holo { --br: #ead7a0; --ink2: #fff; --mc: #fff; }
+.pr-sk-marquee.pr-d-holo .pr-seal { background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 1px, rgba(90, 60, 110, 0.5) 2px, transparent 2.4px) 0 0 / 14px 36px, linear-gradient(110deg, rgba(255, 106, 213, 0.35), rgba(255, 211, 106, 0.35), rgba(106, 255, 176, 0.35), rgba(106, 213, 255, 0.35)), linear-gradient(180deg, #f0e6c8, #b8a878 45%, #78683c); }
+.pr-sk-marquee.pr-d-exchange { --br: #a8b88a; --ink2: #ffd68a; --bg: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 5px, rgba(255, 110, 100, 0.09) 13px, rgba(0, 0, 0, 0.4) 24px), radial-gradient(75% 60% at 50% 45%, #5a1a1c, #330c0e 70%, #200608); }
+.pr-sk-marquee.pr-d-exchange .pr-seal { background: radial-gradient(circle, rgba(230, 255, 220, 0.95) 1px, rgba(40, 90, 70, 0.6) 2px, transparent 2.4px) 0 0 / 14px 36px, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(0, 0, 0, 0.1) 1px 3px), linear-gradient(180deg, #c8d4a8, #7a8c5c 45%, #4a5a3a); }
+
+.pr-skart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.pr-tw { animation: pr-tw 0.9s steps(2, jump-none) infinite alternate; }
+.pr-tw2 { animation: pr-tw2 0.9s steps(2, jump-none) infinite alternate; }
+@keyframes pr-tw { from { opacity: 1; } to { opacity: 0.2; } }
+@keyframes pr-tw2 { from { opacity: 0.2; } to { opacity: 1; } }
+.pr:not(.pr--sealed) .pr-tw,
+.pr:not(.pr--sealed) .pr-tw2 { animation-play-state: paused; }
+[data-perf='lite'] .pr-tw,
+[data-perf='lite'] .pr-tw2,
+.pk-rm .pr-tw,
+.pk-rm .pr-tw2 { animation: none; }
+
+/* ===== Wax pack, matte: waxed cardboard, not cellophane. No glare or wrinkled film; a fine paper fibre grain, a flat chalky sheen,
+   and ink that sits slightly off register (a coloured fringe on the lettering) ===== */
+.pr-sk-wax .pr-sheen, .pr-sk-wax .pr-rib, .pr-sk-wax .pr-wr-s { display: none; }
+.pr-sk-wax .pr-wr-d {
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.16 .85' numOctaves='3' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 5 0 0 0 -2.5'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>") 0 0 / 120px 120px;
+  opacity: 0.3;
+}
+.pr-sk-wax .pr-vig { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 4 0 0 0 -2.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>") 0 0 / 80px 80px, linear-gradient(rgba(255, 250, 235, 0.1), rgba(255, 250, 235, 0.1)), radial-gradient(80% 70% at 50% 50%, transparent 55%, rgba(90, 50, 10, 0.28)); }
+.pr-sk-wax .pr-pt b { text-shadow: 2px 0 0 rgb(var(--dot) / 0.28), -1px 0 0 rgba(30, 90, 170, 0.22), 0 1px 0 rgba(255, 255, 255, 0.35); }
+.pr-sk-wax .pr-pack, .pr-sk-wax .pr-kick, .pr-sk-wax .pr-ps { text-shadow: 1px 0 0 rgb(var(--dot) / 0.22); }
+.pr-sk-wax .pr-seal { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 1px, rgba(255, 255, 255, 0.18) 1px 3px), linear-gradient(180deg, var(--s1), var(--s2)); }
+
+.pr-sk-wax.pr-d-perfect .pr-vig { background: var(--gL, none) 0 0 / 80px 80px, radial-gradient(80% 70% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.5)); opacity: 0.8; }
+/* ---------- Free-roam slasher (tear reward) and the walkout reveal styles (slash / scratch) ----------
+   One canvas over the dialog draws the blade; it takes the pointer only while the pack is sealed. */
+.pr-slash {
+  position: absolute;
+  inset: -74px 0 -68px;
+  z-index: 30;
+  pointer-events: none;
+  touch-action: none;
+}
+.pr-slash canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pr--sealed.pr--slashtear .pr-slash {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.pr--slashtear .pr-tip {
+  display: none;
+}
+/* the slashed pack: two clipped copies of the real wrapper (body + seal strip), moved by the compositor */
+.pr-cutp {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  will-change: transform;
+}
+.pr--slashtear .pr-chev {
+  display: none;
+}
+/* walkout card: slashed open (the halves fly apart) or scratched (the gold shows through the card back) */
+.pr-split {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  will-change: transform;
+}
+.pr-card[data-scratch] .pr-blank::before {
+  display: none;
+}
+/* scratching: the real face sits under the card back, so the holes show the player (owner: "it just shows a gold background i can't see the player") */
+.pr-under {
+  display: none;
+}
+.pr-card[data-blank][data-scratch] .pr-front > *,
+.pr-card[data-blank][data-scratch] .pr-ex {
+  visibility: visible;
+}
+.pr-card[data-walk][data-split] > .pr-blank {
+  opacity: 0;
+  transition: none;
+}

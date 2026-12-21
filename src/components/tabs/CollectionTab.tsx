@@ -13,7 +13,7 @@ import CollectibleCard from '@/components/collection/CollectibleCard';
 import CardDetail, { type CardDetailTarget } from '@/components/collection/CardDetail';
 import CardBrowser from '@/components/collection/CardBrowser';
 import { designRows, samplePack } from '@/components/collection/designSamples';
-import PackOpening, { PackArt } from '@/components/collection/PackOpening';
+import PackOpening, { PackArt, usePackSkinClass } from '@/components/collection/PackOpening';
 import { useNearViewport } from '@/components/SpritePlaceholder';
 import MarketView from '@/components/collection/market/MarketView';
 import { byTierDesc, useCardPool, type CardInfo } from '@/components/collection/useCardPool';
@@ -26,7 +26,8 @@ import DailyDraw from '@/components/collection/DailyDraw';
 import OpenAll from '@/components/collection/OpenAll';
 import Exchange from '@/components/collection/economy/Exchange';
 import SellDuplicates from '@/components/collection/economy/SellDuplicates';
-import { activeCosmetic, slabKey } from '@/utils/economy';
+import { activeCosmetic, setUnlockAllDemo, setWalkoutsDemo, slabKey } from '@/utils/economy';
+import { setRevealDemo, setSlashDemo } from '@/components/collection/packRewards';
 import TrophyCase from '@/components/collection/economy/TrophyCase';
 import { completedClubs, jerseyOf, useSets, useTopCards } from '@/components/collection/economy/useRewards';
 import AutographsSection from '@/components/collection/autograph/AutographsSection';
@@ -103,7 +104,14 @@ const DESIGNS_HASH = /[?&]view=designs\b/;
 const MARKET_HASH = /[?&]view=market\b/;
 const ART_HASH = /[?&]view=art\b/;
 const GIFT_HASH = /[?&]gift=([\w-]+)/;
-const cleanHash = () => window.history.replaceState(window.history.state, '', '#collection');
+const SLASH_HASH = /[?&]slash=([\w-]+)/;
+const WALKOUTS_HASH = /[?&]walkout=([\w-]+)/;
+const REVEAL_HASH = /[?&]reveal=([\w-]+)/;
+// (the demo-only switches stay in the link, so a reload keeps them: unlockall, slash, reveal, walkout)
+const cleanHash = () => {
+  const keep = window.location.hash.replace(/^#collection\??/, '').split('&').filter((q) => /^(unlockall|slash=|reveal=|walkout=)/.test(q));
+  window.history.replaceState(window.history.state, '', keep.length ? `#collection?${keep.join('&')}` : '#collection');
+};
 
 /** Odds, earning and crafting rules, behind the ⓘ. */
 const RulesPopover = () => (
@@ -337,6 +345,7 @@ const CollectionTab = () => {
   const setDetail = detailSlot.set;
   const [opening, setOpening] = useState<PackType | null>(null);
   const [manage, setManage] = useState(false);
+  const skinCls = usePackSkinClass();
   const [designs, setDesigns] = useState(false);
   const [preview, setPreview] = useState(false);
   const [artLab, setArtLab] = useState(false);
@@ -354,6 +363,14 @@ const CollectionTab = () => {
     const check = () => {
       const hash = window.location.hash;
       if (!hash.startsWith('#collection')) return;
+      // demo only: try a slasher / reveal style without unlocking it (kept in memory, never saved)
+      const slashV = hash.match(SLASH_HASH)?.[1];
+      const revealV = hash.match(REVEAL_HASH)?.[1];
+      if (slashV) setSlashDemo(slashV);
+      if (revealV) setRevealDemo(revealV);
+      const wk = hash.match(WALKOUTS_HASH)?.[1];
+      if (wk) setWalkoutsDemo(wk === 'off' ? false : undefined);
+      if (/[?&]unlockall\b/.test(hash)) setUnlockAllDemo(true);
       const gift = hash.match(GIFT_HASH)?.[1];
       if (gift) {
         const r = redeemGift(gift);
@@ -610,7 +627,7 @@ const CollectionTab = () => {
                       aria-label={`Open a ${PACKS[t].label}, ${n} unopened`}
                     >
                       {n > 1 && <span className="col-pack__stack" aria-hidden="true" />}
-                      <span className={cn('pk-pack', `pk-pack--${t}`)}>
+                      <span className={cn('pk-pack', `pk-pack--${t}`, skinCls)}>
                         <PackArt type={t} small />
                       </span>
                       {/* Keyed by the count, so it pops each time a pack is opened (or earned) */}

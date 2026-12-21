@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ChevronDown, Lock } from 'lucide-react';
+import { ChevronDown, Lock, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CollectionState } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
@@ -17,6 +17,7 @@ import Pennant from './Pennant';
 import SlabFrame from './SlabFrame';
 import { PixelRows, PyroCannon } from './pixel';
 import { jerseyOf, type TopCard } from './useRewards';
+import { PackSettings, packRewardAction, packRewardOn, packRewardPreview, withWrapperTiles, type Tile } from './PackRewardParts';
 import './rewards.css';
 
 interface MilestonesProps {
@@ -142,7 +143,9 @@ const SlabPreview = ({ info, state, total }: { info?: CardInfo; state: Collectio
   );
 };
 
-const Preview = ({ m, props }: { m: Milestone; props: { state: CollectionState; top: TopCard[]; byKey: Map<string, CardInfo>; total: number; pyro: boolean; cups: number } }) => {
+const Preview = ({ m, props }: { m: Tile; props: { state: CollectionState; top: TopCard[]; byKey: Map<string, CardInfo>; total: number; pyro: boolean; cups: number } }) => {
+  const pack = packRewardPreview(m, props.state);
+  if (pack) return pack;
   switch (m.kind) {
     case 'binder':
       return (
@@ -180,6 +183,8 @@ const Preview = ({ m, props }: { m: Milestone; props: { state: CollectionState; 
 const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   const unlocked = new Set(state.unlocks ?? []);
   // categories fold shut on a tap of their header; remembered on this device
+  // pack settings (walkouts, reveal) fold away behind the gear, as on the NFL site
+  const [setOpen, setSetOpen] = useState(false);
   const [shut, setShut] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(localStorage.getItem(SHUT_KEY) ?? '[]') as string[]);
@@ -200,7 +205,7 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
       return nx;
     });
   const next = MILESTONES.find((m) => !unlocked.has(m.id));
-  const active = { binder: activeCosmetic(state, 'binder'), back: activeCosmetic(state, 'back') };
+  const active = { binder: activeCosmetic(state, 'binder'), back: activeCosmetic(state, 'back'), wrapper: activeCosmetic(state, 'wrapper'), tear: activeCosmetic(state, 'tear'), reveal: activeCosmetic(state, 'reveal') };
   const slab = slabKey(state);
   const pyro = pyroOn(state);
   const total = byKey.size;
@@ -217,7 +222,7 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   });
 
   const sections = CATEGORIES.map((c) => {
-    const items = MILESTONES.filter((t) => c.kinds.includes(t.kind)).sort((a, b) => a.at - b.at);
+    const items = withWrapperTiles(MILESTONES).filter((t) => c.kinds.includes(t.kind)).sort((a, b) => a.at - b.at);
     return { ...c, items, got: items.filter((t) => unlocked.has(t.id)).length, count: items.length + (c.id === 'backs' ? 1 : 0) };
   }).filter((c) => c.items.length);
 
@@ -239,8 +244,10 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
   });
   const doneClubs = wall.filter((w) => w.done).length;
 
-  const action = (m: Milestone, open: boolean) => {
+  const action = (m: Tile, open: boolean) => {
     if (!open) return null;
+    const packAct = packRewardAction(m, active, state);
+    if (packAct) return packAct;
     if (m.kind === 'binder' || m.kind === 'back') {
       const on = active[m.kind] === m.key;
       return (
@@ -290,8 +297,12 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
             {fmtCoins(Math.max(0, next.at - value))} to {short(next.at)}: {next.label}
           </p>
         )}
+        <button type="button" className={cn('rw-gear', setOpen && 'is-on')} aria-expanded={setOpen} aria-controls="rw-settings" aria-label="Pack settings" onClick={() => setSetOpen((o) => !o)}>
+          <Settings className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
       <Track value={value} />
+      {setOpen && <div id="rw-settings"><PackSettings state={state} /></div>}
 
       <div className="rw-cats">
         {sections.map((c) => (
@@ -327,7 +338,7 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
               )}
               {c.items.map((m) => {
                 const open = unlocked.has(m.id);
-                const on = (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
+                const on = packRewardOn(m, active, state, open) || (m.kind === 'binder' || m.kind === 'back') && active[m.kind] === m.key ? true : (m.kind === 'pyro' && open && pyro) || (m.kind === 'slab' && !!slab) || (m.kind === 'case' && open);
                 const share = value == null ? 0 : Math.min(1, value / m.at);
                 return (
                   <li key={m.id} className={cn('rw-card', open && 'is-open', on && 'is-on')}>

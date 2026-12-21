@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
-import { isReducedMotion } from '@/hooks/usePerfMode';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { Hammer, Repeat, Signature, Sparkles, Trophy } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { sfx } from '@/utils/sfx';
+import { thud, tick } from '@/utils/haptics';
 import { useCurrentClub } from '@/utils/club';
-import { PACKS, PACK_SHARDS, beginReveal, endReveal, finishLabel, finishRank, prizmInfo, prizmSerial, prizmStamp, tierLabel, tierRank, variantLabel, type Finish, type PackCard, type PackType, type Tier } from '@/utils/collection';
+import { activeWrapper } from '@/utils/economy';
+import { useCollection, PACKS, PACK_SHARDS, beginReveal, endReveal, finishLabel, finishRank, prizmInfo, prizmSerial, prizmStamp, tierLabel, tierRank, variantLabel, type Finish, type PackCard, type PackType, type Tier } from '@/utils/collection';
 import CollectibleCard from './CollectibleCard';
 import CardBackArt from './CardBackArt';
 import Walkout from './Walkout';
-import { bestLast, needsWalkout, skipStep, walkoutBeats, type WkBeat } from './walkoutBeats';
+import { type DeckItem } from './PackDeck';
+import PackRip, { type RipHandle } from './PackRip';
+import { arrivesBlank, bestLast, needsWalkout, skipStep, walkoutBeats, type WkBeat } from './walkoutBeats';
 import type { CardInfo } from './useCardPool';
 import AutographCanvas from './autograph/AutographCanvas';
 import { autographValue, fmtMult, identity, parallelOf, serialStr } from '@/config/autographs';
@@ -20,14 +23,10 @@ import { kitStamp, kitUniform, type Uniform } from './art/sprite/uniforms';
 import PackTunnel, { type BoardText, type TunnelHandle } from './tunnel/PackTunnel';
 import type { TunnelGeo } from './tunnel/drawTunnel';
 import './kits.css';
+import { CAREER_LABEL } from '@/config/ovr';
+import { reducedMotion } from '@/utils/motion';
+import { holdIdle } from '@/utils/quiet';
 
-const reducedMotion = () => {
-  try {
-    return isReducedMotion();
-  } catch {
-    return false;
-  }
-};
 
 /**
  * "Out of the tunnel" (owner approved the storyboard, 2026-11-16). The whole opening plays in a players' tunnel
@@ -118,6 +117,13 @@ const kitOf = (c: PackCard, info: CardInfo): Uniform | null => {
 };
 
 const packTitle = (t: PackType) => PACKS[t].label.replace(/ Pack$/, '');
+
+/** The equipped wrapper skin as shelf classes ('pk-sk pk-sk-<skin>'), so a sealed pack tile wears the skin before it is torn. */
+export const usePackSkinClass = (): string => {
+  const { state } = useCollection();
+  const s = activeWrapper(state);
+  return s ? `pk-sk pk-sk-${s}` : '';
+};
 
 /** Sealed foil pack art (also used on the Collection hero shelf). */
 export const PackArt = ({ type, small = false }: { type: PackType; small?: boolean }) => (
@@ -233,23 +239,32 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
   const [mark, setMark] = useState<string | undefined>();
   const [tally, setTally] = useState(0);
   const [tear, setTear] = useState(0);
+  const [rise, setRise] = useState(false);
+  const [drop, setDrop] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [round, setRound] = useState(0);
+  const ripRef = useRef<RipHandle | null>(null);
   const [geo, setGeo] = useState<(TunnelGeo & { cw: number; ch: number; st: number; sb: number }) | null>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
   const tunnelRef = useRef<TunnelHandle>(null);
   const sparksRef = useRef<HTMLSpanElement>(null);
-  const cardEls = useRef<(HTMLLIElement | null)[]>([]);
+  const cardEls = useRef<(HTMLElement | null)[]>([]);
   const timers = useRef<number[]>([]);
   // The pack once rolled, and whether it is ripped: refs, so two pointer events in one frame never roll or rip twice
   const rolledRef = useRef<PackCard[] | null>(null);
   const rippedRef = useRef(false);
+  const phaseRef = useRef<Phase>('sealed');
   const club = useCurrentClub();
   const isOpen = type != null;
   const t = type ?? shownType;
+  const skinCls = usePackSkinClass();
   const spec = PACKS[t];
   const reduced = reducedMotion();
+  // On a phone the reveal is the draw deck (PackDeck.tsx): the cards stack face down, swipe into the hand, then fan out
+  // (desktop now opens the same way, with the mouse: drag or click to tear, click to turn a card, hold on a walkout)
+  const deckMode = true;
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -270,7 +285,10 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
     setWalk(null);
     setTally(0);
     setTear(0);
+    setRise(false);
+    setDrop(false);
     setDragging(false);
+    setRound((r) => r + 1);
     document.querySelectorAll('.pk-chip').forEach((n) => n.remove());
   }, []);
 
@@ -292,16 +310,19 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
 
   openRef.current = open;
   walkRef.current = !!walk;
+  phaseRef.current = phase;
   const best = pack.length ? bestOf(pack) : null;
 
   // tearing → reveal on its own (a tap skips ahead)
   useEffect(() => {
-    if (phase !== 'tearing') return;
+    // (on a phone the pack opening itself says when the stack has settled: PackRip's onReady)
+    if (phase !== 'tearing' || deckMode) return;
     const id = window.setTimeout(() => {
       sfx('deal');
       setPhase('reveal');
     }, TEAR_MS);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   // The stands react: a volley of flashes when the pack rips (more for better pack types, never for the pull)
@@ -322,17 +343,23 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
   const allOpen = pack.length > 0 && open.every(Boolean);
   // The last card has landed: on to the summary
   useEffect(() => {
-    if (phase !== 'reveal' || !allOpen || walk) return;
+    // (the phone's deck ends in its own spread and goes on with Continue)
+    if (phase !== 'reveal' || !allOpen || walk || deckMode) return;
     const id = window.setTimeout(() => {
       sfx('summary');
       setPhase('summary');
     }, TO_SUMMARY_MS);
     return () => window.clearTimeout(id);
-  }, [phase, allOpen, walk]);
+  }, [phase, allOpen, walk, deckMode]);
   useEffect(() => {
-    // The summary is the reveal: the Collection may show the pack's cards from here on
-    if (phase === 'summary' && !walk) endReveal();
+    // The summary is the reveal: the Collection may show the pack's cards from here on. Once the cards have settled
+    // into their spread: the page behind re-rendering at once froze the spread's motion (~0.5-1 s on a phone).
+    if (phase !== 'summary' || walk) return;
+    const id = window.setTimeout(endReveal, reducedMotion() ? 0 : 1400);
+    return () => window.clearTimeout(id);
   }, [phase, walk]);
+  // Warm-up work elsewhere on the page waits while a pack is open
+  useEffect(() => (isOpen ? holdIdle() : undefined), [isOpen]);
   useEffect(() => {
     if (phase === 'summary') doneRef.current?.focus({ preventScroll: true });
     // The pack button is gone once torn: keep focus in the dialog so Space / Enter keep advancing
@@ -429,6 +456,8 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
       return ordered;
     }
     setTear(1);
+    // (on a phone the strip is already off the pack: PackRip lifts the stack out of it)
+    if (deckMode) tick();
     setPhase('tearing');
     return ordered;
   };
@@ -465,6 +494,12 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
     const last = i === pack.length - 1;
     const ms = last ? FLIP_BEST_MS : FLIP_MS;
     sfx(last ? 'flip-best' : 'flip');
+    // (the tap that turns the card is the gesture) the pack's best card lands with a thud; on a phone the deck's spin has
+    // already given its own taps and the final stop
+    if (!deckMode) {
+      if (last) thud();
+      else tick();
+    }
     turnUp(i, ms);
     // the stands answer the card as it lands: a few flashes for a Common, a wall of them for an Epic
     later(() => tunnelRef.current?.flash(1 + tierRank(c.tier) * 3 + (finishRank(c.finish) >= finishRank('gold') ? 3 : 0)), ms * 0.6);
@@ -488,8 +523,12 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
       const torn = startTear();
       if (!torn || reducedMotion()) return;
       cards = torn;
+      // (a pack rolled at the first touch has its tear part done: it finishes itself)
+      if (deckMode) ripRef.current?.advance();
     }
     clearTimers();
+    setRise(false);
+    setDrop(false);
     setWalk(null);
     setOpen(cards.map(() => true));
     setFx({ face: cards.map(() => true), turning: cards.map(() => false), still: cards.map(() => true) });
@@ -520,6 +559,10 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
     if (walk) {
       if (walk.step >= walk.beats.length - 1) endWalk();
       else walkAdvance();
+      return;
+    }
+    if (deckMode) {
+      ripRef.current?.advance();
       return;
     }
     if (phase === 'sealed') startTear();
@@ -625,6 +668,7 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
   const othersHidden = walk ? open.some((v, j) => !v && j !== walk.i) : false;
   const walking = walk ? pack[walk.i] : null;
   const fresh = pack.filter((c) => c.isNew).length;
+  const dupes = pack.filter((c) => c.duplicate).length;
   const holos = pack.filter((c) => c.finish === 'holo').length;
   const legends = pack.filter((c) => c.tier === 'legendary').length;
   const autos = pack.filter((c) => c.auto);
@@ -652,10 +696,64 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
       : phase === 'summary'
         ? summaryLine()
         : phase === 'reveal'
-          ? 'Tap, swipe or press Space to flip the next card.'
+          ? deckMode
+            ? 'Flick each card into your tray.'
+            : 'Tap, swipe or press Space to flip the next card.'
           : 'Opening…';
 
   const showCounter = !preview && phase !== 'sealed';
+
+  // The phone's deck: the pack's cards as it deals them (best last), and the stamps over a face-up card
+  const deckItems = useMemo<DeckItem[]>(
+    () =>
+      pack.map((c, i) => {
+        const info = describe(c);
+        return { key: info.key, info, walkout: arrivesBlank(c), show: needsWalkout(c), tier: c.tier, finish: c.finish, variant: c.variant, kit: c.kit, prizm: parOf(c), front: { autograph: c.auto, marks: c.mark ? [c.mark] : undefined } };
+      }),
+    // describe is stable per pool
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pack],
+  );
+  const deckExtras = (i: number) => {
+    const c = pack[i];
+    if (!c) return null;
+    const info = describe(c);
+    const tag = tagOf(c);
+    return (
+      <>
+        {!preview && tag !== 'dupe' && tag !== 'finish' && (
+          <span className={cn('pk-tag', `pk-tag--${tag}`)} aria-hidden="true">
+            {TAG_LABEL[tag]}
+          </span>
+        )}
+        {c.finish === 'holo' && (
+          <span className="pk-holo-hit" aria-hidden="true">
+            <Sparkles className="h-3.5 w-3.5" /> Holo
+          </span>
+        )}
+        {c.auto && (
+          <span className="pk-auto-hit" aria-hidden="true">
+            <Signature className="h-3.5 w-3.5" /> Autograph
+          </span>
+        )}
+        {kits[i] && (
+          <span className={cn('pk-kit-hit', kits[i]!.era ? 'pk-kit-hit--era' : 'pk-kit-hit--alt')} aria-hidden="true">
+            <b>{kits[i]!.era ? 'Throwback' : 'Alt kit'}</b>
+            <span className="pk-kit-hit__label">{kits[i]!.label}</span>
+          </span>
+        )}
+        {parOf(c) && (
+          <span className={cn('pk-par-hit', `pk-par-hit--${parOf(c)!.c}`, kits[i] && 'pk-par-hit--stacked')} aria-hidden="true">
+            {prizmStamp(parOf(c)!.c)}
+          </span>
+        )}
+        <p className="sr-only" role="status">
+          {info.player.name}, {variantLabel(c.variant)} variant, {tierLabel(c.tier)} tier, {finishLabel(c.finish)} finish
+          {preview ? '' : `, ${TAG_LABEL[tag]}${c.duplicate ? `, plus ${c.shards} shards` : ''}`}
+        </p>
+      </>
+    );
+  };
 
   // ---- The tunnel: its light, the crowd's mood and the jumbotron ----
   const flippedUp = pack.filter((_, i) => open[i]);
@@ -689,7 +787,7 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
       if (walkFlipped) {
         const info = describe(walking);
         const surname = info.player.name.split(' ').slice(-1)[0];
-        return { top: surname, bottom: `${info.ovr ?? '–'} OVR`, tone: TIER_LIGHT[walking.tier] };
+        return { top: surname, bottom: `${info.ovr ?? '–'} ${CAREER_LABEL}`, tone: TIER_LIGHT[walking.tier] };
       }
       // the tier shows only once the card turns
       return { top: 'Walkout', bottom: '• • •' };
@@ -743,6 +841,7 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
           `pk-dialog--${t}`,
           `pk-phase--${phase}`,
           walk && 'pk-walking',
+          deckMode && 'pk-deck',
           theme && `pk-theme--${theme}`,
           reduced && 'pk-rm',
         )}
@@ -771,8 +870,9 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
               </DialogTitle>
               <DialogDescription className="mt-0.5">{description}</DialogDescription>
             </div>
-            {showCounter && (
-              <span className="pk-counter" aria-live="polite">
+            {!preview && (
+              /* always laid out (hidden until the tear), so the header never changes height mid-pull and the card keeps clear of it */
+              <span className="pk-counter" aria-live="polite" aria-hidden={!showCounter} style={showCounter ? undefined : { visibility: 'hidden' }}>
                 <Hammer className="h-4 w-4 text-sky-300" aria-hidden="true" />
                 <span ref={counterRef} className="font-mono tabular-nums">
                   +{tally.toLocaleString()}
@@ -782,15 +882,15 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
             )}
           </div>
 
-          {(phase === 'sealed' || phase === 'tearing') && (
-            <div className={cn('pk-stage tn-stage', `pk-stage--${t}`)} onClick={phase !== 'sealed' ? advance : undefined}>
+          {(phase === 'sealed' || phase === 'tearing') && !deckMode && (
+            <div className={cn('pk-stage tn-stage', `pk-stage--${t}`, drop && 'pk-stage--drop')} onClick={phase !== 'sealed' && !deckMode ? advance : undefined}>
               <div
                 className={cn('tn-hang', dragging && 'tn-hang--drag', phase !== 'sealed' && 'tn-hang--ripped')}
                 style={{ '--tear': tear, '--shk': `${SHAKE[t] * Math.max(0.25, tear)}px` } as CSSProperties}
               >
                 <button
                   type="button"
-                  className={cn('pk-pack', `pk-pack--${t}`, phase === 'tearing' && 'pk-pack--tearing')}
+                  className={cn('pk-pack', `pk-pack--${t}`, skinCls, phase === 'tearing' && 'pk-pack--tearing')}
                   style={{ '--tear': tear } as CSSProperties}
                   onClick={onPackClick}
                   onPointerDown={onPackDown}
@@ -821,7 +921,56 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
             </div>
           )}
 
-          {phase === 'reveal' && (
+          {deckMode && (
+            <PackRip
+              key={round}
+              type={t}
+              sub={PACK_SUB[t]}
+              items={deckItems}
+              revealed={open}
+              total={total}
+              ended={phase === 'summary'}
+              walking={!!walk}
+              controlRef={ripRef}
+              onDrag={setDragging}
+              onFlash={(n) => tunnelRef.current?.flash(n)}
+              onTear={() => {
+                startTear();
+              }}
+              onArm={() => {
+                // roll (and render the cards, hidden in the pack) at the first touch, as a transition: done at the
+                // tear's end it was one long frame right as the strip came off
+                if (phaseRef.current === 'sealed') startTransition(() => void roll());
+              }}
+              onReady={() => {
+                if (phaseRef.current !== 'tearing') return;
+                sfx('deal');
+                setPhase('reveal');
+              }}
+              onReveal={(k) => {
+                // (a second ask for a card the pack has already turned must never fall through to "all open → summary")
+                if (!openRef.current[k]) flipNext(k);
+              }}
+              onEnd={() => {
+                if (walkRef.current || phaseRef.current === 'summary') return;
+                sfx('summary');
+                setPhase('summary');
+              }}
+              registerEl={(k, el) => (cardEls.current[k] = el)}
+              extras={deckExtras}
+              summary={
+                !preview && (
+                  <p className="hd-sum">
+                    <b>{fresh}</b> new{dupes > 0 && <> · <b>{dupes}</b> duplicate{dupes === 1 ? '' : 's'}</>}
+                    {' · '}
+                    <b>+{packShards.toLocaleString()}</b> shards
+                  </p>
+                )
+              }
+            />
+          )}
+
+          {phase === 'reveal' && !deckMode && (
             <div className="tn-floor" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onClick={onFloorTap}>
               {t === 'perfect' && mark && !preview && (
                 <p className="pk-provenance">
@@ -920,7 +1069,7 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
                         <p className="sr-only" role="status">
                           {info.player.name}, {variantLabel(c.variant)} variant, {tierLabel(c.tier)} tier, {finishLabel(c.finish)} finish
                           {kits[i] ? `, ${kits[i]!.era ? 'throwback' : 'alternate'} kit ${kits[i]!.label}` : ''}
-                          {parOf(c) ? `, Prizm ${prizmInfo(parOf(c)!.c).label} parallel ${prizmSerial(parOf(c)!)}` : ''}, OVR {info.ovr ?? 'unknown'}
+                          {parOf(c) ? `, Prizm ${prizmInfo(parOf(c)!.c).label} parallel ${prizmSerial(parOf(c)!)}` : ''}, {CAREER_LABEL} {info.ovr ?? 'unknown'}
                           {preview ? '' : `, ${TAG_LABEL[tag]}${c.duplicate ? `, plus ${c.shards} shards` : ''}`}
                           {c.auto ? `, with an autograph: ${parallelOf(c.auto.roll.parallel).label} ${serialStr(c.auto.roll)}` : ''}
                         </p>
@@ -932,7 +1081,7 @@ const PackOpening = ({ type, onClose, onTear, describe, total, remaining, proven
             </div>
           )}
 
-          {phase === 'summary' && pack.length > 0 && (
+          {phase === 'summary' && !deckMode && pack.length > 0 && (
             <div className="pk-sum tn-sum">
               <ol className="pk-sum__grid" aria-label="Your pull">
                 {[...pack].reverse().map((c, k) => {
