@@ -706,9 +706,11 @@ export const ClubTag = ({ team, label }: { team: string; label?: string }) => {
 };
 
 /** The stadium behind a scene: the game's stands, crowd and turf painted to the club, its logo at midfield, its pennants */
-export const Stadium = ({ club, roll, children, className }: { club: string; roll: number; children?: ReactNode; className?: string }) => {
+/** The faded team name across the sky is off unless a scene asks for it (`word`): nearly every scene puts its title
+ *  card top centre, where the name ran out from behind it in pieces ("CH… BEARS") */
+export const Stadium = ({ club, roll, children, className, look: lookSet, word = false }: { club: string; roll: number; children?: ReactNode; className?: string; look?: Look; word?: boolean }) => {
   const live = useLiveSeason();
-  const look = lookFor(club, roll, live);
+  const look = lookSet ?? lookFor(club, roll, live);
   const art = useFieldArt(club, look === 'day' || look === 'dusk' ? 'day' : look === 'snow' ? 'snow' : 'night');
   const t = findNFLTeam(club);
   const style = {
@@ -720,9 +722,11 @@ export const Stadium = ({ club, roll, children, className }: { club: string; rol
   return (
     <div className={`sv-stadium sv-stadium--${look} ${art.turf ? 'sv-stadium--art' : ''} ${className ?? ''}`} style={style}>
       <span className="sv-stadium__sky" aria-hidden="true" />
-      <span className="sv-stadium__word" aria-hidden="true">
-        {t?.fullName ?? club}
-      </span>
+      {word && (
+        <span className="sv-stadium__word" aria-hidden="true">
+          {t?.fullName ?? club}
+        </span>
+      )}
       <span className="sv-stadium__lights" aria-hidden="true" />
       <span className="sv-stadium__roof" aria-hidden="true" />
       {look !== 'dome' && <span className={`sv-stadium__rim sv-stadium__rim--${rimFor(club)}`} aria-hidden="true" />}
