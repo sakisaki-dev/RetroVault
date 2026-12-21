@@ -100,7 +100,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  flex: 1 0 auto;
+  justify-content: center;
   height: 40px;
   padding: 0 14px;
   border-radius: 12px;

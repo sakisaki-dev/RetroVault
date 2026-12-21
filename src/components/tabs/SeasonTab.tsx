@@ -4,7 +4,7 @@ import { PageTabBar, PageTabs, type PageTab } from '@/components/nav/PageTabs';
 import { useSwipeTabs } from '@/hooks/useSwipeTabs';
 import { useSlideDir } from '@/hooks/useSlideDir';
 import { cn } from '@/lib/utils';
-import { PillScroller } from '@/components/controls';
+import { PixelStepper } from '@/components/arcade';
 import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
 import { scheduleSeasons, useSchedule } from '@/utils/schedule';
@@ -142,12 +142,12 @@ const SeasonTab = () => {
             </p>
           </div>
           {options.length > 1 && (
-            <PillScroller<string>
+            <PixelStepper
               label="Season"
-              className="min-w-0 flex-1 sm:basis-[60%]"
-              value={shown ?? options[0]}
-              onChange={setPicked}
-              options={options.map((id) => ({ value: id, label: id === liveId ? `${id} · live` : id }))}
+              value={seasonNum(shown ?? options[0])}
+              values={[...options].reverse().map(seasonNum)}
+              format={(v) => (`Y${v}` === liveId ? `Y${v} LIVE` : `Y${v}`)}
+              onChange={(v) => setPicked(`Y${v}`)}
             />
           )}
         </div>
