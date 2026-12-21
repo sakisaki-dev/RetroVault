@@ -158,7 +158,7 @@ const ProspectBoard = ({ all, onSelect, draft }: Props) => {
         />
       </section>
       <section aria-labelledby="clk-room">
-        <h3 id="clk-room" className="clk-sb clk-sb--sticky">
+        <h3 id="clk-room" className="clk-sb">
           <span className="clk-sb__t">Room to grow</span>
           <span className="clk-sb__n">
             <CountUp value={list.filter((c) => !leadKeys.has(c.key)).length} now />

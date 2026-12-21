@@ -91,7 +91,7 @@ const GroupRows = ({ id, title, note, rows, season, week, swap, onSelect }: { id
   if (!rows.length) return null;
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="clk-sb clk-sb--sticky">
+      <h3 id={id} className="clk-sb">
         <span className="clk-sb__t">{title}</span>
         <span className="clk-sb__n">
           <CountUp value={rows.length} now />

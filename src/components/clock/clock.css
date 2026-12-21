@@ -229,7 +229,6 @@
 .clk-sb__t { font-family: var(--font-pixel); font-size: 10px; text-transform: uppercase; color: hsl(var(--chalk)); }
 .clk-sb__n { min-width: 34px; padding: 0 6px; border-radius: 3px; background: #000; border: 1px solid hsl(var(--line)); text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 1.2; color: hsl(var(--gold)); font-variant-numeric: tabular-nums; }
 .clk-sb__note { margin-left: auto; font-size: 11px; color: hsl(var(--muted-foreground)); }
-.clk-sb--sticky { position: sticky; top: var(--site-header-h, 0px); z-index: 5; }
 
 /* ---------- The last lap: pedestal banners with the lamps inside ---------- */
 .clk-lap { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); margin-top: 6px; }

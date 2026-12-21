@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Building2, ChartScatter, Hourglass, Radar, Swords, Users } from 'lucide-react';
 import type { Player } from '@/types/player';
-import PlayerSearchSelect from '../../PlayerSearchSelect';
-import { openInCompFinder } from '../comps/compFinderLink';
 import { usePrefersReducedMotion } from '../analytics/viz';
-import { keyOf } from '../records';
 import { buildHash, lastNavKind, useHubTarget, type StatsSub } from './hashRoute';
 import { PageTabs } from '@/components/nav/PageTabs';
 import '@/styles/interact.css';
@@ -29,14 +26,6 @@ interface Props {
   children: ReactNode;
 }
 
-// One sorted copy per league array: the search's index is cached on the array it is given, so a fresh sort per mount rebuilt it
-const SORTED = new WeakMap<Player[], Player[]>();
-const byLegacy = (players: Player[]) => {
-  let s = SORTED.get(players);
-  if (!s) SORTED.set(players, (s = [...players].sort((a, b) => b.careerLegacy - a.careerLegacy)));
-  return s;
-};
-
 const px = (v: string) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : 0;
@@ -49,7 +38,7 @@ const px = (v: string) => {
  */
 let lastOffset = { header: 0, bar: 0 };
 
-const StatsHub = ({ sub, section, onSubChange, players, onOpenPlayer, onPrefetch, children }: Props) => {
+const StatsHub = ({ sub, section, onSubChange, players, onPrefetch, children }: Props) => {
   const barRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   // Starts from the last measure (module memory): coming back to Stats then needs no second render just to learn the
@@ -59,7 +48,6 @@ const StatsHub = ({ sub, section, onSubChange, players, onOpenPlayer, onPrefetch
   // The sub-tab being switched to lights up at once (the switch itself renders as a transition; see hashRoute)
   const target = useHubTarget();
   const lit = target?.tab === 'career' && target.sub ? target.sub : sub;
-  const sorted = useMemo(() => byLegacy(players), [players]);
 
   // Track the site header height (published by Header on <html>) and our own bar height.
   useLayoutEffect(() => {
@@ -177,23 +165,7 @@ const StatsHub = ({ sub, section, onSubChange, players, onOpenPlayer, onPrefetch
     />
   );
 
-  // One control: on Deep Dive the pick loads there; anywhere else it opens the player's card (Deep Dive is one click from the card).
-  const search = (
-    <div className="min-w-0 [&_[role=combobox]]:h-10">
-      <PlayerSearchSelect showOvr
-        players={sorted}
-        value=""
-        onValueChange={(key) => {
-          const p = sorted.find((x) => keyOf(x) === key);
-          if (!p) return;
-          if (sub === 'deepdive') openInCompFinder(p);
-          else onOpenPlayer(p);
-        }}
-        placeholder={sub === 'deepdive' ? 'Deep Dive on a player…' : 'Find a player…'}
-        ariaLabel={sub === 'deepdive' ? 'Load a player in the Deep Dive' : "Open a player's card"}
-      />
-    </div>
-  );
+  // no search of its own: the site header's search is right above (owner: "remove the find a player search bar in stats")
 
   return (
     <div ref={rootRef} className="rv-stats" data-swipe-pending={lit !== sub ? '' : undefined} style={{ ['--stats-bar-h' as string]: `${offset.bar}px` }}>
@@ -208,11 +180,8 @@ const StatsHub = ({ sub, section, onSubChange, players, onOpenPlayer, onPrefetch
             Stats
           </span>
           {tabs}
-          <div className="hidden w-[min(380px,36vw)] shrink-0 md:block">{search}</div>
         </div>
       </div>
-      {/* Small tablets: the search scrolls with the page so the pinned bar stays one row tall (phones use the header search). */}
-      <div className="container pt-3 max-sm:hidden md:hidden">{search}</div>
 
       <div style={total ? { ['--site-header-h' as string]: `${total}px` } : undefined}>{children}</div>
     </div>
