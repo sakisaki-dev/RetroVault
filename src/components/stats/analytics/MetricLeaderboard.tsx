@@ -1,3 +1,5 @@
+import { useProgressiveRows } from '@/hooks/useProgressiveRows';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useMemo, useState } from 'react';
 import FitName from '../FitName';
 import { BarChart3, ListOrdered, Table2 } from 'lucide-react';
@@ -14,6 +16,7 @@ import { fmtNum, fmtPlus, ordinal } from './viz';
 import { keyOf } from '../records';
 import PlusLollipop from '../visual/PlusLollipop';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
 
 const SHOWN = 12;
 
@@ -50,7 +53,8 @@ const MetricLeaderboard = ({ players, ctx, position, extras = [], onSelect }: Pr
     return [...board.rows, ...placed].sort((a, b) => (metric.lowerIsBetter ? a.value - b.value : b.value - a.value));
   }, [board, extras, ctx, metric]);
   const nflCount = merged.length - board.rows.length;
-  const rows = expanded ? merged : merged.slice(0, SHOWN);
+  const rowWindow = useProgressiveRows(merged.length, { initial: 60, step: 100, resetKey: `${metric.id}|${position}|${expanded}` });
+  const rows = expanded ? (asTable ? merged.slice(0, rowWindow.shown) : merged) : merged.slice(0, SHOWN);
   const suffix = metric.suffix ?? '';
 
   return (
@@ -61,9 +65,12 @@ const MetricLeaderboard = ({ players, ctx, position, extras = [], onSelect }: Pr
             <ListOrdered className="h-4 w-4 text-gold" aria-hidden="true" />
             {POSITION_NAMES[position]} leaderboard
           </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-            Pick a metric. Each stem runs from the position average (dashed) to the player on the <b className="text-foreground">+</b> index axis
-            (100 = average qualifier, 120 = 20% better): blue right of the line is better, red left is worse. The table adds percentiles.
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground sm:text-sm">
+            Pick a metric
+            <InfoTip>
+              Each stem runs from the position average (dashed) to the player on the <b className="text-foreground">+</b> index axis
+              (100 = average qualifier, 120 = 20% better): blue right of the line is better, red left is worse. The table adds percentiles.
+            </InfoTip>
           </p>
         </div>
         <button
@@ -101,7 +108,7 @@ const MetricLeaderboard = ({ players, ctx, position, extras = [], onSelect }: Pr
       ) : !asTable ? (
         <PlusLollipop board={board} rows={rows} allRows={merged} onSelect={onSelect} />
       ) : (
-        <table className="w-full table-fixed text-sm">
+        <table className="rv-pin w-full table-fixed text-sm">
           <caption className="sr-only">
             {POSITION_NAMES[position]}s ranked by {metric.label} ({metric.minLabel})
           </caption>
@@ -138,13 +145,13 @@ const MetricLeaderboard = ({ players, ctx, position, extras = [], onSelect }: Pr
                     className="flex w-full min-w-0 items-center gap-1.5 rounded text-left font-semibold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                   >
                     {r.player.team ? <TeamLogo team={r.player.team} size={18} decorative backed /> : <span className="w-[18px]" aria-hidden="true" />}
-                    <span className="truncate"><FitName name={r.player.name} /></span>
+                    <span className="truncate"><FitName name={displayName(r.player.name)} /></span>
                     {r.nfl && <span className="sr-only">, real NFL player, unranked</span>}
                   </button>
                   {/* Mobile: percentile under the name */}
                   <PercentileBar
                     pct={r.pct}
-                    label={`${r.player.name} percentile`}
+                    label={`${displayName(r.player.name)} percentile`}
                     className="mt-1 h-1.5 w-full overflow-hidden rounded-sm sm:hidden"
                   />
                 </td>
@@ -155,12 +162,21 @@ const MetricLeaderboard = ({ players, ctx, position, extras = [], onSelect }: Pr
                 <td className="py-1.5 text-right font-mono tabular-nums text-secondary-foreground">{fmtPlus(r.plus)}</td>
                 <td className="hidden py-1.5 pl-3 sm:table-cell">
                   <div className="flex items-center gap-2">
-                    <PercentileBar pct={r.pct} label={`${r.player.name} percentile`} className="h-2 flex-1 overflow-hidden rounded-sm" />
+                    <PercentileBar pct={r.pct} label={`${displayName(r.player.name)} percentile`} className="h-2 flex-1 overflow-hidden rounded-sm" />
                     <span className="w-8 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{ordinal(r.pct)}</span>
                   </div>
                 </td>
               </tr>
             ))}
+            {expanded && asTable && rowWindow.more > 0 && (
+              <tr ref={rowWindow.sentinelRef}>
+                <td colSpan={5} className="py-2 text-center">
+                  <button type="button" onClick={rowWindow.showMore} className="text-xs font-semibold uppercase tracking-wider text-gold hover:underline">
+                    Show more ({rowWindow.more.toLocaleString()} left)
+                  </button>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}

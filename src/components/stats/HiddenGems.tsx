@@ -1,5 +1,5 @@
 import { ovrLabelOf } from '@/utils/useOfficialOvr';
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { gemsTakeaway } from './takeaways';
 import SectionIntro from './SectionIntro';
 import { Gem, TrendingUp } from 'lucide-react';
@@ -13,6 +13,7 @@ import PositionBadge from '../PositionBadge';
 import { StageFigure } from './visual/ClubStage';
 import { clubStyle } from './visual/clubTone';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
 
 /** Skill rating at least this high, and at least this many points above the official OVR. */
 const MIN_SKILL = 80;
@@ -21,6 +22,8 @@ const MIN_GAP = 12;
 const RISING_MAX_GAMES = 100;
 const MIN_GAMES = 15;
 const SHOW = 8;
+/** Home's preview */
+const PREVIEW = 4;
 /** Under 32 games the rates are a small sample: flagged, never hidden. */
 const SMALL_SAMPLE = 32;
 
@@ -42,56 +45,86 @@ const MODES: { id: Mode; label: string; blurb: string; Icon: typeof Gem }[] = [
   {
     id: 'rising',
     label: 'On the rise',
-    blurb: `Under ${RISING_MAX_GAMES} games and still playing: per-game skill already plays far above the overall, which needs a long career to catch up.`,
+    blurb: `Under ${RISING_MAX_GAMES} games, still playing, per-game skill ahead of the overall`,
     Icon: TrendingUp,
   },
   {
     id: 'underrated',
     label: 'Underrated',
-    blurb: `${RISING_MAX_GAMES}+ games, yet the overall (career production and awards) undersells how good he was every time he took the field.`,
+    blurb: `${RISING_MAX_GAMES}+ games, overall undersells his per-game level`,
     Icon: Gem,
   },
 ];
+
+/** Built once per league load and rating map, in slices of a few ms: grading every player is the slow part */
+const GEMS = new WeakMap<object, { ovrMap: Map<string, number>; out: Record<Mode, GemRow[]> }>();
+const SLICE_MS = 8;
+const gemsFor = async (data: LeagueData, ovrMap: Map<string, number>, dead: () => boolean): Promise<Record<Mode, GemRow[]> | null> => {
+  const hit = GEMS.get(data);
+  if (hit && hit.ovrMap === ovrMap) return hit.out;
+  const league = (['quarterbacks', 'runningbacks', 'widereceivers', 'tightends', 'offensiveline', 'linebackers', 'defensivebacks', 'defensiveline'] as const)
+    .flatMap((k) => data[k] as Player[])
+    .filter((p) => !p.isRealLegend);
+  const out: Record<Mode, GemRow[]> = { rising: [], underrated: [] };
+  let since = performance.now();
+  for (const p of league) {
+    if (performance.now() - since > SLICE_MS) {
+      await new Promise<void>((r) => window.setTimeout(r, 0));
+      if (dead()) return null;
+      since = performance.now();
+    }
+    if (p.games < MIN_GAMES) continue;
+    const ovr = ovrMap.get(playerKey(p));
+    const { traits, overall } = playerSkillGrades(league, p);
+    if (ovr == null || !overall) continue;
+    const gap = overall.rating - ovr;
+    if (overall.rating < MIN_SKILL || gap < MIN_GAP) continue;
+    const top = traits.filter((t) => Number.isFinite(t.percentile) && t.grade).sort((a, b) => b.percentile - a.percentile)[0];
+    const gem: GemRow = {
+      player: p,
+      ovr,
+      skill: overall.rating,
+      grade: overall.grade,
+      gap,
+      best: top ? `${top.trait.name} ${top.grade!.grade}` : '',
+    };
+    // "Rising" means still playing (status is internal data, never shown)
+    if (p.games < RISING_MAX_GAMES) {
+      if (p.status !== 'Retired') out.rising.push(gem);
+    } else out.underrated.push(gem);
+  }
+  (Object.keys(out) as Mode[]).forEach((m) => out[m].sort((a, b) => b.gap - a.gap || b.skill - a.skill));
+  GEMS.set(data, { ovrMap, out });
+  return out;
+};
 
 /**
  * Players whose skill rating (per-game skills vs the position, S–F) is far above their official OVR (career
  * production + awards): young players about to break out, and veterans the overall underrates.
  */
-const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player) => void }) => {
+const HiddenGems = ({ data, onSelect, preview = false }: { data: LeagueData; onSelect: (p: Player) => void; /** Home: the first few, with a button for the rest */ preview?: boolean }) => {
   const ovrMap = useOfficialOvr();
   const [mode, setMode] = useState<Mode>('rising');
+  const [more, setMore] = useState(false);
 
-  const gems = useMemo(() => {
-    const league = (['quarterbacks', 'runningbacks', 'widereceivers', 'tightends', 'offensiveline', 'linebackers', 'defensivebacks', 'defensiveline'] as const)
-      .flatMap((k) => data[k] as Player[])
-      .filter((p) => !p.isRealLegend);
-    const out: Record<Mode, GemRow[]> = { rising: [], underrated: [] };
-    league.forEach((p) => {
-      if (p.games < MIN_GAMES) return;
-      const ovr = ovrMap.get(playerKey(p));
-      const { traits, overall } = playerSkillGrades(league, p);
-      if (ovr == null || !overall) return;
-      const gap = overall.rating - ovr;
-      if (overall.rating < MIN_SKILL || gap < MIN_GAP) return;
-      const top = traits.filter((t) => Number.isFinite(t.percentile) && t.grade).sort((a, b) => b.percentile - a.percentile)[0];
-      const gem: GemRow = {
-        player: p,
-        ovr,
-        skill: overall.rating,
-        grade: overall.grade,
-        gap,
-        best: top ? `${top.trait.name} ${top.grade!.grade}` : '',
-      };
-      // "Rising" means still playing (status is internal data, never shown)
-      if (p.games < RISING_MAX_GAMES) {
-        if (p.status !== 'Retired') out.rising.push(gem);
-      } else out.underrated.push(gem);
+  const [gems, setGems] = useState<Record<Mode, GemRow[]> | null>(() => {
+    const hit = GEMS.get(data);
+    return hit && hit.ovrMap === ovrMap ? hit.out : null;
+  });
+  useEffect(() => {
+    let dead = false;
+    gemsFor(data, ovrMap, () => dead).then((r) => {
+      if (r && !dead) setGems(r);
     });
-    (Object.keys(out) as Mode[]).forEach((m) => out[m].sort((a, b) => b.gap - a.gap || b.skill - a.skill));
-    return out;
+    return () => {
+      dead = true;
+    };
   }, [data, ovrMap]);
 
-  const list = gems[mode].slice(0, SHOW);
+  // until the grades are in, the section holds its place
+  if (!gems) return <section id="hidden-gems" aria-busy="true" className="min-h-[640px] sm:min-h-[420px]" />;
+
+  const list = gems[mode].slice(0, preview && !more ? PREVIEW : SHOW);
   const active = MODES.find((m) => m.id === mode)!;
 
   return (
@@ -107,7 +140,7 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
             his position.
           </SectionIntro>
         </div>
-        <div role="tablist" aria-label="Hidden gems view" className="flex w-full gap-1 rounded-lg border border-line bg-night/60 p-1 sm:w-auto">
+        <div role="tablist" aria-label="Hidden gems view" className="flex gap-1 rounded-lg border border-line bg-night/60 p-1">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -116,7 +149,7 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
               aria-selected={mode === m.id}
               onClick={() => setMode(m.id)}
               className={cn(
-                'tap-40 inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-display text-sm font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
+                'tap-40 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-display text-sm font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
                 mode === m.id ? 'bg-gold text-black' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -129,30 +162,30 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
       </div>
 
       <div key={active.label} className="rv-view-in glass-card p-3 sm:p-4" role="tabpanel" aria-label={active.label}>
-        <p className="mb-3 text-xs text-muted-foreground">{active.blurb}</p>
+        {!preview && <p className="mb-3 text-xs text-muted-foreground">{active.blurb}</p>}
         {list.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Nobody fits right now.</p>
         ) : (
-          <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <ol className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
             {list.map((g, i) => (
               <li key={playerKey(g.player)} className="min-w-0">
                 <button
                   type="button"
                   {...peekProps(g.player)}
                   onClick={() => onSelect(g.player)}
-                  aria-label={`${g.player.name}, ${g.player.position}: overall ${g.ovr}, skill rating ${g.skill} (${g.grade.grade}), ${g.gap} points higher. Open card`}
-                  className="cs-card group flex w-full items-center gap-3 rounded-lg border border-line bg-night/40 px-3 py-2.5 text-left transition-colors hover:border-gold/60 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  aria-label={`${displayName(g.player.name)}, ${g.player.position}: overall ${g.ovr}, skill rating ${g.skill} (${g.grade.grade}), ${g.gap} points higher. Open card`}
+                  className="cs-card group flex w-full min-w-0 items-center gap-3 rounded-lg border border-line bg-night/40 px-3 py-2.5 max-sm:gap-2 max-sm:px-2 text-left transition-colors hover:border-gold/60 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                   style={clubStyle(g.player)}
                 >
-                  <span className="w-5 shrink-0 text-center font-display text-lg font-extrabold italic text-muted-foreground">{i + 1}</span>
+                  <span className="w-4 shrink-0 text-center font-display text-lg max-sm:text-base font-extrabold italic text-muted-foreground">{i + 1}</span>
                   {/* the gem himself, in his club's kit (the club logo in the public build) */}
-                  <StageFigure player={g.player} action="idle" className="!relative !bottom-auto !right-auto !h-14 !w-14 shrink-0" />
+                  <StageFigure player={g.player} action="idle" className="!relative !bottom-auto !right-auto !h-14 !w-14 shrink-0 max-sm:!h-11 max-sm:!w-11" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="max-w-full truncate font-semibold group-hover:text-gold">{g.player.name}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="min-w-0 max-w-full flex-1 basis-[7rem] truncate font-semibold group-hover:text-gold">{displayName(g.player.name)}</span>
                       <PositionBadge position={g.player.position} />
                       {g.player.games < SMALL_SAMPLE && (
-                        <span className="shrink-0 rounded bg-panel-2 px-1.5 py-0.5 font-pixel text-[8px] uppercase text-muted-foreground" title="Under 32 games: rates can still swing">
+                        <span className="shrink-0 rounded bg-panel-2 px-1.5 py-0.5 font-pixel text-[8px] uppercase text-muted-foreground max-sm:basis-auto" title="Under 32 games: rates can still swing">
                           small sample
                         </span>
                       )}
@@ -167,7 +200,7 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
                       <span>
                         {g.player.games} G{g.best && <> · Best: {g.best}</>}
                       </span>
-                      <span className="shrink-0 tabular-nums">
+                      <span className="min-w-0 truncate tabular-nums">
                         {ovrLabelOf(g.player)} <b className="text-chalk">{g.ovr}</b> → Skill <b className="text-gold">{g.skill}</b>
                       </span>
                     </span>
@@ -182,6 +215,11 @@ const HiddenGems = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Player
               </li>
             ))}
           </ol>
+        )}
+        {preview && gems[mode].length > PREVIEW && (
+          <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="mt-3 flex min-h-11 w-full items-center justify-center rounded-lg border border-gold/60 bg-night/60 font-display text-sm font-bold uppercase tracking-wide text-gold">
+            {more ? 'Show fewer' : `Show ${Math.min(SHOW, gems[mode].length) - PREVIEW} more`}
+          </button>
         )}
       </div>
     </section>

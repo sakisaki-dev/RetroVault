@@ -17,6 +17,8 @@ import StatStrips, { StatStripsTable } from './StatStrips';
 import FamilyMap from './FamilyMap';
 import { familiesFor } from '@/config/families';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
+import { CAREER_LABEL } from '@/config/ovr';
 
 type View = 'tiers' | 'strips' | 'families';
 type TierBy = 'skill' | 'ovr';
@@ -55,7 +57,7 @@ const FamilyTable = ({ players, position, onSelect }: { players: Player[]; posit
   if (!fams) return <p className="text-sm text-muted-foreground">Too few {position}s to form families.</p>;
   return (
     <div className="relative max-h-[440px] overflow-auto rounded-md border border-line/60">
-      <table className="w-full text-sm">
+      <table className="rv-pin w-full text-sm">
         <caption className="sr-only">{position} families</caption>
         <thead className="sticky top-0 bg-panel-2 text-left font-pixel text-[9px] uppercase text-muted-foreground">
           <tr>
@@ -67,15 +69,15 @@ const FamilyTable = ({ players, position, onSelect }: { players: Player[]; posit
           {fams.families.map((f) => (
             <tr key={f.id} className="border-t border-line/40 align-top">
               <td className="px-2 py-1.5">
-                <b style={{ color: f.color }}>{f.name}</b> <span className="text-xs text-muted-foreground">({f.members.length})</span>
+                <b style={{ color: f.color }}>{displayName(f.name)}</b> <span className="text-xs text-muted-foreground">({f.members.length})</span>
                 <span className="block text-xs text-muted-foreground">{f.definition}</span>
               </td>
               <td className="px-2 py-1.5">
                 {f.members.map((p, i) => (
-                  <span key={p.name}>
+                  <span key={displayName(p.name)}>
                     {i > 0 && ', '}
                     <button type="button" {...peekProps(p)} onClick={() => onSelect(p)} className="font-semibold hover:text-gold">
-                      {p.name}
+                      {displayName(p.name)}
                     </button>
                   </span>
                 ))}
@@ -116,8 +118,7 @@ const LeagueGallery = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Pla
           League Landscape
         </h2>
         <SectionIntro id="landscape" takeaway={landscapeTakeaway(tiers, position, tierBy === 'skill' ? 'skill rating' : 'official OVR')}>
-          Position-by-position graphics: a tier list, every rate stat as a strip, and a family map of play styles. Pick a position, then a graphic. For any other
-          comparison, open the Graph Builder in the Lab.
+          Pick a position, then a graphic. For any other comparison, use the Graph Builder in the Lab.
         </SectionIntro>
       </div>
 
@@ -138,7 +139,7 @@ const LeagueGallery = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Pla
               onChange={setTierBy}
               options={[
                 { value: 'skill' as TierBy, label: 'Skill rating' },
-                { value: 'ovr' as TierBy, label: 'Rating (SZN active, OVR retired)' },
+                { value: 'ovr' as TierBy, label: `Rating (SZN active, ${CAREER_LABEL} retired)` },
               ]}
             />
           }
@@ -150,23 +151,23 @@ const LeagueGallery = ({ data, onSelect }: { data: LeagueData; onSelect: (p: Pla
           }
           table={
             <div className="relative max-h-[440px] overflow-auto rounded-md border border-line/60">
-              <table className="w-full text-sm">
+              <table className="rv-pin w-full text-sm">
                 <caption className="sr-only">{position} tier list</caption>
                 <thead className="sticky top-0 bg-panel-2 text-left font-pixel text-[9px] uppercase text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2 py-1.5 font-normal">Tier</th>
                     <th scope="col" className="px-2 py-1.5 font-normal">Player</th>
-                    <th scope="col" className="px-2 py-1.5 text-right font-normal">{tierBy === 'skill' ? 'Skill' : 'SZN/OVR'}</th>
+                    <th scope="col" className="px-2 py-1.5 text-right font-normal">{tierBy === 'skill' ? 'Skill' : `SZN/${CAREER_LABEL}`}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {tiers.flatMap((t) =>
                     t.entries.map((e) => (
-                      <tr key={`${t.letter}:${e.player.name}`} className="border-t border-line/40">
+                      <tr key={`${t.letter}:${displayName(e.player.name)}`} className="border-t border-line/40">
                         <td className="px-2 py-1 font-display font-bold">{t.letter}</td>
                         <td className="px-2 py-1">
                           <button type="button" {...peekProps(e.player)} onClick={() => onSelect(e.player)} className="font-semibold hover:text-gold">
-                            {e.player.name}
+                            {displayName(e.player.name)}
                           </button>
                           <span className="ml-1 text-xs text-muted-foreground">
                             {e.player.team ?? ''}

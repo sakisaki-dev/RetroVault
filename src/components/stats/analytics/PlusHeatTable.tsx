@@ -1,3 +1,5 @@
+import { useProgressiveRows } from '@/hooks/useProgressiveRows';
+import { SectionNote } from '@/components/ui/InfoTip';
 import { useMemo, useState } from 'react';
 import { Grid3x3 } from 'lucide-react';
 import type { Player, Position } from '@/types/player';
@@ -8,6 +10,7 @@ import MetricLabel from './MetricLabel';
 import { VIZ, fmtNum, fmtPlus, plusFill } from './viz';
 import { keyOf } from '../records';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
 
 interface Props {
   players: Player[];
@@ -47,6 +50,8 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
   }, [boards, metrics, players, position]);
 
   const headline = metrics.find((m) => m.id === HEADLINE_METRIC[position]);
+  // The table mounts rows in slices as it scrolls (hooks/useProgressiveRows): a 10,000-player league has thousands of rows
+  const rowWindow = useProgressiveRows(rows.length, { initial: 80, step: 120, resetKey: `${position}|${rows.length}` });
 
   const nflRows = useMemo(
     () =>
@@ -75,10 +80,9 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
             <Grid3x3 className="h-4 w-4 text-gold" aria-hidden="true" />
             {position} + index grid
           </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-            Every {POSITION_NAMES[position].toLowerCase()} rate stat as a + index: 100 is the position average, blue is better, red is worse.
-            Sorted by {headline?.short ?? 'headline stat'}. A dash means below that stat's minimum sample.
-          </p>
+          <SectionNote className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            {`Every ${POSITION_NAMES[position].toLowerCase()} rate stat as a + index: 100 is the position average, blue is better, red is worse. Sorted by ${headline?.short ?? 'headline stat'}. A dash means below that stat's minimum sample.`}
+          </SectionNote>
         </div>
         <button
           type="button"
@@ -106,7 +110,7 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
         <p className="py-6 text-center text-sm text-muted-foreground">No {position} meets any minimum sample yet.</p>
       ) : (
         <div className="relative max-h-[480px] overflow-auto rounded-md border border-line/60">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="rv-pin w-full border-separate border-spacing-0 text-sm">
             <caption className="sr-only">
               {POSITION_NAMES[position]} {showRaw ? 'raw values' : '+ index (100 = position average)'} by stat
             </caption>
@@ -123,7 +127,7 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => {
+              {rows.slice(0, rowWindow.shown).map((p) => {
                 const cells = lookup.get(keyOf(p))!;
                 return (
                   <tr key={keyOf(p)}>
@@ -134,7 +138,7 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
                         onClick={() => onSelect(p)}
                         className="block w-full truncate text-left text-xs font-semibold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:text-sm"
                       >
-                        {p.name}
+                        {displayName(p.name)}
                       </button>
                     </th>
                     {metrics.map((m) => {
@@ -157,6 +161,15 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
                   </tr>
                 );
               })}
+              {rowWindow.more > 0 && (
+                <tr ref={rowWindow.sentinelRef}>
+                  <td colSpan={metrics.length + 1} className="border-t border-line/40 py-2 text-center">
+                    <button type="button" onClick={rowWindow.showMore} className="text-xs font-semibold uppercase tracking-wider text-gold hover:underline">
+                      Show more ({rowWindow.more.toLocaleString()} left)
+                    </button>
+                  </td>
+                </tr>
+              )}
               {nflRows.length > 0 && (
                 <tr>
                   <th scope="rowgroup" colSpan={metrics.length + 1} className="sticky left-0 border-t-2 border-flag/50 bg-panel-2 px-2 py-1 text-left font-pixel text-[8px] font-normal uppercase text-muted-foreground">
@@ -174,7 +187,7 @@ const PlusHeatTable = ({ players, ctx, position, extras = [], onSelect }: Props)
                       className="flex w-full items-center gap-1 truncate text-left text-xs font-semibold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:text-sm"
                     >
                       <span className="shrink-0 rounded-sm bg-flag/80 px-0.5 font-pixel text-[8px] text-night">NFL</span>
-                      <span className="truncate">{p.name}</span>
+                      <span className="truncate">{displayName(p.name)}</span>
                     </button>
                   </th>
                   {metrics.map((m) => {

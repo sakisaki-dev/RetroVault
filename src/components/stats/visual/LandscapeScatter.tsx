@@ -10,6 +10,7 @@ import type { PositionFamilies } from '@/config/families';
 import { FamilyZoneLabels, FamilyZoneLayer } from './FamilyZones';
 import { buildZones } from './zones';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName, firstAndLast } from '@/utils/displayName';
 
 /**
  * The shared scatter engine for every landscape and the Graph Builder: team-coloured dots or logos (or a colour
@@ -57,9 +58,9 @@ const isZoomed = (v: ScatterView) => v.u1 - v.u0 < 0.999 || v.v1 - v.v0 < 0.999;
 
 const M = { top: 22, right: 18, bottom: 42, left: 50 };
 
-const shortName = (name: string) => {
-  const parts = name.split(' ');
-  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : name;
+const shortName = (rawName: string) => {
+  const { first, last } = firstAndLast(rawName);
+  return first ? `${first[0]}. ${last}` : last;
 };
 
 interface Placed {
@@ -220,10 +221,12 @@ const PointMark = ({
   r,
   logo,
   highlight,
+  dim,
   onSelect,
   onShow,
   onKey,
 }: {
+  dim: boolean;
   pt: LPoint;
   cx: number;
   cy: number;
@@ -236,26 +239,52 @@ const PointMark = ({
 }) => {
   const hof = !pt.nfl && isHallOfFamer(pt.player);
   const p = pt.player;
+  const label = `${displayName(p.name)}, ${p.position}${p.team ? `, ${p.team}` : ''}${pt.nfl ? ', real NFL player, not in the league baseline' : hof ? ', Hall of Famer' : ''}: ${pt.xText}, ${pt.yText}${pt.sizeText ? `, ${pt.sizeText}` : ''}. Open player`;
+  const a11y = {
+    role: 'button',
+    tabIndex: 0,
+    'data-rk': pt.key,
+    'aria-label': label,
+    className: 'fz-dot outline-none',
+    opacity: dim ? 0.18 : 1,
+    ...peekProps(p),
+    onClick: () => onSelect(p),
+    onKeyDown: onKey,
+    onFocus: () => onShow(pt.key),
+    onBlur: () => onShow(null),
+  };
+  // A plain dot is ONE node: the plot holds thousands (the Lab's Peak vs longevity chart had 14,000 nodes, a 25 ms
+  // full-page paint per frame on a phone). Keyboard focus is shown by the enlarged copy the plot raises on focus.
+  if (!pt.nfl && !logo && !highlight) {
+    const fill = pt.color ?? teamMark(p.team);
+    return (
+      <circle
+        {...a11y}
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill={fill}
+        fillOpacity={pt.size != null ? 0.7 : 0.82}
+        stroke={hof ? GOLD : OUTLINE}
+        strokeWidth={hof ? 2.5 : 1.25}
+      />
+    );
+  }
   return (
-    <g
-      role="button"
-      tabIndex={0}
-      data-rk={pt.key}
-      aria-label={`${p.name}, ${p.position}${p.team ? `, ${p.team}` : ''}${pt.nfl ? ', real NFL player, not in the league baseline' : hof ? ', Hall of Famer' : ''}: ${pt.xText}, ${pt.yText}${pt.sizeText ? `, ${pt.sizeText}` : ''}. Open player`}
-      className="outline-none [&:focus-visible>.ring]:stroke-[hsl(43_100%_62%)]"
-      {...peekProps(p)}
-      onClick={() => onSelect(p)}
-      onKeyDown={onKey}
-      onFocus={() => onShow(pt.key)}
-      onBlur={() => onShow(null)}
-    >
+    <g {...a11y}>
       {/* ≥ 24px target; doubles as the focus ring */}
-      <circle className="ring" cx={cx} cy={cy} r={Math.max(12, r + 4)} fill="transparent" stroke="transparent" strokeWidth={2} />
+      <circle className="rv-hit" cx={cx} cy={cy} r={Math.max(12, r + 4)} fill="transparent" stroke="transparent" strokeWidth={2} />
       {highlight && <circle cx={cx} cy={cy} r={r + 8} fill="none" stroke={GOLD} strokeWidth={2} strokeDasharray="3 2" />}
       <PointShape pt={pt} cx={cx} cy={cy} r={r} logo={logo} />
     </g>
   );
 };
+
+/** The most dots the plot draws (see `screen`): today's roster is under it, so every dot shows */
+const MAX_DRAWN = 3500;
+
+/** Dots mounted per frame while the plot fills in */
+const DOT_SLICE = 500;
 
 /** Pick radius (px): a click or hover anywhere within this of a point counts. */
 const PICK = 30;
@@ -343,7 +372,7 @@ const ClusterChooser = ({
               {pt.player.team ? <TeamLogo team={pt.player.team} size={18} decorative backed /> : <span className="w-[18px]" />}
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 truncate font-semibold text-foreground">
-                  {pt.player.name}
+                  {displayName(pt.player.name)}
                   <span className="font-normal text-muted-foreground">· {pt.player.position}</span>
                   {pt.nfl && <span className="rounded-sm bg-flag/80 px-1 font-pixel text-[7px] text-night">NFL</span>}
                 </span>
@@ -512,9 +541,36 @@ const LandscapeScatter = ({
     if (!geo) return [];
     const all = drawOrder.map((pt) => ({ pt, cx: geo.X(pt.x), cy: geo.Y(pt.y), r: geo.radius(pt) }));
     // Zoomed: only what's inside the plot (plus a dot's radius) is drawn and pickable
-    return zoomed ? all.filter((s) => s.cx >= plot[0] - s.r && s.cx <= plot[2] + s.r && s.cy >= plot[1] - s.r && s.cy <= plot[3] + s.r) : all;
+    const inView = zoomed ? all.filter((s) => s.cx >= plot[0] - s.r && s.cx <= plot[2] + s.r && s.cy >= plot[1] - s.r && s.cy <= plot[3] + s.r) : all;
+    // A roster of 10,000 would put ~35,000 SVG nodes on the page (every dot is a focusable group of three): past
+    // MAX_DRAWN dots an even stride through the draw order is kept, always with Hall of Famers, real legends, the
+    // highlighted point and every labelled one. Medians, quadrants and the trend are computed from every point.
+    if (inView.length <= MAX_DRAWN) return inView;
+    const must = new Set<string>([...(geo.labels.map((l) => l.key)), ...(highlightKey ? [highlightKey] : [])]);
+    const isMust = (s: Screen) => must.has(s.pt.key) || !!s.pt.nfl || isHallOfFamer(s.pt.player);
+    const keepN = inView.filter(isMust).length;
+    const room = Math.max(1, MAX_DRAWN - keepN);
+    const rest = inView.filter((s) => !isMust(s)).length;
+    const step = rest / room;
+    let seen = 0;
+    let next = 0;
+    return inView.filter((s) => {
+      if (isMust(s)) return true;
+      const take = seen >= next;
+      seen += 1;
+      if (take) next += step;
+      return take;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo, drawOrder, zoomed]);
+  // Thousands of dots mounted in one commit froze iOS Safari for ~400 ms: the first slice paints at once, the rest follows a slice per frame
+  // (draw order is kept, so Hall of Famers still land on top). It only grows: zooming or re-plotting never takes dots away again.
+  const [drawn, setDrawn] = useState(DOT_SLICE);
+  useEffect(() => {
+    if (drawn >= screen.length) return;
+    const id = requestAnimationFrame(() => setDrawn((d) => d + DOT_SLICE));
+    return () => cancelAnimationFrame(id);
+  }, [drawn, screen.length]);
   const screenByKey = useMemo(() => new Map(screen.map((s) => [s.pt.key, s])), [screen]);
   // Zones only ever wrap the zone position's league dots (NFL keys carry an "nfl:" prefix, so they never match).
   const famOf = (key: string) => zones?.fams.of.get(key);
@@ -824,20 +880,20 @@ const LandscapeScatter = ({
             )}
 
             <g ref={pointsRef} pointerEvents="none" clipPath={clip}>
-              {screen.map(({ pt, cx, cy, r }) => (
-                <g key={pt.key} className="fz-dot" opacity={famActive != null && famOf(pt.key) !== famActive ? 0.18 : 1}>
-                  <PointMark
-                    pt={pt}
-                    cx={cx}
-                    cy={cy}
-                    r={r}
-                    logo={logos ? resolveTeam(pt.player.team)?.logoUrl ?? null : null}
-                    highlight={pt.key === highlightKey}
-                    onSelect={() => open(pt)}
-                    onShow={setHover}
-                    onKey={(e) => onKey(pt, e)}
-                  />
-                </g>
+              {(drawn >= screen.length ? screen : screen.slice(0, drawn)).map(({ pt, cx, cy, r }) => (
+                <PointMark
+                  key={pt.key}
+                  dim={famActive != null && famOf(pt.key) !== famActive}
+                  pt={pt}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  logo={logos ? resolveTeam(pt.player.team)?.logoUrl ?? null : null}
+                  highlight={pt.key === highlightKey}
+                  onSelect={() => open(pt)}
+                  onShow={setHover}
+                  onKey={(e) => onKey(pt, e)}
+                />
               ))}
             </g>
             {/* Quadrant names in the corners (wrapped to half the plot width so they never collide), above the dots */}
@@ -895,7 +951,7 @@ const LandscapeScatter = ({
               )}
               {hovered && !labelled.has(hovered.key) && (
                 <text x={geo.X(hovered.x) + 9} y={geo.Y(hovered.y) - 8} fontSize={11} fontWeight={700} fill={GOLD} stroke={VIZ.surface} strokeWidth={3} paintOrder="stroke">
-                  {hovered.player.name}
+                  {displayName(hovered.player.name)}
                 </text>
               )}
             </g>
@@ -929,7 +985,7 @@ const LandscapeScatter = ({
         <ChartTip x={geo.X(hovered.x)} y={geo.Y(hovered.y)} width={width}>
           <p className="flex items-center gap-1.5 font-semibold text-foreground">
             {hovered.player.team && <TeamLogo team={hovered.player.team} size={16} decorative backed />}
-            {hovered.player.name} <span className="text-muted-foreground">· {hovered.player.position}</span>
+            {displayName(hovered.player.name)} <span className="text-muted-foreground">· {hovered.player.position}</span>
             {hovered.nfl && <span className="rounded-sm bg-flag/80 px-1 font-pixel text-[7px] text-night">NFL</span>}
           </p>
           <p className="mt-0.5 font-mono tabular-nums text-secondary-foreground">

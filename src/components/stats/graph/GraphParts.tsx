@@ -9,6 +9,7 @@ import { VIZ } from '../analytics/viz';
 import { quadrantName, splitOf, type LPoint } from '../visual/landscape';
 import { POSITION_COLORS, TIER_COLORS, type ColorBy, type GraphModel } from './graphConfig';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName } from '@/utils/displayName';
 
 /** The plot for a graph model (shared by the Lab cards and the Graph Builder). */
 export const GraphPlot = ({
@@ -92,7 +93,7 @@ export const GraphTable = ({ model, onSelect }: { model: GraphModel; onSelect: (
   const rows = [...model.points].sort((a, b) => (model.spec.yInvert ? a.y - b.y : b.y - a.y) || b.x - a.x);
   return (
     <div className="relative max-h-[440px] overflow-auto rounded-md border border-line/60">
-      <table className="w-full text-sm">
+      <table className="rv-pin w-full text-sm">
         <caption className="sr-only">
           {model.ys.label} against {model.xs.label}: every plotted player
         </caption>
@@ -110,7 +111,7 @@ export const GraphTable = ({ model, onSelect }: { model: GraphModel; onSelect: (
             <tr key={p.key} className="border-t border-line/40">
               <td className="px-2 py-1">
                 <button type="button" {...peekProps(p.player)} onClick={() => onSelect(p.player)} className="text-left font-semibold hover:text-gold">
-                  {p.player.name}
+                  {displayName(p.player.name)}
                 </button>
                 <span className="ml-1 text-xs text-muted-foreground">
                   {p.player.position}

@@ -156,7 +156,7 @@
 /* ---- flat club-colour cards (owner: "don't do gradients here, use the team logo, colourful and fun", then "too
    bright, keep it a bit more subtle"): the club colour toned into the night panel, a club-colour top stripe ---- */
 .cs-flat {
-  background: color-mix(in srgb, var(--cs-flat-bg, #1a2147) 34%, #131a2e) !important;
+  background: color-mix(in srgb, var(--cs-flat, #1a2147) 34%, #131a2e) !important;
   color: var(--cs-flat-ink, #fff);
   border: 1px solid color-mix(in srgb, var(--cs-flat, #1a2147) 45%, transparent);
   border-top: 3px solid var(--cs-flat, #1a2147);

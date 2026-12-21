@@ -17,7 +17,7 @@ import { overlayOnTop } from '@/utils/overlayHistory';
  * Unknown hashes are ignored (the current page stays), so plain in-page anchors keep working.
  */
 
-export const STATS_SUBS = ['players', 'teams', 'graphs', 'h2h', 'deepdive', 'clock'] as const;
+export const STATS_SUBS = ['home', 'players', 'teams', 'graphs', 'h2h', 'deepdive', 'clock'] as const;
 export type StatsSub = (typeof STATS_SUBS)[number];
 
 /** Internal tab ids (as used by Header / Index) → hash names. */
@@ -25,14 +25,29 @@ const TAB_TO_HASH: Record<string, string> = { career: 'stats' };
 const HASH_TO_TAB: Record<string, string> = { stats: 'career', arcade: 'games' };
 const KNOWN_TABS = new Set(['games', 'career', 'season', 'lab', 'hof', 'collection', 'timeline', 'office']);
 
+/**
+ * The retired Insights sub-tab (stats front page redesign): each of its sections now lives on Home or Graphs, so every
+ * #stats/insights[/<section>] link and old anchor lands there. `section` is an element id on the target page.
+ */
+const INSIGHT_HOME: Record<string, { sub: StatsSub; section?: string }> = {
+  'record-book': { sub: 'home', section: 'record-book' },
+  analytics: { sub: 'home', section: 'analytics' },
+  'hidden-gems': { sub: 'home', section: 'hidden-gems' },
+  landscape: { sub: 'graphs', section: 'landscape' },
+  'league-shape': { sub: 'graphs', section: 'league-shape' },
+  efficiency: { sub: 'graphs', section: 'efficiency' },
+};
+/** Where a #stats/insights[/<section>] link lands now */
+const insightsRoute = (section?: string): { sub: StatsSub; section?: string } => (section && INSIGHT_HOME[section]) || { sub: 'home' };
+
 /** Legacy section anchors from the old one-page Stats layout → where they live now. */
 const LEGACY_SECTIONS: Record<string, { sub: StatsSub; section?: string }> = {
-  'record-book': { sub: 'players', section: 'record-book' },
-  efficiency: { sub: 'players', section: 'efficiency' },
+  'record-book': INSIGHT_HOME['record-book'],
+  efficiency: INSIGHT_HOME.efficiency,
   leaders: { sub: 'players', section: 'leaders' },
   tables: { sub: 'players', section: 'tables' },
-  analytics: { sub: 'players', section: 'analytics' },
-  advanced: { sub: 'players', section: 'analytics' },
+  analytics: INSIGHT_HOME.analytics,
+  advanced: INSIGHT_HOME.analytics,
   'head-to-head': { sub: 'h2h' },
   'comp-finder': { sub: 'deepdive' },
 };
@@ -74,7 +89,10 @@ export const parseHash = (hash: string): Route | null => {
   if (tab === 'career') {
     const alias: Record<string, StatsSub> = { compare: 'h2h', comps: 'deepdive', 'deep-dive': 'deepdive', graph: 'graphs', 'graph-builder': 'graphs' };
     // The Analytics Lab now lives on the Players sub-tab
-    if (segs[1] === 'advanced') return { tab, sub: 'players', section: 'analytics', p };
+    // The Analytics Lab lives on Home; the retired Insights sub-tab and old #stats/players/<analytics section> links land on Home or Graphs
+    if (segs[1] === 'advanced') return { tab, ...INSIGHT_HOME.analytics, p };
+    if (segs[1] === 'insights') return { tab, ...insightsRoute(segs[2]), p };
+    if (segs[1] === 'players' && segs[2] && INSIGHT_HOME[segs[2]]) return { tab, ...INSIGHT_HOME[segs[2]], p };
     const sub = isSub(segs[1]) ? segs[1] : alias[segs[1]];
     const q: Record<string, string> = {};
     params.forEach((v, k) => {
@@ -151,14 +169,14 @@ const jump = (y: number) => window.scrollTo({ top: y, left: 0, behavior: 'instan
  * following a lazy page as it grows until it is tall enough (or the reader scrolls).
  */
 export const useHashRoute = (defaultTab = 'games') => {
-  const lastSub = useRef<StatsSub>('players');
+  const lastSub = useRef<StatsSub>('home');
   const read = useCallback((): Route => {
     const r = typeof window === 'undefined' ? null : parseHash(window.location.hash);
     return r ?? { tab: defaultTab };
   }, [defaultTab]);
   const [route, setRoute] = useState<Route>(() => {
     const r = read();
-    return r.tab === 'career' && !r.sub ? { ...r, sub: 'players' } : r;
+    return r.tab === 'career' && !r.sub ? { ...r, sub: 'home' } : r;
   });
   const [target, setTarget] = useState<Route>(route);
   if (route.sub) lastSub.current = route.sub;

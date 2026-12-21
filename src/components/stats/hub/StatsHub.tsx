@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Building2, ChartScatter, Hourglass, Radar, Swords, Users } from 'lucide-react';
+import { Building2, ChartScatter, Hourglass, House, Radar, Swords, Users } from 'lucide-react';
 import type { Player } from '@/types/player';
 import { usePrefersReducedMotion } from '../analytics/viz';
 import { buildHash, lastNavKind, useHubTarget, type StatsSub } from './hashRoute';
@@ -7,9 +7,10 @@ import { PageTabs } from '@/components/nav/PageTabs';
 import '@/styles/interact.css';
 
 const SUB_TABS: { id: StatsSub; label: string; short: string; Icon: typeof Users; blurb: string }[] = [
-  { id: 'players', label: 'Players', short: 'Players', Icon: Users, blurb: 'Records, full stat tables, advanced analytics and leaders' },
+  { id: 'home', label: 'Home', short: 'Home', Icon: House, blurb: 'The league\'s best: records, the lab and doors into the rest' },
+  { id: 'players', label: 'Players', short: 'Players', Icon: Users, blurb: 'Pick a position: podium, top 10 and the full table' },
   { id: 'teams', label: 'Teams', short: 'Teams', Icon: Building2, blurb: 'Every franchise and its roster' },
-  { id: 'graphs', label: 'Graphs', short: 'Graphs', Icon: ChartScatter, blurb: 'Graph Builder: any stat against any stat' },
+  { id: 'graphs', label: 'Graphs', short: 'Graphs', Icon: ChartScatter, blurb: 'Graph Builder, the lab\'s charts, landscape and efficiency' },
   { id: 'h2h', label: 'Head-to-Head', short: 'H2H', Icon: Swords, blurb: 'Any two players, every stat' },
   { id: 'deepdive', label: 'Deep Dive', short: 'Dive', Icon: Radar, blurb: 'One player, every angle: style, comps and more' },
   { id: 'clock', label: 'The Clock', short: 'Clock', Icon: Hourglass, blurb: 'Farewell Tour, prospects and age curves from the live save' },
@@ -32,7 +33,7 @@ const px = (v: string) => {
 };
 
 /**
- * Stats hub shell: a sticky sub-nav (Players / Teams / Graphs / Head-to-Head / Deep Dive) with a global player
+ * Stats hub shell: a sticky sub-nav (Home / Players / Teams / Graphs / Head-to-Head / Deep Dive) with a global player
  * search, pinned right under the site header. Content below sees `--site-header-h` as header + sub-nav, so
  * sticky bars inside a sub-tab (e.g. the Head-to-Head scoreboard) sit under both.
  */
@@ -172,7 +173,7 @@ const StatsHub = ({ sub, section, onSubChange, players, onPrefetch, children }: 
       <div
         ref={barRef}
         data-chrome-bar
-        className="chrome-hide-bar sticky z-40 border-b border-line/70 bg-night/90 backdrop-blur-md supports-[backdrop-filter]:bg-night/75"
+        className="chrome-hide-bar sticky z-40 border-b border-line/70 bg-night"
         style={{ top: 'var(--site-header-h, 0px)' }}
       >
         <div className="container flex items-center gap-3 py-1.5">

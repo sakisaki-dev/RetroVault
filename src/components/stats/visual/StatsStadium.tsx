@@ -13,9 +13,10 @@ import { fmtNum } from '../analytics/viz';
 import type { RecordBoardData, RecordBook } from '../records';
 import GameSprite from '../../GameSprite';
 import TeamLogo from '../../brand/TeamLogo';
-import CountUp from '../../brand/CountUp';
+import { ViewCount, stag, useReveal } from '@/components/motion/Reveal';
 import { clubStyle } from './clubTone';
 import './statsStadium.css';
+import { displayName, surnameOf } from '@/utils/displayName';
 
 /*
  * The Stats › Players opener (owner, 2026-11-17: "change this part to be more immersive", the header and headline cards):
@@ -65,6 +66,7 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
   }, [headline, players]);
   const chase = book.pace[0];
 
+  const reveal = useReveal<HTMLElement>();
   const stageStyle = {
     ...(art.stands ? { '--ss-stands': `url(${art.stands})` } : {}),
     ...(art.crowd ? { '--ss-crowd': `url(${art.crowd})` } : {}),
@@ -72,7 +74,7 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
   } as CSSProperties;
 
   return (
-    <section className={`ss ${art.turf ? 'ss--art' : ''}`} style={stageStyle} aria-labelledby="stats-title">
+    <section ref={reveal} className={`ss ${art.turf ? 'ss--art' : ''}`} style={stageStyle} aria-labelledby="stats-title">
       <span className="ss__sky" aria-hidden="true" />
       <span className="ss__lights" aria-hidden="true" />
       <span className="ss__stands" aria-hidden="true" />
@@ -81,31 +83,31 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
 
       {/* The jumbotron: the page title and the league's counts */}
       <div className="ss__tron">
-        <p className="ss__kick">League Hub · Players{season ? ` · Y${season}` : ''}</p>
-        <h1 id="stats-title" className="ss__title">
+        <p className="ss__kick mo-fade">League Hub · Stats{season ? ` · Y${season}` : ''}</p>
+        <h1 id="stats-title" className="ss__title mo-rise" style={stag(1)}>
           Stats <span>&amp;</span> Records
         </h1>
         <dl className="ss__leds">
-          <div>
+          <div className="mo-pop" style={stag(2, 70)}>
             <dt>Players</dt>
             <dd>
-              <CountUp value={players.length} />
+              <ViewCount value={players.length} />
             </dd>
           </div>
-          <div>
+          <div className="mo-pop" style={stag(3, 70)}>
             <dt>Hall of Famers</dt>
             <dd>
-              <CountUp value={hof} />
+              <ViewCount value={hof} />
             </dd>
           </div>
-          <div>
-            <dt title="Career OVR of 90 or more">{ELITE_OVR}+ OVR</dt>
-            <dd>{ovrMap.size ? <CountUp value={elite} /> : '–'}</dd>
+          <div className="mo-pop" style={stag(4, 70)}>
+            <dt>{ELITE_OVR}+ OVR</dt>
+            <dd>{ovrMap.size ? <ViewCount value={elite} /> : '–'}</dd>
           </div>
-          <div>
+          <div className="mo-pop" style={stag(5, 70)}>
             <dt>Records</dt>
             <dd>
-              <CountUp value={book.boards.size} />
+              <ViewCount value={book.boards.size} />
             </dd>
           </div>
         </dl>
@@ -113,15 +115,15 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
 
       {/* The closest record chase, on its own scoreboard */}
       {chase && (
-        <button type="button" className="ss__chase" style={clubStyle(chase.player)} {...peekProps(chase.player)} onClick={() => onSelect(chase.player)}>
+        <button type="button" className="ss__chase mo-run-r" style={{ ...clubStyle(chase.player), ...stag(4, 70) }} {...peekProps(chase.player)} onClick={() => onSelect(chase.player)}>
           <span className="ss__chase-k">Live chase</span>
-          <span className="ss__chase-name">{chase.player.name}</span>
+          <span className="ss__chase-name">{displayName(chase.player.name)}</span>
           <span className="ss__chase-rec">{chase.recordName}</span>
           <span className="ss__chase-bar" aria-hidden="true">
-            <i style={{ width: `${Math.min(100, chase.percentToRecord)}%` }} />
+            <i className="mo-grow" style={{ width: `${Math.min(100, chase.percentToRecord)}%`, ...stag(7, 70) }} />
           </span>
           <span className="ss__chase-num">
-            <b>{Math.floor(chase.percentToRecord)}%</b> of {fmtNum(chase.recordValue, 0)} · ETA {chase.seasonsToBreak} {chase.seasonsToBreak === 1 ? 'season' : 'seasons'}
+            <b><ViewCount value={Math.floor(chase.percentToRecord)} suffix="%" /></b> of {fmtNum(chase.recordValue, 0)} · ETA {chase.seasonsToBreak} {chase.seasonsToBreak === 1 ? 'season' : 'seasons'}
           </span>
         </button>
       )}
@@ -138,19 +140,19 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
                 className="ss__man-hit"
                 {...peekProps(h.player)}
                 onClick={() => onSelect(h.player)}
-                aria-label={`${h.player.name}, Career Legacy ${fmtNum(h.player.careerLegacy, 0)}${h.boards.length ? `, holds the ${h.boards.map((x) => x.title).join(', ')} record` : ''}. Open player`}
+                aria-label={`${displayName(h.player.name)}, Career Legacy ${fmtNum(h.player.careerLegacy, 0)}${h.boards.length ? `, holds the ${h.boards.map((x) => x.title).join(', ')} record` : ''}. Open player`}
               >
                 <span className="ss__plate" aria-hidden="true">
                   {b ? (
                     <>
                       <span className="ss__plate-k">{b.short}</span>
-                      <span className="ss__plate-v">{fmtNum(b.entries[0].value, b.decimals)}</span>
+                      <span className="ss__plate-v"><ViewCount value={b.entries[0].value} decimals={b.decimals} /></span>
                       {h.boards.length > 1 && <span className="ss__plate-more">+{h.boards.length - 1}</span>}
                     </>
                   ) : (
                     <>
                       <span className="ss__plate-k">Legacy</span>
-                      <span className="ss__plate-v">{fmtNum(h.player.careerLegacy, 0)}</span>
+                      <span className="ss__plate-v"><ViewCount value={h.player.careerLegacy} /></span>
                     </>
                   )}
                 </span>
@@ -164,7 +166,7 @@ const StatsStadium = ({ data, book, headline, onSelect }: { data: LeagueData; bo
                     </span>
                   )}
                 </span>
-                <span className="ss__name">{h.player.name.split(' ').slice(-1)[0]}</span>
+                <span className="ss__name">{surnameOf(h.player.name)}</span>
               </button>
             </li>
           );

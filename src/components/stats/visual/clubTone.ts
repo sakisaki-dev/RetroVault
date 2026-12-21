@@ -18,10 +18,7 @@ const lightOf = (hsl: string) => parseFloat(hsl.trim().split(/[\s,]+/)[2] ?? '50
 const flatVars = (primary: string, secondary: string) => {
   const flat = lightOf(primary) < 20 && lightOf(secondary) > lightOf(primary) ? secondary : primary;
   // the card toned the colour into the night panel (clubStage.css .cs-flat), so chalk text always reads
-  const [h, sat] = flat.trim().split(/[\s,]+/);
-  // a pale club colour (silver) would wash the panel out, so the tint uses it no lighter than 42%
-  const tint = lightOf(flat) > 42 ? `hsl(${h} ${sat} 42%)` : `hsl(${flat})`;
-  return { '--cs-flat': `hsl(${flat})`, '--cs-flat-bg': tint, '--cs-flat-ink': '#ffffff' };
+  return { '--cs-flat': `hsl(${flat})`, '--cs-flat-ink': '#ffffff' };
 };
 
 /** Gold, silver and bronze for the top three of a ranked list */

@@ -8,9 +8,10 @@ import { bannerTeamOf } from '@/utils/playerExtras';
 import MetricLabel from '../analytics/MetricLabel';
 import { VIZ, fmtNum, fmtPlus, ordinal } from '../analytics/viz';
 import { keyOf } from '../records';
-import { GOLD, niceTicks, swarm, teamMark, useWidth } from './chartKit';
+import { GOLD, niceTicks, swarm, teamMark, thinForSwarm, useWidth } from './chartKit';
 import { ChartTip } from './chartParts';
 import { peekProps } from '@/components/peek/peekProps';
+import { displayName, surnameOf } from '@/utils/displayName';
 
 const R = 5;
 const PAD_X = 10;
@@ -35,11 +36,15 @@ interface Strip {
 
 const fmtV = (b: MetricBoard, v: number) => `${fmtNum(v, b.metric.decimals)}${b.metric.suffix ?? ''}`;
 
+/** A strip draws at most this many dots (the best two, the worst and every Hall of Famer always); today's boards are under it */
+const MAX_STRIP_DOTS = 600;
+
 const buildStrip = (board: MetricBoard, width: number): Strip => {
   const vals = board.rows.map((r) => r.value);
   const { ticks, domain } = niceTicks(Math.min(...vals, board.mean), Math.max(...vals, board.mean), width < 480 ? 4 : 6);
   const x = (v: number) => PAD_X + ((v - domain[0]) / (domain[1] - domain[0] || 1)) * (width - PAD_X * 2);
-  const ordered = [...board.rows].sort((a, b) => a.value - b.value);
+  const named = new Set([...board.rows.slice(0, 2), board.rows[board.rows.length - 1]].filter(Boolean));
+  const ordered = thinForSwarm([...board.rows].sort((a, b) => a.value - b.value), MAX_STRIP_DOTS, (r) => named.has(r) || isHallOfFamer(r.player));
   const dys = swarm(
     ordered.map((r) => ({ cx: x(r.value) })),
     R,
@@ -89,8 +94,8 @@ const StripDotMark = ({
     <g
       role="button"
       tabIndex={0}
-      aria-label={`${p.name}${p.team ? `, ${p.team}` : ''}: ${fmtV(strip.board, d.row.value)} ${strip.board.metric.short}, rank ${d.row.rank} of ${strip.board.rows.length}${hof ? ', Hall of Famer' : ''}. Open player`}
-      className="cursor-pointer outline-none [&:focus-visible>.ring]:stroke-[hsl(43_100%_62%)]"
+      aria-label={`${displayName(p.name)}${p.team ? `, ${p.team}` : ''}: ${fmtV(strip.board, d.row.value)} ${strip.board.metric.short}, rank ${d.row.rank} of ${strip.board.rows.length}${hof ? ', Hall of Famer' : ''}. Open player`}
+      className="cursor-pointer outline-none [&:focus-visible>.rv-hit]:stroke-[hsl(43_100%_62%)]"
       {...peekProps(p)}
       onClick={() => onSelect(p)}
       onKeyDown={onKey}
@@ -98,7 +103,7 @@ const StripDotMark = ({
       onFocus={() => onShow({ d, strip })}
       onBlur={() => onShow(null)}
     >
-      <circle className="ring" cx={d.cx} cy={cy} r={12} fill="transparent" stroke="transparent" strokeWidth={2} />
+      <circle className="rv-hit" cx={d.cx} cy={cy} r={12} fill="transparent" stroke="transparent" strokeWidth={2} />
       <circle cx={d.cx} cy={cy} r={R} fill={teamMark(p.team)} stroke={hof ? GOLD : VIZ.surface} strokeWidth={hof ? 2 : 1.25} />
     </g>
   );
@@ -129,7 +134,7 @@ const StripSvg = ({ strip, width, onSelect, onShow }: { strip: Strip; width: num
             const y = d.label === 'above' ? strip.mid + d.dy - R - 5 : strip.mid + d.dy + R + 12;
             return (
               <text key={keyOf(d.row.player)} x={d.cx} y={y} textAnchor={anchor} fontSize={10.5} fontWeight={700} fill={d.label === 'above' ? VIZ.ink : VIZ.muted} stroke={VIZ.surface} strokeWidth={3} paintOrder="stroke">
-                {d.row.player.name.split(' ').slice(-1)[0]}
+                {surnameOf(d.row.player.name)}
               </text>
             );
           })}
@@ -183,7 +188,7 @@ const StatStrips = ({ players, ctx, position, onSelect }: { players: Player[]; c
         <ChartTip x={hover.d.cx} y={offsets[strips.indexOf(hover.strip)] + 24 + hover.strip.mid + hover.d.dy} width={width}>
           <p className="flex items-center gap-1.5 font-semibold text-foreground">
             {hover.d.row.player.team && <TeamLogo team={hover.d.row.player.team} size={16} decorative backed />}
-            {hover.d.row.player.name}
+            {displayName(hover.d.row.player.name)}
           </p>
           <p className="mt-0.5 font-mono tabular-nums text-secondary-foreground">
             {fmtV(hover.strip.board, hover.d.row.value)} {hover.strip.board.metric.short}
@@ -221,7 +226,7 @@ export const StatStripsTable = ({ players, ctx, position, onSelect }: { players:
                 <td className="w-6 py-0.5 font-pixel text-[9px] text-muted-foreground">{r.rank}</td>
                 <td className="py-0.5">
                   <button type="button" {...peekProps(r.player)} onClick={() => onSelect(r.player)} className="font-semibold hover:text-gold">
-                    {r.player.name}
+                    {displayName(r.player.name)}
                   </button>
                 </td>
                 <td className="py-0.5 text-right font-mono text-xs tabular-nums">{fmtV(b, r.value)}</td>
