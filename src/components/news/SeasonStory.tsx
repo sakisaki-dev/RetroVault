@@ -72,7 +72,7 @@ export const KIND_ACCENT: Record<StoryKind, string> = {
   milestone: '#f5a524', wherenow: '#b69cff', quickhits: '#ffc83d',
 };
 /** The feed's sections, in reading order: which kinds each holds (an unlisted kind falls into More) */
-const GROUPS: { id: string; label: string; kinds: StoryKind[] }[] = [
+export const GROUPS: { id: string; label: string; kinds: StoryKind[] }[] = [
   { id: 'features', label: 'Features', kinds: ['feature'] },
   { id: 'trades', label: 'Trades', kinds: ['trade'] },
   { id: 'movers', label: 'Risers and fallers', kinds: ['rise', 'fall'] },
@@ -81,7 +81,7 @@ const GROUPS: { id: string; label: string; kinds: StoryKind[] }[] = [
   { id: 'wherenow', label: 'Where are they now', kinds: ['wherenow'] },
 ];
 
-const BYLINE = 'Retro Vault Desk';
+export const BYLINE = 'Retro Vault Desk';
 const words = (a: StoryArticle) => [a.dek, ...a.body].join(' ').split(/\s+/).filter(Boolean).length;
 export const readTime = (a: StoryArticle) => `${Math.max(1, Math.ceil(words(a) / 200))} min read`;
 
@@ -93,8 +93,25 @@ export const openSeasonStory = (id: string) => {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }));
 };
 
+/** Requests from elsewhere (the Arcade ticker): one made before this mounted, and any made while it is mounted */
+export const useStoryOpenRequests = (openArticle: (id: string) => void) => {
+  useEffect(() => {
+    if (pending) {
+      const id = pending;
+      pending = null;
+      openArticle(id);
+    }
+    const on = (e: Event) => {
+      pending = null;
+      openArticle(String((e as CustomEvent).detail));
+    };
+    window.addEventListener(OPEN_EVENT, on);
+    return () => window.removeEventListener(OPEN_EVENT, on);
+  }, [openArticle]);
+};
+
 /** An article's season and index row (id, kind, headline), from the story index */
-const findRef = (index: SeasonStoryIndexEntry[], id: string) => {
+export const findRef = (index: SeasonStoryIndexEntry[], id: string) => {
   const entry = storyEntryOf(index, id);
   const article = entry?.articles.find((x) => x.id === id);
   return entry && article ? { season: entry.season, article } : null;
@@ -104,14 +121,14 @@ const findRef = (index: SeasonStoryIndexEntry[], id: string) => {
 const callout = (a: StoryArticle): StoryStat | undefined => a.stats[0];
 
 /** Hero art for an article: a rivalry or a title game shows two clubs facing off, a trade its two clubs, else one */
-const heroOf = (a: StoryArticle, players: Player[]): { teams: string[]; mode: 'one' | 'vs' | 'trade' } => {
+export const heroOf = (a: StoryArticle, players: Player[]): { teams: string[]; mode: 'one' | 'vs' | 'trade' } => {
   const pair = pairOf(a.kind, a.teams);
   if (pair) return { teams: pair, mode: a.kind === 'trade' ? 'trade' : 'vs' };
   if (a.kind === 'lead' && a.teams.length >= 2 && /^Super Bowl/.test(a.stats[0]?.label ?? '')) return { teams: a.teams.slice(0, 2), mode: 'vs' };
   return { teams: [mainClubOf(a, players)].filter(Boolean), mode: 'one' };
 };
 
-const KindLabel = ({ kind }: { kind: StoryKind }) => <span className={cn('ss-kind en-kind', `ss-kind--${kind}`)}>{KIND_LABEL[kind]}</span>;
+export const KindLabel = ({ kind }: { kind: StoryKind }) => <span className={cn('ss-kind en-kind', `ss-kind--${kind}`)}>{KIND_LABEL[kind]}</span>;
 
 const StatCallouts = ({ stats, max }: { stats: StoryStat[]; max?: number }) => {
   const shown = max ? stats.slice(0, max) : stats;
@@ -129,7 +146,7 @@ const StatCallouts = ({ stats, max }: { stats: StoryStat[]; max?: number }) => {
 };
 
 /** Small inline stat badges (value + label; the source on hover) */
-const StatBadges = ({ stats }: { stats: StoryStat[] }) =>
+export const StatBadges = ({ stats }: { stats: StoryStat[] }) =>
   stats.length ? (
     <ul className="ss-badges" aria-label="Key figures">
       {stats.map((s) => (
@@ -140,7 +157,7 @@ const StatBadges = ({ stats }: { stats: StoryStat[] }) =>
     </ul>
   ) : null;
 
-interface ItemProps {
+export interface ItemProps {
   a: StoryArticle;
   i: number;
   season: string;
@@ -162,11 +179,11 @@ const useRivalryFileOf = (a: StoryArticle) => {
 };
 
 /** One story in the front page's lists: kind and read time, headline, dek, one stat badge, chips */
-interface Cell {
+export interface Cell {
   style: CSSProperties;
   wide: boolean;
 }
-const StoryItem = ({ a, i, season, index, players, onPlayer, onRead, onOpen, cell }: ItemProps & { cell?: Cell }) => {
+export const StoryItem = ({ a, i, season, index, players, onPlayer, onRead, onOpen, cell }: ItemProps & { cell?: Cell }) => {
   const reveal = useReveal<HTMLLIElement>();
   const c = callout(a);
   const file = useRivalryFileOf(a);
@@ -212,7 +229,7 @@ interface ReaderProps {
 }
 
 /** A season's articles in reading order: the lead, the feed, quick hits last */
-const readingOrder = (story: SeasonStory) => {
+export const readingOrder = (story: SeasonStory) => {
   const lead = story.articles.filter((a) => a.kind === 'lead');
   const hits = story.articles.filter((a) => a.kind === 'quickhits');
   return [...lead, ...story.articles.filter((a) => a.kind !== 'lead' && a.kind !== 'quickhits'), ...hits];
@@ -222,7 +239,7 @@ const readingOrder = (story: SeasonStory) => {
  * The reading sheet (FeatureSheet.tsx): the article as a magazine feature, with "Continued from" cards above the body,
  * Read next below it, and previous / next through the season's articles.
  */
-const Reader = ({ open, index, players, onPlayer, onOpen, onClose }: ReaderProps) => {
+export const Reader = ({ open, index, players, onPlayer, onOpen, onClose }: ReaderProps) => {
   const a = open?.article;
   const story = open?.story;
   const season = story?.season;
@@ -571,20 +588,7 @@ export const SeasonStoryDesk = ({ index, players, onPlayer, season: controlled, 
     [index, setSeasonId],
   );
 
-  // Requests from elsewhere (the Arcade ticker): one made before this mounted, and any made while it is mounted
-  useEffect(() => {
-    if (pending) {
-      const id = pending;
-      pending = null;
-      openArticle(id);
-    }
-    const on = (e: Event) => {
-      pending = null;
-      openArticle(String((e as CustomEvent).detail));
-    };
-    window.addEventListener(OPEN_EVENT, on);
-    return () => window.removeEventListener(OPEN_EVENT, on);
-  }, [openArticle]);
+  useStoryOpenRequests(openArticle);
 
   if (!entry) return null;
   const switcher = (

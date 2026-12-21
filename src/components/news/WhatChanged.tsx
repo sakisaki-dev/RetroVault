@@ -29,6 +29,7 @@ import PlayerDetailCard from '@/components/PlayerDetailCard';
 import PositionBadge from '@/components/PositionBadge';
 import './news.css';
 import { reducedMotion } from '@/utils/motion';
+import { requestSection } from '@/utils/sectionLink';
 import { SeasonStoryDesk, openSeasonStory } from './SeasonStory';
 import RivalryFilesRow from '@/components/rivalry/RivalryFilesRow';
 import { peekProps } from '@/components/peek/peekProps';
@@ -306,8 +307,10 @@ export const HomeNews = () => {
         players={players}
         onPlayer={setSelected}
         onMore={() => {
+          // the full list is on the Timeline's History tab
+          requestSection('timeline', 'history');
           navigate({ tab: 'timeline' });
-          // the list sits under the Timeline masthead; wait for the lazy tab to mount
+          // wait for the lazy tab to mount
           window.setTimeout(() => document.getElementById('what-changed')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }), 400);
         }}
         story={content.seasonStoryIndex?.at(-1)}

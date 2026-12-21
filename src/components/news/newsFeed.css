@@ -64,7 +64,6 @@
   }
   .en .ss-side .ss-top, .en .ss-side .ss-dyk { padding-left: 0; border-left: 0; grid-area: auto; grid-row: auto; align-self: auto; }
   .en-side__mod { display: block; }
-  .en-trend { display: none; }
 }
 .en-rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .en-rank__btn { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 10px 4px 8px; text-align: left; border: 1px solid color-mix(in srgb, var(--tc) 40%, var(--ss-line)); border-left: 3px solid var(--tc); border-radius: 12px; background: color-mix(in srgb, var(--tc) 12%, var(--ss-panel)); transition: translate var(--hv-dur) var(--ease-out), scale var(--hv-dur) var(--ease-out), border-color var(--hv-dur) var(--ease-out); }

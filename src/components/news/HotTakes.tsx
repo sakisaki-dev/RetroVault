@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ChevronRight, Flame, Newspaper } from 'lucide-react';
 import type { Player } from '@/types/player';
-import { useHotTakes, type HotTake, type TakeHeat } from '@/utils/leagueContent';
+import { useHotTakes, type HotTake, type HotTakesSeason, type TakeHeat } from '@/utils/leagueContent';
 import TeamLogo from '@/components/brand/TeamLogo';
 import { mainClubOf, teamVars } from './clubArt';
 import './news-art.css';
@@ -106,7 +106,7 @@ export const openHotTake = (id: string) => {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }));
 };
 
-const takeWords = (t: HotTake) => [t.dek, ...t.body].join(' ').split(/\s+/).filter(Boolean).length;
+export const takeWords = (t: HotTake) => [t.dek, ...t.body].join(' ').split(/\s+/).filter(Boolean).length;
 
 interface Props {
   /** The season the Season Story shows ("Y90") */
@@ -115,13 +115,9 @@ interface Props {
   onPlayer: (p: Player) => void;
 }
 
-export const HotTakesDesk = ({ season, players, onPlayer }: Props) => {
-  const { seasons, loading, failed } = useHotTakes();
-  const exact = seasons.find((s) => s.season === season);
-  const shown = exact ?? seasons[0];
+/** The open take's id, set by a card or by openHotTake from elsewhere (one made before this mounted, or while it is) */
+export const useOpenTake = () => {
   const [openId, setOpenId] = useState<string | null>(null);
-  const onOpen = useCallback((id: string) => setOpenId(id), []);
-  // Requests from elsewhere (openHotTake): one made before this mounted, and any made while it is mounted
   useEffect(() => {
     if (pending) {
       setOpenId(pending);
@@ -134,6 +130,11 @@ export const HotTakesDesk = ({ season, players, onPlayer }: Props) => {
     window.addEventListener(OPEN_EVENT, on);
     return () => window.removeEventListener(OPEN_EVENT, on);
   }, []);
+  return [openId, setOpenId] as const;
+};
+
+/** The reading sheet for one take, found in any season (so a deep link works whichever season the page shows) */
+export const TakeReader = ({ openId, seasons, players, onPlayer, onOpen, onClose }: { openId: string | null; seasons: HotTakesSeason[]; players: Player[]; onPlayer: (p: Player) => void; onOpen: (id: string) => void; onClose: () => void }) => {
   // the open take's season (any season, so a deep link works whichever season the story desk shows)
   const openSeason = openId ? seasons.find((s) => s.takes.some((t) => t.id === openId)) : undefined;
   const openAt = openSeason ? openSeason.takes.findIndex((t) => t.id === openId) : -1;
@@ -169,7 +170,25 @@ export const HotTakesDesk = ({ season, players, onPlayer }: Props) => {
           className: `fs--take fs--heat-${openTake.heat}`,
         }
       : null;
-  const link = (t: HotTake | undefined, label: string) => (t ? { headline: t.headline, label, onGo: () => setOpenId(t.id) } : null);
+  const link = (t: HotTake | undefined, label: string) => (t ? { headline: t.headline, label, onGo: () => onOpen(t.id) } : null);
+  return (
+    <FeatureSheet
+      piece={piece}
+      onClose={onClose}
+      prev={link(openSeason?.takes[openAt - 1], 'Previous take')}
+      next={link(openSeason?.takes[openAt + 1], 'Next take')}
+      players={players}
+      onPlayer={onPlayer}
+    />
+  );
+};
+
+export const HotTakesDesk = ({ season, players, onPlayer }: Props) => {
+  const { seasons, loading, failed } = useHotTakes();
+  const exact = seasons.find((s) => s.season === season);
+  const shown = exact ?? seasons[0];
+  const [openId, setOpenId] = useOpenTake();
+  const onOpen = useCallback((id: string) => setOpenId(id), [setOpenId]);
   if (!loading && !shown && !failed) return null; // no takes in any season yet: nothing to show
   return (
     <section className="ht" aria-labelledby="ht-title" aria-busy={loading || undefined}>
@@ -200,14 +219,7 @@ export const HotTakesDesk = ({ season, players, onPlayer }: Props) => {
           ))}
         </ol>
       )}
-      <FeatureSheet
-        piece={piece}
-        onClose={() => setOpenId(null)}
-        prev={link(openSeason?.takes[openAt - 1], 'Previous take')}
-        next={link(openSeason?.takes[openAt + 1], 'Next take')}
-        players={players}
-        onPlayer={onPlayer}
-      />
+      <TakeReader openId={openId} seasons={seasons} players={players} onPlayer={onPlayer} onOpen={onOpen} onClose={() => setOpenId(null)} />
       <p className="ht-foot">Every figure is checked against the league data when the takes are published. Tap a number for its source.</p>
     </section>
   );
