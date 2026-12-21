@@ -16,7 +16,7 @@
     "market": "esbuild scripts/market_snapshot.ts --bundle --platform=node --alias:@=./src --outfile=node_modules/.tmp/market.cjs --log-level=error && node node_modules/.tmp/market.cjs",
     "audit": "esbuild scripts/audit.ts --bundle --platform=node --alias:@=./src --outfile=node_modules/.tmp/audit.cjs --log-level=error && node node_modules/.tmp/audit.cjs",
     "sim:packs": "esbuild scripts/simulate_packs.ts --bundle --platform=node --alias:@=./src --outfile=node_modules/.tmp/sim_packs.cjs --log-level=error && node node_modules/.tmp/sim_packs.cjs",
-    "check:sprites": "esbuild scripts/check_sprites.ts --bundle --platform=node --alias:@=./src --outfile=node_modules/.tmp/check_sprites.cjs --log-level=error && node node_modules/.tmp/check_sprites.cjs",
+    "check:sprites": "esbuild scripts/check_sprites.ts --bundle --platform=node --alias:@=./src '--define:import.meta.env={\"BASE_URL\":\"/\",\"DEV\":false,\"PROD\":true,\"MODE\":\"production\"}' --outfile=node_modules/.tmp/check_sprites.cjs --log-level=error && node node_modules/.tmp/check_sprites.cjs",
     "ledger": "python3 scripts/screenshot_ledger.py",
     "save:check": "python3 scripts/save_read.py --check"
   },
