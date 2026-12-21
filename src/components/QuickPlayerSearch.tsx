@@ -27,6 +27,7 @@ import { openInCompFinder } from './stats/comps/compFinderLink';
 import { parseHash } from './stats/hub/hashRoute';
 import { isPhone, usePhone } from '@/hooks/usePhone';
 import { buildSearchIndex, pushRecent, readRecent } from '@/utils/playerSearch';
+import { whenFree } from '@/utils/quiet';
 import { PEEK_ACTION_EVENT, peekProps } from '@/components/peek/peekProps';
 import PlayerSearchSheet, { type SheetGroup } from './search/PlayerSearchSheet';
 import './quickSearch.css';
@@ -202,7 +203,7 @@ const QuickSearchPhone = () => {
   useEffect(() => {
     if (!ovrMap.size) return;
     const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
-    const run = () => buildSearchIndex(pool, { ovr: ovrMap });
+    const run = () => whenFree(() => buildSearchIndex(pool, { ovr: ovrMap }));
     if (w.requestIdleCallback) {
       const h = w.requestIdleCallback(run, { timeout: 2500 });
       return () => w.cancelIdleCallback?.(h);

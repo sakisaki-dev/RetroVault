@@ -3,8 +3,11 @@ import { useLeague } from '@/context/LeagueContext';
 import { useGamePool } from '@/utils/useOfficialOvr';
 import { usePlayerExtras } from '@/utils/playerExtras';
 import { useCurrentClub } from '@/utils/club';
+import { whenFree } from '@/utils/quiet';
 
-const idle = (cb: () => void, timeout: number) => {
+const idle = (run: () => void, timeout: number) => {
+  // (a pack opening holds warm-up work: whenFree, utils/quiet.ts)
+  const cb = () => whenFree(run);
   const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
   if (w.requestIdleCallback) {
     const h = w.requestIdleCallback(cb, { timeout });
