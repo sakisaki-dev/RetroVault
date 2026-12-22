@@ -27,6 +27,7 @@ const Imposter = lazyRetry(() => import('../games/Imposter'));
 const SixDegrees = lazyRetry(() => import('../games/SixDegrees'));
 const OverUnder = lazyRetry(() => import('../games/OverUnder'));
 const BuildALegend = lazyRetry(() => import('../games/BuildALegend'));
+const FourDowns = lazyRetry(() => import('../games/fourDowns/FourDowns'));
 const GridironLinks = lazyRetry(() => import('../games/golf/GridironLinks'));
 const GOLF_BEST_KEY = 'golf:best'; // mirrors games/golf/GridironLinks
 import { ArcadeToggle } from '@/components/arcade';
@@ -35,7 +36,7 @@ import PassPlayHost from '../games/passPlay/PassPlayHost';
 import { MP_FORMATS } from '../games/passPlay/formats';
 import type { MpTurn } from '../games/passPlay/types';
 
-type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build' | 'golf';
+type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build' | 'downs' | 'golf';
 
 /** A personal best for the cabinet's score plate: a short label and the value. */
 interface Best {
@@ -160,6 +161,15 @@ const GAMES: GameDef[] = [
     color: '#e0a3ff',
     record: best('build:best', 'Best match', (n) => `${Math.round(n)}%`),
     render: (players, ovrMap) => <BuildALegend players={players} ovrMap={ovrMap} />,
+  },
+  {
+    id: 'downs',
+    title: 'Four Downs',
+    pitch: 'Sixteen players, four hidden groups. Four downs to find them.',
+    rule: 'Sixteen players hide four groups of four: a position, an award, a club, a career mark, a name. Pick four and snap; a miss costs a down, and the fourth miss is a turnover.',
+    color: '#ffc83d',
+    record: best('fourdowns:best', 'Best streak', String),
+    render: (players, _ovr, mp) => <FourDowns players={players} mp={mp} />,
   },
   {
     id: 'golf',
