@@ -415,9 +415,16 @@
 .pg-unit__h { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
 .pg-unit__h span { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; }
 .pg-unit__h::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: var(--cs-acc); opacity: 0.55; }
-.pg-lus { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.pg-lus.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pg-lus.is-five > li { order: var(--o, 0); }
+/* Every card shares the row: --n columns (the unit's player count) on desktop, 3 or 2 on narrower, the odd last card spans */
+.pg-lus { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+@container pg (max-width: 900px) {
+  .pg-lus { grid-template-columns: repeat(min(var(--n, 5), 3), minmax(0, 1fr)); }
+  .pg-lus.is-def { grid-template-columns: repeat(min(var(--n, 4), 2), minmax(0, 1fr)); }
+}
+@container pg (max-width: 520px) {
+  .pg-lus, .pg-lus.is-def { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-lus > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .pg-lu { min-width: 0; }
 .pg-lu__b {
   display: flex;
@@ -639,10 +646,7 @@ button.pg-fx:focus-visible { outline: 2px solid var(--cs-lift); }
   .pg-spread { padding: 14px 10px 14px; }
   .pg-spread__h { padding: 0 4px; }
   .pg-spread__h h2 { font-size: 28px; }
-  /* offense: the QB and back two wide, the rest three a row; defense three a row */
-  .pg-lus, .pg-lus.is-five { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
-  .pg-lus > li { grid-column: span 2; order: 0 !important; }
-  .pg-lus.is-five > li:nth-child(-n + 2) { grid-column: span 3; }
+  .pg-lus { gap: 7px; }
   .pg-lu__art { height: 128px; }
   .pg-lu__no { font-size: 64px; }
   .pg-lu__sp { bottom: -6px; scale: 0.6667; }
