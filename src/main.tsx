@@ -8,6 +8,7 @@ import { installHero } from "./utils/hero";
 import { installScrollPause } from "./utils/scrollPause";
 import { prewarmData } from "./utils/dataStore";
 import { installFreshBuild } from "./utils/freshBuild";
+import { installAppIcon } from "./utils/appIcon";
 
 // The first screen of any tab needs the league sheet, the extras and the sprite looks: they start downloading now, not when
 // the first tab chunk has loaded and rendered (dataStore.ts shares the request with the first reader)
@@ -46,6 +47,8 @@ const BootDone = () => {
 // A render error shows what broke (and a reload button) instead of a blank page
 // An open copy (a Home Screen app kept in memory) moves to the newest build on its next return
 installFreshBuild();
+// The Home Screen icon colourway picked in Milestones (utils/appIcon.ts)
+installAppIcon();
 
 createRoot(document.getElementById("root")!).render(
   <CrashScreen>
