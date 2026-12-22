@@ -1883,6 +1883,11 @@ body::before {
   contain: layout style;
 }
 .hero-ghost {
+  /* a copied sprite keeps its classes: whatever placed or shrank it in its row (absolute, translate, scale) must not move the ghost */
+  position: fixed !important;
+  translate: none !important;
+  scale: none !important;
+  rotate: none !important;
   pointer-events: none;
   will-change: transform, opacity;
   user-select: none;
