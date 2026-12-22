@@ -430,7 +430,19 @@
 .ec-slots {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+/* 25 copies (Epic to Legendary): small slots so they wrap on a phone */
+.ec-slots--many {
+  gap: 4px;
+  max-width: 100%;
+}
+.ec-slots--many .ec-slot:not(.ec-slot--out) {
+  width: 26px;
+  height: 36px;
+  border-radius: 5px;
+  font-size: 6px;
 }
 .ec-slot {
   display: grid;
@@ -583,3 +595,54 @@
 .px-fl { opacity: 0; animation: px-fl 0.48s steps(1) infinite; animation-delay: calc(var(--i) * 0.12s); }
 @keyframes px-fl { 0% { opacity: 1; } 25%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .px-fl { animation: none; } .px-fl[style*='--i: 0'] { opacity: 1; } }
+
+/* ---------- Goals: info toggle, merged-season tag, level shortfall, albums, masters, kit wall ---------- */
+.ec-info { margin-top: 8px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.ec-info summary { cursor: pointer; list-style: none; width: fit-content; font-weight: 700; }
+.ec-info summary::-webkit-details-marker { display: none; }
+.ec-info summary::before { content: 'i'; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%; border: 1px solid hsl(var(--line)); font-size: 10px; font-style: italic; }
+.ec-info p { margin-top: 6px; max-width: 70ch; }
+.ec-merged { margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid hsl(var(--gold) / 0.4); color: hsl(var(--gold)); font-size: 9px; }
+.ec-member.is-short { color: hsl(var(--chalk)); border-color: hsl(var(--gold) / 0.5); }
+.ec-member.is-short i { background: hsl(var(--gold)); }
+.ec-goal { display: flex; flex-direction: column; }
+.ec-goal .ec-steps { margin-top: auto; padding-top: 10px; }
+.ec-steps { display: grid; gap: 6px; }
+.ec-step {
+  display: grid;
+  grid-template-columns: 38px 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--line) / 0.6);
+  background: hsl(0 0% 0% / 0.25);
+}
+.ec-step.is-ready { border-color: hsl(var(--gold) / 0.8); }
+.ec-step.is-claimed { opacity: 0.7; }
+.ec-step__pct { font-family: var(--font-display); font-weight: 800; font-size: 15px; }
+.ec-step__n { font-size: 11px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 480px) {
+  .ec-step { grid-template-columns: 38px 30px minmax(0, 1fr); }
+  .ec-step > :last-child { grid-column: 1 / -1; justify-self: end; margin-top: -2px; }
+}
+.ec-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.ec-wall__club {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--line) / 0.6);
+  background: hsl(0 0% 0% / 0.25);
+}
+.ec-wall__club.is-done { border-color: hsl(var(--gold) / 0.7); }
+.ec-wall__pips { display: flex; gap: 3px; }
+.ec-wall__pips i { width: 8px; height: 8px; border-radius: 2px; background: hsl(var(--line)); }
+.ec-wall__pips i.on { background: hsl(var(--gold)); }

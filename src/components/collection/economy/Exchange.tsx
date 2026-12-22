@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { announceMilestones } from './milestoneToast';
-import { Award, Layers, Repeat2, ScrollText, Store } from 'lucide-react';
+import { Award, BookOpen, Layers, Repeat2, ScrollText, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TIERS, type AutographFreezer, type CollectionState, type PackType, type Tier, type TierPool } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
-import { checkMilestones, editionBounties, bountiesDone, setProgress } from '@/utils/economy';
+import { checkMilestones, editionBounties, bountiesDone, isSetLevelClaimed, setProgress, SET_LEVELS, ALBUM_ARTS, KIT_WALL_ID, albumClaimId, albumProgress, albumStepsReached, masterClaimId, masterProgress } from '@/utils/economy';
 import { useMarketLatest } from '@/utils/useMarket';
 import type { LeagueContent } from '@/utils/leagueContent';
 import type { CardInfo } from '../useCardPool';
 import { allCopies, portfolioValue } from './copies';
 import Shop from './Shop';
 import Sets from './Sets';
+import Albums from './Albums';
+import { useGoals } from './goals';
 import TradeUp from './TradeUp';
 import Bounties from './Bounties';
 import Milestones from './Milestones';
 import { useSets, useTopCards } from './useRewards';
 import './economy.css';
 
-type Tab = 'shop' | 'sets' | 'trade' | 'bounties' | 'milestones';
+type Tab = 'shop' | 'sets' | 'albums' | 'trade' | 'bounties' | 'milestones';
 
 interface ExchangeProps {
   cards: CardInfo[];
@@ -42,7 +44,7 @@ export const CoinBalance = ({ coins }: { coins: number }) => (
 );
 
 /**
- * The Exchange: where coins are spent and earned (src/utils/economy.ts). Tabs: the pack shop, set bonuses, trade-up,
+ * The Exchange: where coins are spent and earned (src/utils/economy.ts). Tabs: the pack shop, set bonuses (three levels), albums (art albums, tier masters, kit wall), trade-up,
  * the edition's bounty board and portfolio milestones, plus the latest coin movements. Selling single cards lives in
  * the card detail and "Sell duplicates" in the binder header.
  */
@@ -89,7 +91,26 @@ const Exchange = ({ cards, byKey, tierPool, state, content, freeze, onOpenPack, 
 
   const sets = useSets(cards, content);
   const top = useTopCards(byKey, state);
-  const setsReady = useMemo(() => sets.filter((s) => !state.setsClaimed?.includes(s.id) && setProgress(s, state.cards).done).length, [sets, state.setsClaimed, state.cards]);
+  const setsReady = useMemo(
+    () => sets.reduce((n, s) => n + SET_LEVELS.filter((l) => !isSetLevelClaimed(state.setsClaimed, s, l.level) && setProgress(s, state.cards, l.level).done).length, 0),
+    [sets, state.setsClaimed, state.cards],
+  );
+
+  const goals = useGoals(cards, byKey, state.cards);
+  const goalsReady = useMemo(() => {
+    const has = new Set(state.setsClaimed ?? []);
+    let n = 0;
+    ALBUM_ARTS.forEach((art) => {
+      const a = albumProgress(art, goals.allKeys, state.cards);
+      albumStepsReached(a.have, a.total).forEach((st) => !has.has(albumClaimId(art, st.pct)) && n++);
+    });
+    TIERS.forEach((t) => {
+      const m = masterProgress(goals.byTier[t.key], state.cards);
+      if (m.total > 0 && m.have === m.total && !has.has(masterClaimId(t.key))) n++;
+    });
+    if (goals.wall.length > 0 && goals.wall.every((k) => goals.wallOwned.has(k.key)) && !has.has(KIT_WALL_ID)) n++;
+    return n;
+  }, [goals, state.cards, state.setsClaimed]);
 
   const seed = content?.edition?.seed ?? 0;
   const bounties = useMemo(() => {
@@ -103,6 +124,7 @@ const Exchange = ({ cards, byKey, tierPool, state, content, freeze, onOpenPack, 
   const TABS: { key: Tab; label: string; icon: typeof Store; badge?: number }[] = [
     { key: 'shop', label: 'Shop', icon: Store },
     { key: 'sets', label: 'Sets', icon: Layers, badge: setsReady },
+    { key: 'albums', label: 'Albums', icon: BookOpen, badge: goalsReady },
     { key: 'trade', label: 'Trade-up', icon: Repeat2 },
     { key: 'bounties', label: 'Bounties', icon: ScrollText, badge: bountiesOpen },
     { key: 'milestones', label: 'Milestones', icon: Award },
@@ -142,6 +164,7 @@ const Exchange = ({ cards, byKey, tierPool, state, content, freeze, onOpenPack, 
       <div className="ec-panel" role="tabpanel" id={`ec-panel-${tab}`} aria-labelledby={`ec-tab-${tab}`}>
         {tab === 'shop' && <Shop coins={state.coins} meanValue={meanValue} onOpenPack={onOpenPack} />}
         {tab === 'sets' && <Sets sets={sets} state={state} byKey={byKey} values={values} onOpenCard={onOpenCard} />}
+        {tab === 'albums' && <Albums goals={goals} state={state} />}
         {tab === 'trade' && <TradeUp copies={copies} tierPool={tierPool} byKey={byKey} total={cards.length} freeze={freeze} meanValue={meanValue} onOpenCard={onOpenCard} />}
         {tab === 'bounties' &&
           (bounties.length ? (

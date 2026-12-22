@@ -57,7 +57,7 @@ import {
  * 3. SETS: each club's active roster, each of the coach's Super Bowl champions (the ring holders that season) and each
  *    Hall of Fame class, derived from the league data (collectionSets). Owning every member's card (any art, any
  *    finish) lets the set's one-time bonus be claimed (setReward: coins plus a pack, by size and value).
- * 4. TRADE-UP: TRADE_UP_COUNT copies of one tier in, one random card of the next tier out, rolled with TRADE_UP_PACK's
+ * 4. TRADE-UP: tradeUpCount(tier) copies of one tier in (8; 25 for Epic → Legendary), one random card of the next tier out, rolled with TRADE_UP_PACK's
  *    finish, art, kit and parallel odds (Legendary is the top).
  * 5. BOUNTIES: 3 or 4 requests per edition, picked from the edition seed (never Math.random); turning a matching copy
  *    in pays its flat reward plus BOUNTY_PRICE_SHARE of the copy's price, once per bounty per edition.
@@ -72,10 +72,13 @@ export const sellPrice = (price: number) => Math.max(1, Math.round(price * SELL_
 
 /** Packs for sale, in shelf order, and their prices in coins (calibrated with expectedPackPrice; see CLAUDE.md). */
 export const SHOP_PACKS: CountedPack[] = ['standard', 'premium', 'elite', 'holo'];
-export const SHOP_PRICES: Record<CountedPack, number> = { standard: 3500, premium: 7500, elite: 20000, holo: 35000 };
+export const SHOP_PRICES: Record<CountedPack, number> = { standard: 3400, premium: 7800, elite: 17800, holo: 27000 };
 
 /** Trade-up: this many copies of one tier buy one card of the next tier, rolled at this pack's odds. */
-export const TRADE_UP_COUNT = 8; // balance pass 2026-11-13: at 5 a trade-up then a sale paid 2 to 5 times selling the inputs
+/** Copies handed in per trade-up, by the tier they come from (Epic → Legendary costs 25). */
+export const TRADE_UP_COUNTS: Record<Tier, number> = { common: 8, rare: 8, epic: 25, legendary: 8 };
+export const tradeUpCount = (tier: Tier) => TRADE_UP_COUNTS[tier];
+// balance pass 2026-11-13: at 5 a trade-up then a sale paid 2 to 5 times selling the inputs; economy retune 2026-12: Epic → Legendary 25
 export const TRADE_UP_PACK: EarnablePack = 'premium';
 export const nextTier = (t: Tier): Tier | null => TIERS[tierRank(t) + 1]?.key ?? null;
 
@@ -276,6 +279,8 @@ export interface CollectionSet {
   sub: string;
   /** Club the set belongs to (club rosters and champions), for its colours and logo */
   team?: string;
+  /** Other ids this set stands for (champion sets with identical rosters merge into the earliest id): any of them claimed counts */
+  alsoIds?: string[];
   /** Card keys ("POS:Name") */
   members: string[];
 }
@@ -323,8 +328,7 @@ export const collectionSets = (input: {
         .filter((k): k is string => !!k);
       return { id: `sb:${sb.year}`, kind: 'champion' as const, title: `Y${sb.year} ${sb.winner}`, sub: `Super Bowl ${sb.roman} champions`, team: club ?? undefined, members: [...new Set(members)].sort() };
     })
-    .filter((s) => s.members.length >= SET_MIN_MEMBERS)
-    .reverse();
+    .filter((s) => s.members.length >= SET_MIN_MEMBERS);
   const hof: CollectionSet[] = input.hofClasses
     .map((c) => ({
       id: `hof:${c.label}`,
@@ -335,34 +339,140 @@ export const collectionSets = (input: {
     }))
     .filter((s) => s.members.length > 0)
     .reverse();
-  return [...hof, ...champs, ...clubSets];
+  return [...hof, ...mergeChampions(champs).reverse(), ...clubSets];
 };
 
+/**
+ * Champion sets of one club with the same roster are one set (economy retune 2026-12), labelled with every season. The
+ * merged set keeps the earliest season's id and lists the others in `alsoIds`, so a claim made under any of them still
+ * counts (claimed ids are only ever read, never dropped). `champs` is oldest first.
+ */
+const mergeChampions = (champs: CollectionSet[]): CollectionSet[] => {
+  const groups = new Map<string, CollectionSet[]>();
+  champs.forEach((c) => groups.set(`${c.team}|${c.members.join(',')}`, [...(groups.get(`${c.team}|${c.members.join(',')}`) ?? []), c]));
+  return [...groups.values()].map((g) => {
+    if (g.length === 1) return g[0];
+    const years = g.map((c) => c.title.match(/^Y(\d+)/)?.[1] ?? '');
+    const club = g[0].title.replace(/^Y\d+ /, '');
+    const romans = g.map((c) => c.sub.replace(/^Super Bowl /, '').replace(/ champions$/, ''));
+    return { ...g[0], title: `${years.map((y) => `Y${y}`).join(' + ')} ${club}`, sub: `Super Bowl ${romans.join(' + ')} champions`, alsoIds: g.slice(1).map((c) => c.id) };
+  });
+};
+
+/** True when the set (or any set merged into it) was claimed at level 1. Old saves keep what they claimed. */
+export const isSetClaimed = (claimed: readonly string[] | undefined, set: CollectionSet): boolean =>
+  !!claimed && (claimed.includes(set.id) || !!set.alsoIds?.some((id) => claimed.includes(id)));
+
+/** Set levels: 1 own every member (any art, any finish), 2 every member Silver or better, 3 Gold or better (any art). */
+export type SetLevel = 1 | 2 | 3;
+export const SET_LEVELS: { level: SetLevel; label: string; min: Finish; coinMult: number }[] = [
+  { level: 1, label: 'Owned', min: 'base', coinMult: 1 },
+  { level: 2, label: 'Silver+', min: 'silver', coinMult: 2 },
+  { level: 3, label: 'Gold+', min: 'gold', coinMult: 5 },
+];
+/** Stored claim id of a set at a level: level 1 keeps the plain set id (so older claims stay claims). */
+export const setClaimId = (set: CollectionSet, level: SetLevel = 1) => (level === 1 ? set.id : `L${level}:${set.id}`);
+export const isSetLevelClaimed = (claimed: readonly string[] | undefined, set: CollectionSet, level: SetLevel): boolean =>
+  level === 1 ? isSetClaimed(claimed, set) : !!claimed?.includes(setClaimId(set, level));
+
 /** Members owned (any art, any finish). */
-export const setProgress = (set: CollectionSet, cards: CollectionState['cards']) => {
-  const have = set.members.filter((k) => !!cards[k]).length;
+export const setProgress = (set: CollectionSet, cards: CollectionState['cards'], level: SetLevel = 1) => {
+  const min = finishRank(SET_LEVELS[level - 1].min);
+  const have = set.members.filter((k) => !!cards[k] && finishRank(cards[k].best) >= min).length;
   return { have, total: set.members.length, done: have === set.members.length && set.members.length > 0 };
 };
 
-/** Pack a set bonus adds, by members (a Hall of Fame class one step better): ≤3 Standard, ≤6 Premium, ≤10 Elite, more Holo Showcase. */
-const SET_PACK_STEPS: CountedPack[] = ['standard', 'premium', 'elite', 'holo'];
-export const setReward = (set: CollectionSet, values: Record<string, number>): { coins: number; pack: CountedPack } => {
-  const n = set.members.length;
-  const step = (n <= 3 ? 0 : n <= 6 ? 1 : n <= 10 ? 2 : 3) + (set.kind === 'hof' ? 1 : 0);
+/**
+ * Pack a set bonus adds, by the members' total base value (economy retune 2026-12): under 5,000 Standard, under 25,000
+ * Premium, under 100,000 Elite, else Holo Showcase. Levels 2 and 3 pay 2× and 5× the level-1 coins plus the same pack
+ * (the Silver / Gold cards they ask for already cost far more than the bonus).
+ */
+export const SET_PACK_VALUE_STEPS: { under: number; pack: CountedPack }[] = [
+  { under: 5000, pack: 'standard' },
+  { under: 25000, pack: 'premium' },
+  { under: 100000, pack: 'elite' },
+];
+export const setReward = (set: CollectionSet, values: Record<string, number>, level: SetLevel = 1): { coins: number; pack: CountedPack } => {
   const sum = set.members.reduce((a, k) => a + (values[k] ?? 0), 0);
-  return { coins: Math.max(SET_MIN_COINS, Math.round((sum * SET_COIN_SHARE) / 50) * 50), pack: SET_PACK_STEPS[Math.min(step, SET_PACK_STEPS.length - 1)] };
+  const pack = SET_PACK_VALUE_STEPS.find((x) => sum < x.under)?.pack ?? 'holo';
+  const base = Math.max(SET_MIN_COINS, Math.round((sum * SET_COIN_SHARE) / 50) * 50);
+  return { coins: base * SET_LEVELS[level - 1].coinMult, pack };
 };
 
-/** Claims a completed set's one-time bonus (the cards stay). False when it isn't complete or was claimed. */
-export const claimSet = (set: CollectionSet, reward: { coins: number; pack: CountedPack }): boolean => {
+/** Claims a completed set's one-time bonus at a level (the cards stay). False when it isn't complete or was claimed. */
+export const claimSet = (set: CollectionSet, reward: { coins: number; pack: CountedPack }, level: SetLevel = 1): boolean => {
   const s = readCollection();
-  if (s.setsClaimed?.includes(set.id) || !setProgress(set, s.cards).done) return false;
+  if (isSetLevelClaimed(s.setsClaimed, set, level) || !setProgress(set, s.cards, level).done) return false;
+  const why = `Set bonus${level > 1 ? ` L${level}` : ''}: ${set.title}`;
   commitCollection({
     ...s,
-    ...logged(s, reward.coins, `Set bonus: ${set.title}`),
+    ...logged(s, reward.coins, why),
     packs: { ...s.packs, [reward.pack]: s.packs[reward.pack] + 1 },
-    setsClaimed: [...(s.setsClaimed ?? []), set.id],
-    earned: [{ type: reward.pack, reason: `Set bonus: ${set.title}`, at: Date.now() }, ...s.earned].slice(0, 30),
+    setsClaimed: [...(s.setsClaimed ?? []), setClaimId(set, level)],
+    earned: [{ type: reward.pack, reason: why, at: Date.now() }, ...s.earned].slice(0, 30),
+  });
+  return true;
+};
+
+// ---------- Albums, tier masters and the kit wall ----------
+
+/** A goal's reward: coins plus packs. */
+export interface GoalReward {
+  coins: number;
+  packs: CountedPack[];
+}
+
+/**
+ * Art albums: own every player in one claimable art (Prizm, Jersey, Topps, Locker). Rewards at 25 / 50 / 75 / 100% of
+ * the pool; the coins scale with the art's craft cost (Topps ×1.25, Locker ×1.5, rounded to 500).
+ */
+export const ALBUM_ARTS: Variant[] = ['number', 'jersey', 'topps', 'locker'];
+export const ALBUM_STEPS: { pct: 25 | 50 | 75 | 100; coins: number; packs: CountedPack[] }[] = [
+  { pct: 25, coins: 5000, packs: ['premium'] },
+  { pct: 50, coins: 12000, packs: ['elite'] },
+  { pct: 75, coins: 25000, packs: ['holo'] },
+  { pct: 100, coins: 60000, packs: ['holo', 'holo'] },
+];
+const ALBUM_ART_MULT: Partial<Record<Variant, number>> = { topps: 1.25, locker: 1.5 };
+export const albumReward = (art: Variant, pct: number): GoalReward => {
+  const step = ALBUM_STEPS.find((x) => x.pct === pct)!;
+  return { coins: Math.round((step.coins * (ALBUM_ART_MULT[art] ?? 1)) / 500) * 500, packs: step.packs };
+};
+/** Players owned in `art` (any finish) out of the pool. */
+export const albumProgress = (art: Variant, poolKeys: string[], cards: CollectionState['cards']) => {
+  const have = poolKeys.filter((k) => !!cards[k]?.variants[art]).length;
+  return { have, total: poolKeys.length };
+};
+/** Steps reached at `have` of `total` (rounded up, so 25% of 341 is 86). */
+export const albumStepsReached = (have: number, total: number) => ALBUM_STEPS.filter((x) => total > 0 && have >= Math.ceil((total * x.pct) / 100));
+export const albumClaimId = (art: Variant, pct: number) => `album:${art}:${pct}`;
+
+/** Tier masters: own a card of every player of a tier (any art, any finish). Counts come from the live pool. */
+export const MASTER_REWARDS: Record<Tier, GoalReward> = {
+  common: { coins: 15000, packs: ['elite'] },
+  rare: { coins: 30000, packs: ['holo'] },
+  epic: { coins: 60000, packs: ['holo', 'holo'] },
+  legendary: { coins: 100000, packs: ['holo', 'holo', 'holo'] },
+};
+export const masterClaimId = (tier: Tier) => `master:${tier}`;
+export const masterProgress = (keys: string[], cards: CollectionState['cards']) => ({ have: keys.filter((k) => !!cards[k]).length, total: keys.length });
+
+/** Kit wall: own every club's modern alternates and era kit (the kit tables set the count). */
+export const KIT_WALL_REWARD: GoalReward = { coins: 100000, packs: ['holo', 'holo', 'holo'] };
+export const KIT_WALL_ID = 'kitwall';
+
+/** Claims a goal's one-time reward by stored id. False when it was claimed already or `ready` is false. */
+export const claimGoal = (id: string, label: string, reward: GoalReward, ready: boolean): boolean => {
+  const s = readCollection();
+  if (!ready || s.setsClaimed?.includes(id)) return false;
+  const packs = { ...s.packs };
+  reward.packs.forEach((p) => (packs[p] += 1));
+  commitCollection({
+    ...s,
+    ...logged(s, reward.coins, label),
+    packs,
+    setsClaimed: [...(s.setsClaimed ?? []), id],
+    earned: [...reward.packs.map((type) => ({ type, reason: label, at: Date.now() })), ...s.earned].slice(0, 30),
   });
   return true;
 };
@@ -370,14 +480,14 @@ export const claimSet = (set: CollectionSet, reward: { coins: number; pack: Coun
 // ---------- Trade-up ----------
 
 /**
- * Trades TRADE_UP_COUNT copies of one tier for one random card of the next tier: the copies go, then a player of
+ * Trades tradeUpCount(tier) copies of one tier for one random card of the next tier: the copies go, then a player of
  * the next tier is picked evenly and rolls his finish, art, kit and parallel at TRADE_UP_PACK odds, exactly like a
  * pack slot (an Autograph is signed through `freeze`; a duplicate is worth its shards). Null when a copy isn't owned
  * or isn't of `tier`, or the next tier is empty.
  */
 export const tradeUp = (tier: Tier, refs: CopyRef[], pool: TierPool, freeze?: AutographFreezer, kits?: KitSource, rng: () => number = Math.random): PackCard | null => {
   const up = nextTier(tier);
-  if (!up || refs.length !== TRADE_UP_COUNT || !pool[up].length) return null;
+  if (!up || refs.length !== tradeUpCount(tier) || !pool[up].length) return null;
   const inTier = new Set(pool[tier].map((p) => `${p.position}:${p.name}`));
   if (!refs.every((r) => inTier.has(r.key))) return null;
   let s: CollectionState | null = readCollection();

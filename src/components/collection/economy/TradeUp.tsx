@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TIERS, finishLabel, tierLabel, variantLabel, type AutographFreezer, type PackCard, type Tier, type TierPool } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
-import { TRADE_UP_COUNT, nextTier, tradeUp } from '@/utils/economy';
+import { nextTier, tradeUp, tradeUpCount } from '@/utils/economy';
 import CollectibleCard from '../CollectibleCard';
 import { KIT_SOURCE } from '../kits';
 import type { CardInfo } from '../useCardPool';
@@ -28,13 +28,13 @@ const LIST = 24;
  * Default hand-in: spare copies first (a variant × finish with another copy left), cheapest first, never taking a
  * combo's last copy while spares remain; then, only if needed, the cheapest of the rest.
  */
-const autoPick = (cands: OwnedCopy[]): string[] => {
+const autoPick = (cands: OwnedCopy[], count: number): string[] => {
   const order = [...cands].sort((a, b) => a.price - b.price);
   const left = new Map<string, number>();
   order.forEach((c) => left.set(`${c.info.key}|${c.variant}|${c.finish}`, c.of));
   const picked: string[] = [];
   for (const c of order) {
-    if (picked.length >= TRADE_UP_COUNT) break;
+    if (picked.length >= count) break;
     const k = `${c.info.key}|${c.variant}|${c.finish}`;
     if ((left.get(k) ?? 0) > 1) {
       picked.push(c.id);
@@ -42,14 +42,14 @@ const autoPick = (cands: OwnedCopy[]): string[] => {
     }
   }
   for (const c of order) {
-    if (picked.length >= TRADE_UP_COUNT) break;
+    if (picked.length >= count) break;
     if (!picked.includes(c.id)) picked.push(c.id);
   }
   return picked;
 };
 
 /**
- * Trade-up: TRADE_UP_COUNT (8) copies of one tier in, one random card of the next tier out (rolled like a Premium pack slot: finish,
+ * Trade-up: 8 copies (25 for Epic → Legendary) of one tier in, one random card of the next tier out (rolled like a Premium pack slot: finish,
  * art, kit and parallel). Spares are picked first; any pick that takes a card's last copy, or a player's only card,
  * is spelled out before the trade.
  */
@@ -60,17 +60,18 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState<PackCard | null>(null);
   const up = nextTier(tier)!;
+  const COUNT = tradeUpCount(tier);
   const cands = useMemo(
     () => copies.filter((c) => c.info.tier === tier).sort((a, b) => Number(a.of <= 1) - Number(b.of <= 1) || a.price - b.price),
     [copies, tier],
   );
   // The picks follow the binder: a pick that is gone (sold, traded) drops out; untouched, the auto pick applies
-  const auto = useMemo(() => autoPick(cands), [cands]);
+  const auto = useMemo(() => autoPick(cands, COUNT), [cands, COUNT]);
   const ids = new Set(cands.map((c) => c.id));
   const picked = (sel ?? auto).filter((id) => ids.has(id));
   const chosen = cands.filter((c) => picked.includes(c.id));
   const { lastCombos, leaving } = consumes(chosen);
-  const ready = chosen.length === TRADE_UP_COUNT && tierPool[up].length > 0;
+  const ready = chosen.length === COUNT && tierPool[up].length > 0;
   useEffect(() => {
     setSel(null);
     setConfirm(false);
@@ -79,9 +80,9 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
   useEffect(() => setConfirm(false), [picked.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: string) => {
-    const now = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < TRADE_UP_COUNT ? [...picked, id] : null;
+    const now = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < COUNT ? [...picked, id] : null;
     if (!now) {
-      toast(`Pick ${TRADE_UP_COUNT}: tap a selected card to swap it out first.`);
+      toast(`Pick ${COUNT}: tap a selected card to swap it out first.`);
       return;
     }
     setSel(now);
@@ -128,8 +129,8 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="ec-slots" aria-label={`${chosen.length} of ${TRADE_UP_COUNT} picked`}>
-          {Array.from({ length: TRADE_UP_COUNT }, (_, i) => (
+        <div className={cn('ec-slots', COUNT > 10 && 'ec-slots--many')} aria-label={`${chosen.length} of ${COUNT} picked`}>
+          {Array.from({ length: COUNT }, (_, i) => (
             <span key={i} className={cn('ec-slot', chosen[i] && 'is-full')} aria-hidden="true">
               {chosen[i] ? chosen[i].info.player.position : i + 1}
             </span>
@@ -140,7 +141,7 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
           </span>
         </div>
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          Hand in {TRADE_UP_COUNT} {tierLabel(tier)} cards (about {fmtCoins(handIn)} coins of cards) for one random {tierLabel(up)} player
+          Hand in {COUNT} {tierLabel(tier)} cards (about {fmtCoins(handIn)} coins of cards) for one random {tierLabel(up)} player
           {meanValue ? `, worth about ${fmtCoins(meanValue[up])} at Base on average` : ''}. Its finish, art, kit and parallel roll like a Premium pack card.
         </p>
       </div>
@@ -167,7 +168,7 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={cn('ec-btn', confirm ? 'ec-btn--danger' : 'ec-btn--gold')} onClick={trade} disabled={!ready}>
-          {confirm ? 'Yes, trade them in' : `Trade up ${chosen.length}/${TRADE_UP_COUNT}`}
+          {confirm ? 'Yes, trade them in' : `Trade up ${chosen.length}/${COUNT}`}
         </button>
         {confirm && (
           <button type="button" className="ec-btn ec-btn--ghost" onClick={() => setConfirm(false)}>
@@ -179,7 +180,7 @@ const TradeUp = ({ copies, tierPool, byKey, total, freeze, meanValue, onOpenCard
             Reset picks
           </button>
         )}
-        {cands.length < TRADE_UP_COUNT && <p className="text-xs text-muted-foreground">You need {TRADE_UP_COUNT - cands.length} more {tierLabel(tier)} cards.</p>}
+        {cands.length < COUNT && <p className="text-xs text-muted-foreground">You need {COUNT - cands.length} more {tierLabel(tier)} cards.</p>}
       </div>
 
       {result && resultInfo && (
