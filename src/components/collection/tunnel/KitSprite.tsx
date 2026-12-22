@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { GamePlayer } from '@/config/ovr';
 import { bodyFor } from '@/config/bodyTypes';
 import { SPRITE_BASELINE, nflSpriteFor, useGameSprites, type SpriteAction } from '@/utils/gameSprites';
+import { findNFLTeam } from '@/utils/nflTeams';
 import type { Uniform } from '../art/sprite/uniforms';
 
 /**
@@ -25,6 +26,8 @@ interface Job {
   cols: number;
   cx: number;
   foot: number;
+  number?: number;
+  numberClub?: string;
 }
 
 const cache = new Map<string, Promise<string | null>>();
@@ -34,7 +37,7 @@ const run = (job: Job): Promise<string | null> => {
     p = (async () => {
       const painted = job.uniform ? await import('@/utils/toppsPortrait').then((m) => m.paintUniform(job.src, job.uniform!)) : job.src;
       const m = await import('@/utils/gameKitPaint');
-      return m.processSprite(painted, { paint: job.paint, rows: job.rows, cols: job.cols, cx: job.cx, foot: job.foot });
+      return m.processSprite(painted, { paint: job.paint, rows: job.rows, cols: job.cols, cx: job.cx, foot: job.foot, number: job.number, numberClub: job.numberClub });
     })().catch(() => null);
     cache.set(job.key, p);
     if (cache.size > 60) cache.delete(cache.keys().next().value!);
@@ -43,7 +46,7 @@ const run = (job: Job): Promise<string | null> => {
 };
 
 /** The figure for `action` in `uniform`: 'none' when it can't be drawn here, 'loading', or the image and its anchors. */
-export const useKitFigure = (player: GamePlayer, uniform: Uniform | null, action: SpriteAction) => {
+export const useKitFigure = (player: GamePlayer, uniform: Uniform | null, action: SpriteAction, number?: number) => {
   const sprites = useGameSprites();
   const job = useMemo<Job | null>(() => {
     const nfl = sprites?.nfl;
@@ -58,7 +61,7 @@ export const useKitFigure = (player: GamePlayer, uniform: Uniform | null, action
     const body = bodyFor(key, looks?.[player.name]);
     const paintKit = !home && pick.kit === 'neutral';
     return {
-      key: `${pick.src}|${home ? pick.paint ?? '' : uniform.id + JSON.stringify(uniform.jersey + uniform.pants + uniform.trim)}|${body.rows},${body.cols}`,
+      key: `${pick.src}|${home ? pick.paint ?? '' : uniform.id + JSON.stringify(uniform.jersey + uniform.pants + uniform.trim)}|${body.rows},${body.cols}|${number ?? ''}`,
       src: pick.src,
       uniform: paintKit ? uniform : undefined,
       paint: home ? pick.paint : undefined,
@@ -66,8 +69,10 @@ export const useKitFigure = (player: GamePlayer, uniform: Uniform | null, action
       cols: body.cols,
       cx: pick.cx,
       foot: pick.foot,
+      number,
+      numberClub: number !== undefined ? findNFLTeam(player.team)?.name ?? '' : undefined,
     };
-  }, [sprites, player.position, player.name, player.team, player.spriteSkin, player.isRealLegend, uniform, action]);
+  }, [sprites, player.position, player.name, player.team, player.spriteSkin, player.isRealLegend, uniform, action, number]);
   const [out, setOut] = useState<{ key: string; url: string | null } | null>(null);
   useEffect(() => {
     if (!job) return;

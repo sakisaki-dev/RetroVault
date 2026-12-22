@@ -169,8 +169,8 @@ const Walkout = ({ card, info, total, beats, step, reduced, badge, onAdvance, on
   const rootRef = useRef<HTMLDivElement>(null);
   // The runner (tunnel only): his sprite in the pulled kit (an autograph has no kit roll: home)
   const runKit = tunnel ? uniform ?? homeUniform(info.player.team) : null;
-  const figRun = useKitFigure(info.player, runKit, 'run');
-  const figCel = useKitFigure(info.player, runKit, 'celebrate');
+  const figRun = useKitFigure(info.player, runKit, 'run', info.number ?? undefined);
+  const figCel = useKitFigure(info.player, runKit, 'celebrate', info.number ?? undefined);
   const runner = tunnel && !reduced && figRun.status === 'ready';
   // The flip (and a holo's 360) without iOS flicker: the far face is hidden outright once the card is edge-on, and
   // blend-mode / moving finish layers are off while it turns (data-turning), as in the card detail (useFlipFaces.ts)
