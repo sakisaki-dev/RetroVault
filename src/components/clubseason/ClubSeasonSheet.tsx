@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import PlayerDetailCard from '@/components/PlayerDetailCard';
 import { COMP_FINDER_EVENT, HEAD_TO_HEAD_EVENT } from '@/components/stats/comps/compFinderLink';
 import { clubPlate } from '@/components/arcade/clubInk';
+import { JumpBar } from '@/components/nav/JumpBar';
 import { Reveal, useAutoReveal } from '@/components/motion/Reveal';
 import { useSlideDir } from '@/hooks/useSlideDir';
 import { useLeague } from '@/context/LeagueContext';
@@ -56,6 +57,8 @@ const AFTER_CLOSE_MS = 60;
  * fixture list; stat leaders, black ink and the cap) and the roster as a yearbook. Every season 1999 on.
  * Anything that leaves the sheet (a player card, a game, the club's all-time page) closes it first.
  */
+const sheetOf = (el: HTMLElement) => el.closest<HTMLElement>('.cs-sheet');
+
 const ClubSeasonSheet = ({ club, season, tab: tabProp = 'season', section, nonce, open, onClose }: Props) => {
   const team = findNFLTeam(club);
   const abbr = team?.abbreviation;
@@ -251,6 +254,12 @@ const ClubSeasonSheet = ({ club, season, tab: tabProp = 'season', section, nonce
               {data === undefined ? (
                 <PixelLoader what={`the Y${year} ${team.name}`} minHeight={FULL} />
               ) : (
+                <>
+                <JumpBar variant="club" label="Jump to a part of the season" under=".cs-bar-top" scroller={sheetOf} items={[
+                  ...(tickets.length ? [{ id: 'cs-results', label: 'Results' }] : []),
+                  { id: 'cs-leaders', label: 'Leaders' },
+                  ...(rows.length ? [{ id: 'cs-roster', label: 'Roster' }] : []),
+                ]} />
                 <div className="pg cs-fadein" ref={autoReveal} key={`${abbr}-${year}`}>
                   <Reveal className="pg-front pg-front--solo">
                     <ClubSeasonFacing abbr={abbr} year={year} cell={data.cell} table={data.schedule?.table ?? null} tickets={tickets} result={result} />
@@ -258,20 +267,21 @@ const ClubSeasonSheet = ({ club, season, tab: tabProp = 'season', section, nonce
                   <ClubSeasonLineup rows={rows} club={club} clubName={team.name} year={year} onPick={pick} />
                   <div className="pg-mag">
                     <div className="pg-col">
-                      <Section title="The results" note={tickets.length ? `${tickets.filter((t) => !t.bye).length} games` : undefined}>
+                      <Section id="cs-results" title="The results" note={tickets.length ? `${tickets.filter((t) => !t.bye).length} games` : undefined}>
                         {tickets.length ? <Fixtures tickets={tickets} /> : <p className="pg-note">No weekly scores on file for Y{year}.</p>}
                       </Section>
                     </div>
                     <div className="pg-col">
-                      <Section title="Leaders">
+                      <Section id="cs-leaders" title="Leaders">
                         <Leaders rows={rows} club={club} year={year} onPick={pick} />
                       </Section>
                     </div>
                   </div>
-                  <Section title="The roster · yearbook" note={rows.length ? `${rows.length} players` : undefined} className="pg-roster">
+                  <Section id="cs-roster" title="The roster · yearbook" note={rows.length ? `${rows.length} players` : undefined} className="pg-roster">
                     {rows.length ? <Yearbook rows={rows} club={club} year={year} onPick={pick} /> : <p className="pg-note">No roster on file for Y{year}.</p>}
                   </Section>
                 </div>
+                </>
               )}
                 </>
               )}
