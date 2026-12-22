@@ -110,7 +110,7 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
   const base = Math.max(0, low - Math.max(8, (top - low) * 0.45));
   const at = (t: number) => (top > base ? (t - base) / (top - base) : 1);
   const lead = findNFLTeam(rows[0].entry.team);
-  const art = useFieldArt(rows[0].entry.team, 'day', true);
+  const art = useFieldArt(rows[0].entry.team, 'day');
   const [seen, setSeen] = useState(false);
   const watch = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
@@ -119,7 +119,7 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
     io.observe(el);
   }, []);
   return (
-    <div ref={watch} className={cn('sz-track', seen && 'is-in')} style={{ ['--club' as string]: lead ? `hsl(${lead.primaryColor})` : undefined, ['--sz-turf' as string]: art.turf ? `url(${art.turf})` : undefined }} role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
+    <div ref={watch} className={cn('sz-track', seen && 'is-in', art.turf && 'has-turf')} style={{ ['--club' as string]: lead ? `hsl(${lead.primaryColor})` : undefined, ['--sz-turf' as string]: art.turf ? `url(${art.turf})` : undefined }} role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
       <span className="sz-track__finish" aria-hidden />
       {rows.map((r, i) => (
         <div key={r.entry.key} className={cn('sz-lane', i === 0 && 'is-lead')} style={{ ['--x' as string]: at(r.total), ['--r' as string]: i, ['--club' as string]: color(r.entry.team) }}>
