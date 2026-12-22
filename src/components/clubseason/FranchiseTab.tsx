@@ -22,7 +22,7 @@ import { useGameSprites } from '@/utils/gameSprites';
 import { useJerseyNumbers, type RetiredNumber } from '@/utils/jerseys';
 import { latestSeasonYear, matchPlayerByName, useLeagueContent } from '@/utils/leagueContent';
 import { normalizeName, usePlayerExtras, type PlayerStints } from '@/utils/playerExtras';
-import { findNFLTeam } from '@/utils/nflTeams';
+import { careerShareHere, DREAM_FLOOR } from '@/components/teams/franchise/dreamTeam';
 import { useRafters } from '@/utils/rafters';
 import { reducedMotion } from '@/utils/motion';
 import { usePhone } from '@/hooks/usePhone';
@@ -37,19 +37,6 @@ const stopYears = (l: FranchiseStop, last: number) => {
   if (l.approx) return null;
   if (last && l.from > last) return `Joins for ${seasonLabel(l.from)}`;
   return l.from === l.to ? `${seasonLabel(l.from)}` : `${seasonLabel(l.from)}–${l.to}`;
-};
-
-/** Share of his career's seasons spent with this club (from his stints); unknown stints count as all here. */
-const shareHere = (st: PlayerStints | undefined, club: string) => {
-  if (!st?.stints.length) return 1;
-  let here = 0;
-  let all = 0;
-  st.stints.forEach((s) => {
-    const n = Math.max(1, s.to - s.from + 1);
-    all += n;
-    if ((findNFLTeam(s.team)?.name ?? s.team) === club) here += n;
-  });
-  return all ? here / all : 0;
 };
 
 /** The all-time team's spots on the field: offence at the bottom, defence at the top (x, y = feet, in % of the field) */
@@ -153,9 +140,13 @@ const FranchiseTab = ({ club, onPlayer, section }: { club: string; onPlayer: (p:
     root.current?.querySelector<HTMLElement>(`#${id}`)?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
   };
 
+  // Career Legacy (titles, awards and longevity included; a stat an old player lacks is skipped, never counted as zero), times the share of the career that counts for this club
   const scoreOf = useCallback(
-    (p: Player) => (p.careerLegacy || 0) * shareHere(extras.stints[normalizeName(p.name)], name),
-    [extras.stints, name],
+    (p: Player) => {
+      const k = normalizeName(p.name);
+      return (p.careerLegacy || 0) * careerShareHere(extras.stints[k], extras.signatureTeams[k], name, p.team);
+    },
+    [extras.stints, extras.signatureTeams, name],
   );
   const players = useMemo(() => {
     if (!summary) return [];
@@ -173,11 +164,11 @@ const FranchiseTab = ({ club, onPlayer, section }: { club: string; onPlayer: (p:
     return STATS.map((x) => ({ key: x.key, label: x.label, unit: x.unit, top: mine?.get(x.key) ?? [] })).filter((c) => c.top.length > 0);
   }, [board, name]);
 
-  // the all-time team: at each spot, the best player by Career Legacy weighted by the share of his career spent here
+  // the all-time team: at each spot, the best player by Career Legacy credited to this club; a slot with nobody good enough stays empty
   const lineup = useMemo(() => {
     const used = new Set<Player>();
     return SLOTS.map((slot) => {
-      const p = players.find((x) => x.player.position === slot.pos && !used.has(x.player))?.player;
+      const p = players.find((x) => x.player.position === slot.pos && !used.has(x.player) && x.score >= DREAM_FLOOR)?.player;
       if (p) used.add(p);
       return p ? { ...slot, player: p } : null;
     }).filter(Boolean) as ((typeof SLOTS)[number] & { player: Player })[];
