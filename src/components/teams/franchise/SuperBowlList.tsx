@@ -5,7 +5,7 @@ import { ArcadeToggle, SectionHeader, clubVars } from '@/components/arcade';
 import { Reveal, stag } from '@/components/motion/Reveal';
 import { seasonLabel } from './allTime';
 import type { SuperBowlEntry } from '@/utils/leagueContent';
-import { openTeamPage } from '@/utils/teamSearch';
+import { openClubSeason } from '@/utils/clubSeason';
 import './superBowlList.css';
 
 const FIRST = 9;
@@ -54,7 +54,7 @@ const SuperBowlList = ({ superBowls }: { superBowls: SuperBowlEntry[] }) => {
           );
           return (
             <li key={sb.year} className="mo-rise" style={{ ...stag(i % 9, 40), ...clubVars(sb.winner) }}>
-              <button type="button" className={cn('sbl__row')} onClick={() => openTeamPage(sb.winner!)} aria-label={`Super Bowl ${sb.roman}, ${seasonLabel(sb.year)}: ${sb.winner} ${sb.score ?? ''} over ${sb.loser ?? ''}. Open ${sb.winner}`}>
+              <button type="button" className={cn('sbl__row')} onClick={() => openClubSeason(sb.winner!, sb.year)} aria-label={`Super Bowl ${sb.roman}, ${seasonLabel(sb.year)}: ${sb.winner} ${sb.score ?? ''} over ${sb.loser ?? ''}. Open ${sb.winner}`}>
                 {inner}
               </button>
             </li>

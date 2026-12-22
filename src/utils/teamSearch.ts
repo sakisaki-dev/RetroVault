@@ -1,4 +1,5 @@
 import { NFL_TEAMS, type NFLTeam } from '@/utils/nflTeams';
+import { openClub, type OpenClubOpts } from '@/utils/openClub';
 
 /**
  * Clubs in the header's quick search (owner, 2026-11-17: "allow me to search teams in the quick search"): a club
@@ -24,15 +25,9 @@ export const searchTeams = (query: string, limit = 4): NFLTeam[] => {
     .map((x) => x.t);
 };
 
-/** Fired with the club's name so an open Teams page shows its sheet even when the hash didn't change */
-export const OPEN_TEAM_EVENT = 'retrovault:open-team';
-
-/** Opens a club's team sheet (Stats › Teams), from anywhere: the hash route plus an event for a page already there. */
-export const openTeamPage = (name: string) => {
-  const hash = `#stats/teams?p=${encodeURIComponent(name)}`;
-  if (window.location.hash !== hash) window.location.hash = hash;
-  window.dispatchEvent(new CustomEvent(OPEN_TEAM_EVENT, { detail: name }));
-};
+/** Opens a club's page (the club season sheet: components/clubseason). Defaults to its latest season; pass { tab: 'franchise' } for the history. */
+export const openTeamPage: (name: string, opts?: OpenClubOpts) => void = openClub;
+export { openClub };
 
 /** How well the clubs found match what was typed, on the scale the player scores use (exact 900, name start 700, abbreviation or city start 600, other 400). */
 export const clubsScore = (query: string, clubs: NFLTeam[]): number => {

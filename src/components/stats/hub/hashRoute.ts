@@ -81,6 +81,9 @@ export const parseHash = (hash: string): Route | null => {
   const p = params.get('p') || undefined;
   const head = segs[0].toLowerCase();
 
+  // #season/club?c=<Club>&tab=… is the club page overlay (ClubSeasonHost), never a page of its own: the page under it stays
+  if (segs[1] === 'club' && params.get('c')) return null;
+
   if (head === 'teams') return { tab: 'career', sub: 'teams' };
   if (LEGACY_SECTIONS[head]) return { tab: 'career', ...LEGACY_SECTIONS[head] };
 

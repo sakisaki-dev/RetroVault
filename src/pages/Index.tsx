@@ -17,6 +17,7 @@ import { PLAY_CEREMONY_EVENT } from '@/utils/hallOfFameWatch';
 import TributeHost from '@/components/tribute/TributeHost';
 import RivalryHost from '@/components/rivalry/RivalryHost';
 import { onRaftersRequest } from '@/utils/raftersLink';
+import ClubSeasonHost from '@/components/clubseason/ClubSeasonHost';
 import SpriteNameToast from '@/components/hovername/SpriteNameToast';
 import ScreensaverHost from '@/components/screensaver/ScreensaverHost';
 import { LeagueProvider } from '@/context/LeagueContext';
@@ -217,6 +218,7 @@ const IndexContent = () => {
         <AddToHomeScreen />
         <LazyHost load={loadCeremony} wake={CEREMONY_WAKE} />
         <TributeHost />
+        <ClubSeasonHost />
         <RivalryHost onTimeline={() => navigate({ tab: 'timeline' })} />
         <LazyHost load={loadQuickSearch} settle={2500} wake={QUICK_SEARCH_WAKE} wakeKey={quickSearchKey} pending={<SearchPending />} />
         <LazyHost load={loadPeekLayer} wake={PEEK_WAKE} />
