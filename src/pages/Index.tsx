@@ -11,6 +11,7 @@ import { useBootClubColours } from '@/utils/bootClub';
 import SwipeNav from '@/components/SwipeNav';
 import AddToHomeScreen from '@/components/homescreen/AddToHomeScreen';
 import TabFallback from '@/components/TabFallback';
+import TabBoundary from '@/components/TabBoundary';
 import SearchPending from '@/components/search/SearchPending';
 import LazyHost, { whenSettled } from '@/components/LazyHost';
 import PullToSearch from '@/components/PullToSearch';
@@ -224,9 +225,9 @@ const IndexContent = () => {
           <main id="main" tabIndex={-1} className="rv-ix min-h-[100svh] flex-1 focus:outline-none">
             {/* Tab changes are transitions (hashRoute), so the old tab stays until the new one is ready; it then
                 cross-fades in (.rv-view-in). The fallback only shows on a cold first load, after ~150 ms. */}
-            <Suspense fallback={<TabFallback />}>
+            <TabBoundary key={activeTab}><Suspense fallback={<TabFallback />}>
               {view}
-            </Suspense>
+            </Suspense></TabBoundary>
           </main>
         </HubTargetContext.Provider>
         </HubRouteContext.Provider>

@@ -6,9 +6,30 @@ import "./index.css";
 import { installPressFeedback } from "./utils/motion";
 import { installHero } from "./utils/hero";
 import { installScrollPause } from "./utils/scrollPause";
+import { installIdleLoops } from "./utils/idleLoops";
 import { prewarmData } from "./utils/dataStore";
 import { installFreshBuild } from "./utils/freshBuild";
 import { installAppIcon } from "./utils/appIcon";
+
+// A new deploy replaces the hashed code and style files: a page left open since the last build then asks for files that
+// are gone ("Unable to preload CSS for /assets/clubSeason-….css"). Reload onto the new build once instead of failing;
+// a second failure within a minute falls through to the tab's reload card. Local data lives in storage and is untouched.
+window.addEventListener("vite:preloadError", (e) => {
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem("rv-preload-reload")) || 0;
+  } catch {
+    /* storage blocked: reload anyway, the page-load guard below still holds */
+  }
+  if (Date.now() - last < 60_000) return;
+  try {
+    sessionStorage.setItem("rv-preload-reload", String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+  e.preventDefault();
+  window.location.reload();
+});
 
 // The first screen of any tab needs the league sheet, the extras and the sprite looks: they start downloading now, not when
 // the first tab chunk has loaded and rendered (dataStore.ts shares the request with the first reader)
@@ -34,6 +55,7 @@ installPressFeedback();
 // Hero transitions: the tapped player's name and sprite fly into the card (utils/hero.ts)
 installHero();
 installScrollPause();
+installIdleLoops();
 
 // The pre-JS vault loader in index.html leaves once React has committed its first screen (a frame later, so it has painted)
 const BootDone = () => {
