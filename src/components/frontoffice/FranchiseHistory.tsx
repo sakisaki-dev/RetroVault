@@ -27,6 +27,7 @@ const FranchiseHistory = ({ stints, onPlayerSelect, numberFor }: FranchiseHistor
   return (
     <FoFold
       id="fo-history"
+      flat
       title="Franchise history"
       note={real ? `${stints.length} stints` : `${stints.length} stints · Super Bowl years`}
     >

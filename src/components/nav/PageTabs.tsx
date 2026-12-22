@@ -21,6 +21,8 @@ export interface PageTab<T extends string> {
   title?: string;
   /** Renders a link (the Stats hub's hash routes); otherwise a button */
   href?: string;
+  /** A small figure under the label (the Front Office's counts) */
+  sub?: string;
 }
 
 interface TabsProps<T extends string> {
@@ -111,6 +113,7 @@ export const PageTabs = <T extends string>({ tabs, value, onChange, label, onPre
               {t.Icon && <t.Icon className={cn('h-4 w-4 shrink-0 max-sm:hidden', active ? 'text-primary-foreground' : 'text-gold/80 group-hover:text-gold')} aria-hidden="true" />}
               <span className="sm:hidden">{t.short ?? t.label}</span>
               <span className="hidden sm:inline">{t.label}</span>
+              {t.sub && <span className="pt__sub">{t.sub}</span>}
             </>
           );
           return (
