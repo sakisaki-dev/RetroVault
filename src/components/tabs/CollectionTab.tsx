@@ -30,7 +30,7 @@ import { activeCosmetic, activeSleeve, setUnlockAllDemo, setWalkoutsDemo, slabKe
 import { setRevealDemo, setSlashDemo } from '@/components/collection/packRewards';
 import TrophyCase from '@/components/collection/economy/TrophyCase';
 import LaunchLineup from '@/components/collection/economy/LaunchLineup';
-import { completedClubs, jerseyOf, useSets, useTopCards } from '@/components/collection/economy/useRewards';
+import { jerseyOf, useTopCards } from '@/components/collection/economy/useRewards';
 import { autographOddsLine } from '@/components/collection/autograph/AutographDetails';
 import { PARALLELS } from '@/config/autographs';
 import { useAutographFreezer } from '@/components/collection/autograph/freeze';
@@ -535,12 +535,10 @@ const CollectionTab = () => {
   const accent = editionAccent(content?.edition);
   // Binder skin unlocked by a portfolio milestone (utils/economy.ts), when switched on
   const binderSkin = activeCosmetic(state, 'binder');
-  // Rewards: the top three cards (Locker room jerseys, Trophy case), club pennants, the graded slab
+  // Rewards: the top three cards (Locker room jerseys, Trophy case), the graded slab (club pennants removed: owner, "remove the pennants")
   const topFive = useTopCards(byKey, state, 5);
   const topCards = useMemo(() => topFive.slice(0, 3), [topFive]);
   const jerseys = useMemo(() => topCards.map(jerseyOf), [topCards]);
-  const rewardSets = useSets(cards, content);
-  const pennants = useMemo(() => completedClubs(rewardSets, state.cards), [rewardSets, state.cards]);
   const slab = slabKey(state);
 
   // the league file is still on its way: the football holds the page's height instead of a 0 / 0 binder that fills in later
@@ -709,7 +707,6 @@ const CollectionTab = () => {
         sleeve={activeSleeve(state)}
         jerseys={jerseys}
         slab={slab}
-        pennants={pennants}
         onOpen={(c, from) => openCard(c, browseList, from)}
         onSwipe={() => setBrowsing(true)}
         swipeCount={browseList.length}

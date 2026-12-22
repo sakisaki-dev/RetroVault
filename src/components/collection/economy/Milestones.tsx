@@ -3,7 +3,6 @@ import { ChevronDown, Lock, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CollectionState } from '@/utils/collection';
 import { fmtCoins } from '@/utils/cardMarket';
-import { NFL_TEAMS } from '@/utils/nflTeams';
 import { Select } from '@/components/controls';
 import { MILESTONES, activeCosmetic, launchOn, pyroOn, setCosmetic, setLaunch, setPyro, setSlab, slabKey, unlockAllOn, type CosmeticKind } from '@/utils/economy';
 import type { CollectionSet } from '@/utils/economy';
@@ -13,7 +12,6 @@ import { displayWithKit } from '../kits';
 import type { CardInfo } from '../useCardPool';
 import PixelCup from '@/components/frontoffice/PixelCup';
 import CoverScene from './CoverScene';
-import Pennant from './Pennant';
 import SlabFrame from './SlabFrame';
 import { PixelRows, PyroCannon } from './pixel';
 import { jerseyOf, type TopCard } from './useRewards';
@@ -215,9 +213,9 @@ const Preview = ({ m, props }: { m: Tile; props: { state: CollectionState; top: 
 
 /**
  * Milestones: the portfolio's market value crossing each line unlocks a reward for good (it stays unlocked if the value
- * later drops). A value track, every reward as a live preview with its state and switch, and the club pennant wall.
+ * later drops). A value track, every reward as a live preview with its state and switch (the club pennant wall is gone: owner, "remove the pennants").
  */
-const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
+const Milestones = ({ state, value, byKey, top }: MilestonesProps) => {
   const unlocked = new Set(unlockAllOn() ? MILESTONES.map((m) => m.id) : (state.unlocks ?? []));
   // categories fold shut on a tap of their header; remembered on this device
   // pack settings (walkouts, reveal) fold away behind the gear, as on the NFL site
@@ -274,13 +272,6 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
     [state.cards, byKey],
   );
 
-  const clubSets = useMemo(() => new Map(sets.filter((s) => s.kind === 'club').map((s) => [s.team as string, s])), [sets]);
-  const wall = NFL_TEAMS.map((t) => {
-    const set = clubSets.get(t.name);
-    const have = set ? set.members.filter((k) => !!state.cards[k]).length : 0;
-    return { team: t, have, total: set?.members.length ?? 0, done: !!set && set.members.length > 0 && have === set.members.length };
-  });
-  const doneClubs = wall.filter((w) => w.done).length;
 
   const action = (m: Tile, open: boolean) => {
     if (!open) return null;
@@ -422,27 +413,6 @@ const Milestones = ({ state, value, byKey, top, sets }: MilestonesProps) => {
         ))}
       </div>
 
-      <section aria-labelledby="rw-pen-title" className="rw-wall">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="ec-kicker">Club pennants</p>
-            <h3 id="rw-pen-title" className="font-display text-2xl font-extrabold uppercase">
-              Pennant wall
-            </h3>
-          </div>
-          <span className="font-mono text-sm tabular-nums text-muted-foreground">
-            <b className="text-foreground">{doneClubs}</b> / {NFL_TEAMS.length}
-          </span>
-        </div>
-        <ul className="rw-wall__grid">
-          {wall.map((w) => (
-            <li key={w.team.id} className={cn('rw-wall__item', w.done && 'is-done')}>
-              <Pennant club={w.team.name} locked={!w.done} />
-              <span className="rw-wall__n">{w.total ? `${w.have}/${w.total}` : '–'}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 };
