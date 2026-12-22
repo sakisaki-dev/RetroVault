@@ -1000,6 +1000,18 @@ source names that file).
   regular player's coins), bounties 0.75 and milestones 250K to 30M (the top two out of reach in a year); now 8, 0.15,
   0.4 and 50K to 12M. Packs were already a sink (37–40% back). The Exchange section (Shop, Sets, Trade-up, Bounties, Milestones tabs, recent coins) sits under the Market;
   the coin balance shows in the Collection header beside the shards.
+  **Economy retune 2026-12** (owner: "A with all the add-ons"; Retro Bowl numbers; pool 598 players: 256 C, 177 R, 152 E, 13 L):
+  tier odds C/R/E/L Standard 68/22.7/9/0.3, Premium 60/26.5/12.5/1, Elite (and Perfect/Holo regular slots) 44/32/22.5/1.5; Elite
+  guarantee Epic/Legendary 96/4, Perfect chase 92/8, Holo slot 50/30/18.5/1.5; claim costs 150/400/1200/5000; trade-up 8 copies, Epic
+  to Legendary 25 (`TRADE_UP_COUNTS`); shop 3400/7800/17800/27000. `rollPack(..., owned)` re-picks only the player, once, in the same
+  tier, when a roll is an exact duplicate of the binder or of an earlier card in the pack (kit and parallel re-rolled; finish, art
+  kept; Autographs never). Sets: pack by members' total base value (<5k Standard, <25k Premium, <100k Elite, else Holo); champion
+  seasons with identical rosters merge (earliest id kept, `alsoIds` count as claimed); levels 2 and 3 (every member Silver+, Gold+)
+  pay 2x and 5x the coins plus the same pack, claim ids `L2:<id>` / `L3:<id>`. Albums/masters/Kit wall (Exchange > Albums,
+  `economy/Albums.tsx`, `goals.ts`): art albums at 25/50/75/100% (Premium+5k, Elite+12k, Holo+25k, 2 Holo+60k, Topps x1.25, Locker
+  x1.5), tier masters (Common Elite+15k, Rare Holo+30k, Epic 2 Holo+60k, Legendary 3 Holo+100k), Kit wall (3 Holo+100k); all claims
+  live in `setsClaimed` (`album:<art>:<pct>`, `master:<tier>`, `kitwall`), progress from the binder. Simulated (regular profile):
+  90% of players wk19, whole pool wk74, Legendary tier wk68 (90% of it wk50), dupes 30/53/68% at wk26/52/104.
 - **Private game sprites** (owner's choice, 2026-11-13: show Retro Bowl's real sprites for immersion, but only on this
   Mac; the art is New Star Games', the NFL edition's carries NFL/NFLPA marks; later: "feel free to take creative liberty
   and use them where u see fit in the games and across the website", then sprites v2: bigger, centred, one style). They
