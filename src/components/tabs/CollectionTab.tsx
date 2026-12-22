@@ -129,7 +129,7 @@ const RulesPopover = () => (
         <Info className="h-4 w-4" aria-hidden="true" />
       </button>
     </PopoverTrigger>
-    <PopoverContent align="start" className="max-h-[calc(var(--dvh)*0.7)] w-[min(92vw,460px)] overflow-y-auto border-line bg-night p-3 text-xs">
+    <PopoverContent align="start" collisionPadding={12} className="max-h-[calc(var(--dvh)*0.7)] w-[min(calc(100vw-24px),460px)] overflow-y-auto border-line bg-night p-3 text-xs">
       <table className="w-full table-fixed font-mono tabular-nums">
         <caption className="mb-1 text-left font-sans text-[11px] font-semibold">Chance per card</caption>
         <thead>
