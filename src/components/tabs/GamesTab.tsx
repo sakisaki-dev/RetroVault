@@ -27,6 +27,7 @@ const Imposter = lazyRetry(() => import('../games/Imposter'));
 const SixDegrees = lazyRetry(() => import('../games/SixDegrees'));
 const OverUnder = lazyRetry(() => import('../games/OverUnder'));
 const BuildALegend = lazyRetry(() => import('../games/BuildALegend'));
+const WarRoom = lazyRetry(() => import('../games/warroom/WarRoom'));
 const FourDowns = lazyRetry(() => import('../games/fourDowns/FourDowns'));
 const GridironLinks = lazyRetry(() => import('../games/golf/GridironLinks'));
 const GOLF_BEST_KEY = 'golf:best'; // mirrors games/golf/GridironLinks
@@ -36,7 +37,7 @@ import PassPlayHost from '../games/passPlay/PassPlayHost';
 import { MP_FORMATS } from '../games/passPlay/formats';
 import type { MpTurn } from '../games/passPlay/types';
 
-type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build' | 'downs' | 'golf';
+type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build' | 'warroom' | 'downs' | 'golf';
 
 /** A personal best for the cabinet's score plate: a short label and the value. */
 interface Best {
@@ -161,6 +162,15 @@ const GAMES: GameDef[] = [
     color: '#e0a3ff',
     record: best('build:best', 'Best match', (n) => `${Math.round(n)}%`),
     render: (players, ovrMap) => <BuildALegend players={players} ovrMap={ovrMap} />,
+  },
+  {
+    id: 'warroom',
+    title: 'War Room',
+    pitch: 'Draft night. Twelve sealed prospect cards: read the scouting folders, then trade or keep.',
+    rule: 'Twelve sealed prospect cards each hide a league player. Pick your guy, then take three calls, comparing scouting folders: trade (both stay sealed) or keep (the other opens: the one you missed). Then your pick is announced.',
+    color: '#ffb347',
+    record: best('warroom:best', 'Best pick', String),
+    render: (players, ovrMap, mp) => <WarRoom players={players} ovrMap={ovrMap} mp={mp} />,
   },
   {
     id: 'downs',

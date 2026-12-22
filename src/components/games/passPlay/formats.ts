@@ -14,6 +14,7 @@ export const MP_FORMATS: Record<string, MpFormat> = {
   rank: { rounds: [3, 1, 5], turn: 'Same five players each round. Best board wins.', unit: 'pts' },
   kc: { rounds: [3, 1, 5], turn: 'Same six players each round. Most right keeps wins.', unit: 'keeps' },
   grid: { rounds: [1, 2], turn: 'Same grid for everyone. Most squares wins.', unit: 'squares' },
+  warroom: { rounds: [1, 3], turn: 'Same twelve cards for everyone. Cards stay sealed until the podium. Best pick wins.', unit: 'OVR', blind: true },
   downs: { rounds: [1, 2, 3], turn: 'Same sixteen players for everyone. 10 a group, 1 a down left.', unit: 'pts' },
   sixdeg: { rounds: [1, 3], turn: 'Same start and target for everyone. Fewest strokes wins.', unit: 'strokes', lowerWins: true },
 };
