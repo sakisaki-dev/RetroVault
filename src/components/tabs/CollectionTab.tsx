@@ -26,9 +26,10 @@ import DailyDraw from '@/components/collection/DailyDraw';
 import OpenAll from '@/components/collection/OpenAll';
 import Exchange from '@/components/collection/economy/Exchange';
 import SellDuplicates from '@/components/collection/economy/SellDuplicates';
-import { activeCosmetic, setUnlockAllDemo, setWalkoutsDemo, slabKey } from '@/utils/economy';
+import { activeCosmetic, activeSleeve, setUnlockAllDemo, setWalkoutsDemo, slabKey } from '@/utils/economy';
 import { setRevealDemo, setSlashDemo } from '@/components/collection/packRewards';
 import TrophyCase from '@/components/collection/economy/TrophyCase';
+import LaunchLineup from '@/components/collection/economy/LaunchLineup';
 import { completedClubs, jerseyOf, useSets, useTopCards } from '@/components/collection/economy/useRewards';
 import { autographOddsLine } from '@/components/collection/autograph/AutographDetails';
 import { PARALLELS } from '@/config/autographs';
@@ -532,7 +533,8 @@ const CollectionTab = () => {
   // Binder skin unlocked by a portfolio milestone (utils/economy.ts), when switched on
   const binderSkin = activeCosmetic(state, 'binder');
   // Rewards: the top three cards (Locker room jerseys, Trophy case), club pennants, the graded slab
-  const topCards = useTopCards(byKey, state);
+  const topFive = useTopCards(byKey, state, 5);
+  const topCards = useMemo(() => topFive.slice(0, 3), [topFive]);
   const jerseys = useMemo(() => topCards.map(jerseyOf), [topCards]);
   const rewardSets = useSets(cards, content);
   const pennants = useMemo(() => completedClubs(rewardSets, state.cards), [rewardSets, state.cards]);
@@ -658,6 +660,8 @@ const CollectionTab = () => {
         </div>
       </section>
 
+      <LaunchLineup state={state} top={topFive} />
+
       {/* Trophy case (8M reward): the three most valuable cards and a cup per milestone, at the top of the Collection */}
       <TrophyCaseM state={state} top={topCards} total={cards.length} onOpen={openOne} />
 
@@ -674,6 +678,7 @@ const CollectionTab = () => {
         teamOptions={teamOptions}
         ownedCount={ownedCount}
         skin={binderSkin}
+        sleeve={activeSleeve(state)}
         jerseys={jerseys}
         slab={slab}
         pennants={pennants}

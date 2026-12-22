@@ -525,11 +525,12 @@ export const turnInBounty = (seed: number, bounty: Bounty, item: PricedRef): num
 // ---------- Portfolio milestones and cosmetics ----------
 
 /** Binder covers and card backs are "cosmetics" you switch on; the slab, pyro and trophy case are their own reward kinds. */
-export type CosmeticKind = 'binder' | 'back' | 'wrapper' | 'tear' | 'reveal';
+export type CosmeticKind = 'binder' | 'back' | 'wrapper' | 'tear' | 'reveal' | 'sleeve' | 'icon';
 /** 'tear' is the pack slasher, 'confetti' the pull confetti switch, 'reveal' how a walkout card is revealed. A 'wrapper'
  *  skin is not its own milestone for field / led / wax / ice: it comes with the card back of the same key. Night aerial and
  *  Bulb marquee are wrapper-only milestones (kind 'wrapper'). */
-export type RewardKind = CosmeticKind | 'slab' | 'pyro' | 'case' | 'confetti';
+/** 'sleeve' is a binder card sleeve, 'icon' a Home Screen icon colourway, 'launch' the line-up opening-screen switch. */
+export type RewardKind = CosmeticKind | 'slab' | 'pyro' | 'case' | 'confetti' | 'launch';
 export interface Milestone {
   /** Unlock id, stored in `unlocks`. The five original ids (m-250k, m-1m, m-3m, m-10m, m-30m) keep their threshold, so
    *  what was unlocked stays unlocked, now granting the replacement reward. */
@@ -549,6 +550,7 @@ export interface Milestone {
  */
 export const MILESTONES: Milestone[] = [
   { id: 'm-250k', at: 50_000, kind: 'binder', key: 'turf', label: 'Turf', blurb: 'Mown stripes and chalk yard lines.' },
+  { id: 'm-penny', at: 150_000, kind: 'sleeve', key: 'penny', label: 'Penny sleeve', blurb: 'Thin clear film with a glossy sheen.' },
   { id: 'm-chalk', at: 750_000, kind: 'tear', key: 'blade', label: 'Blade', blurb: 'Slash the pack open: a white-hot edge and steel sparks.' },
   { id: 'm-night', at: 250_000, kind: 'binder', key: 'night', label: 'Night game', blurb: 'Floodlights over the stands and the field.' },
   { id: 'm-1m', at: 250_000, kind: 'back', key: 'field', label: 'Field holo', blurb: 'A top-down field with a holo sheen.' },
@@ -560,19 +562,24 @@ export const MILESTONES: Milestone[] = [
   { id: 'm-pyro', at: 2_000_000, kind: 'pyro', key: 'pyro', label: 'Pyro walkout', blurb: 'Flame cannons for Legendary walkouts.' },
   { id: 'm-slash', at: 2_500_000, kind: 'reveal', key: 'slash', label: 'Slash reveal', blurb: 'Slash a walkout card open instead of holding it.' },
   { id: 'm-wrap-night', at: 3_000_000, kind: 'wrapper', key: 'night', label: 'Night aerial', blurb: 'A stadium from above under the lights.' },
+  { id: 'm-toploader', at: 3_000_000, kind: 'sleeve', key: 'toploader', label: 'Top-loader', blurb: 'Thick rigid clear case with a thumb notch.' },
   { id: 'm-bolt', at: 3_500_000, kind: 'tear', key: 'bolt', label: 'Lightning', blurb: 'A forked bolt, a white flash, crackle.' },
   { id: 'm-10m', at: 4_000_000, kind: 'back', key: 'wax', label: 'Wax pack', blurb: 'A 70s cardboard back.' },
   { id: 'm-book', at: 4_000_000, kind: 'binder', key: 'playbook', label: 'Playbook', blurb: 'A play in chalk on a framed board.' },
   { id: 'm-scratch', at: 5_000_000, kind: 'reveal', key: 'scratch', label: 'Scratch reveal', blurb: 'Scratch a walkout card away with your blade.' },
   { id: 'm-wrap-marquee', at: 6_000_000, kind: 'wrapper', key: 'marquee', label: 'Bulb marquee', blurb: 'A theatre marquee ringed with chasing bulbs.' },
+  { id: 'm-launch', at: 6_000_000, kind: 'launch', key: 'launch', label: 'Launch line-up', blurb: 'The app opens on your top five cards.' },
   { id: 'm-laser', at: 7_000_000, kind: 'tear', key: 'laser', label: 'Laser cut', blurb: 'A red beam and a molten edge that cools.' },
   { id: 'm-case', at: 8_000_000, kind: 'case', key: 'case', label: 'Trophy case', blurb: 'Your best cards and trophies, in glass.' },
+  { id: 'm-piping', at: 8_000_000, kind: 'sleeve', key: 'piping', label: 'Club piping', blurb: 'Gold and club-colour edging on every card.' },
   { id: 'm-gold', at: 10_000_000, kind: 'tear', key: 'gold', label: 'Gold rush', blurb: 'A gold blade, coins and confetti on the cut.' },
   { id: 'm-30m', at: 12_000_000, kind: 'binder', key: 'locker', label: 'Locker room', blurb: 'Stalls hung with your top three jerseys.' },
   { id: 'm-ice', at: 12_000_000, kind: 'back', key: 'ice', label: 'Black ice', blurb: 'Dark glass with light in the cracks.' },
   { id: 'm-marble', at: 18_000_000, kind: 'binder', key: 'marble', label: 'Marble', blurb: 'Polished white stone, grey veins, a gold inlay.' },
+  { id: 'm-icon-gold', at: 16_000_000, kind: 'icon', key: 'gold', label: 'Gold icon', blurb: 'A gold Home Screen icon.' },
   // the key stays 'ring' so a saved pick carries over (the Championship ring became the Gold jacket)
   { id: 'm-ring', at: 25_000_000, kind: 'binder', key: 'ring', label: 'Gold jacket', blurb: 'The Hall of Fame blazer: gold wool, lapels, a crest.' },
+  { id: 'm-icon-ice', at: 25_000_000, kind: 'icon', key: 'ice', label: 'Black ice icon', blurb: 'A black-ice Home Screen icon.' },
 ];
 
 /** Records every milestone the portfolio value has reached (never removes one). Returns the ones new now. */
@@ -675,6 +682,20 @@ export const setConfetti = (on: boolean): boolean => {
   const s = readCollection();
   if (!rewardUnlocked(s, 'confetti')) return false;
   writeCosmetics(s, { ...s.cosmetics, confetti: on ? undefined : 'off' });
+  return true;
+};
+/** Binder card sleeve picked: 'penny' | 'toploader' | 'piping' */
+export type SleeveKind = 'penny' | 'toploader' | 'piping';
+export const activeSleeve = (s: CollectionState): SleeveKind | undefined => activeCosmetic(s, 'sleeve') as SleeveKind | undefined;
+/** Home Screen icon colourway picked: 'gold' | 'ice' (undefined = the standard icon) */
+export type IconColourway = 'gold' | 'ice';
+export const activeIcon = (s: CollectionState): IconColourway | undefined => activeCosmetic(s, 'icon') as IconColourway | undefined;
+/** The launch line-up screen (m-launch) is off until picked. */
+export const launchOn = (s: CollectionState): boolean => rewardUnlocked(s, 'launch') && s.cosmetics?.launch === 'on';
+export const setLaunch = (on: boolean): boolean => {
+  const s = readCollection();
+  if (!rewardUnlocked(s, 'launch')) return false;
+  writeCosmetics(s, { ...s.cosmetics, launch: on ? 'on' : undefined });
   return true;
 };
 export const caseUnlocked = (s: CollectionState): boolean => rewardUnlocked(s, 'case');
