@@ -541,7 +541,9 @@ const flyOpen = (key: string, pairs: { role: string; a: Snap; b: Snap }[], dur: 
     place(a.node, a.rect, a.kind);
     layer.appendChild(a.node);
     let gb: HTMLElement | null = null;
-    if (text) {
+    // a sprite cross-fades into a copy of the card's own sprite too: the row's copy is drawn at the row's size and pose, so
+    // flown up and scaled it never quite matches the card's drawing, and swapping on the last frame showed as a snap
+    if (text || a.kind === 'box') {
       gb = b.node;
       place(gb, b.rect, b.kind);
       gb.style.opacity = '0';
@@ -581,15 +583,17 @@ const flyOpen = (key: string, pairs: { role: string; a: Snap; b: Snap }[], dur: 
           // the target-styled copy is rebuilt on the live target every frame (the card may still be settling its fonts and
           // layout after the snapshot), so on the last frame it is exactly the real text
           const st = it.gb.style;
-          const cs = getComputedStyle(it.b.el);
           st.left = `${t.x}px`;
           st.top = `${t.y}px`;
           st.width = `${t.w}px`;
           st.height = `${t.h}px`;
-          st.lineHeight = `${t.h}px`;
-          st.fontSize = cs.fontSize;
-          st.letterSpacing = cs.letterSpacing;
-          place1(it.gb, t, sz / (t.h || 1));
+          if (it.text) {
+            const cs = getComputedStyle(it.b.el);
+            st.lineHeight = `${t.h}px`;
+            st.fontSize = cs.fontSize;
+            st.letterSpacing = cs.letterSpacing;
+          }
+          place1(it.gb, t, sz / ((it.text ? t.h : t.w) || 1));
           const x = Math.min(1, Math.max(0, (lin - 0.3) / 0.45));
           it.ga.style.opacity = String(it.a.op * (1 - x));
           it.gb.style.opacity = String(x);
