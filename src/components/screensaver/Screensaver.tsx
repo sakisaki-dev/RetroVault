@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { fmtPT, fmtTimePT, ptDayKey } from '@/utils/tz';
 import { isReducedMotion } from '@/hooks/usePerfMode';
 import type { Player } from '@/types/player';
 import { useLeague } from '@/context/LeagueContext';
@@ -1344,7 +1345,7 @@ const BusLine = ({ now }: { now: Date }) => {
   const bus = useBusSetting();
   const file = useRoute(bus?.route);
   if (!bus || !file) return null;
-  if (file.ends && file.ends < now.toISOString().slice(0, 10)) return null;
+  if (file.ends && file.ends < ptDayKey(now)) return null;
   const st = busState(departures(file, bus.point, now, bus.to), bus.walk, now);
   if (st.kind === 'none') return null;
   // "→ Science Hill 8:42": the stop's short name (the part in brackets, else the street)
@@ -1531,8 +1532,8 @@ const Corner = ({ onWeather, scene, children }: { onWeather: (w: Weather) => voi
   const deg = place?.unit === 'fahrenheit' ? '°F' : '°C';
   return (
     <div ref={ref} className={`sv-corner${fit === 1 ? ' sv-corner--small' : fit === 2 ? ' sv-corner--off' : ''}`}>
-      <span className="sv-corner__time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
-      <span className="sv-corner__date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+      <span className="sv-corner__time">{fmtTimePT(now)}</span>
+      <span className="sv-corner__date">{fmtPT(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
       {place && (
         <span className="sv-corner__wx">
           {Icon && <Icon className="sv-corner__icon" aria-hidden="true" />}

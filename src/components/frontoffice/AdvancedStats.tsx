@@ -1,3 +1,4 @@
+import { growProps, wipeProps } from '@/components/motion/Reveal';
 import { useMemo, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import TeamLogo from '@/components/brand/TeamLogo';
@@ -208,7 +209,7 @@ const StintReport = ({ a }: { a: CoachAnalytics }) => {
                   <span className="flex items-center gap-1.5">
                     <span className="font-mono text-xs"><NumText text={fmtPct(r.pct)} /></span>
                     <span className="fo-minibar" aria-hidden="true">
-                      <span style={{ width: `${8 + ((r.pct - minPct) / Math.max(0.001, 1 - minPct)) * 92}%`, ['--fo-team' as string]: teamColor(s.team) }} />
+                      <span className="mo-grow" style={{ width: `${8 + ((r.pct - minPct) / Math.max(0.001, 1 - minPct)) * 92}%`, ['--fo-team' as string]: teamColor(s.team) }} />
                     </span>
                   </span>
                 </td>
@@ -240,7 +241,7 @@ const TitleConversion = ({ a }: { a: CoachAnalytics }) => {
       <p className="text-xs text-muted-foreground">
         {pct1(a.titles / Math.max(1, a.playoffTrips))} of playoff trips ended with a ring · {a.playoffTrips} trips in {a.seasons} seasons
       </p>
-      <div className="fo-stack mt-3" role="img" aria-label={parts.map((p) => `${FINISH_META[p.kind].label} ${p.count}`).join(', ')}>
+      <div {...wipeProps()} className="fo-stack mt-3" role="img" aria-label={parts.map((p) => `${FINISH_META[p.kind].label} ${p.count}`).join(', ')}>
         {parts.map((p) => (
           <span key={p.kind} className={`fo-stack__seg fo-seg--${p.kind}`} style={{ flexGrow: p.count }} title={`${FINISH_META[p.kind].label}: ${p.count}`}>
             {p.count / a.seasons >= 0.06 ? p.count : ''}
@@ -277,11 +278,11 @@ const RebuildSpeed = ({ a }: { a: CoachAnalytics }) => {
         {a.avgToFirstTitle != null && ` · avg ${a.avgToFirstTitle.toFixed(1)} seasons to a first title (${a.stintsWithTitle} stops with one)`}
       </p>
       <ul className="mt-3 space-y-1.5" aria-label="Stints by season of first title">
-        {a.rebuild.map((b) => (
+        {a.rebuild.map((b, bi) => (
           <li key={b.bucket} className="grid grid-cols-[4.25rem_minmax(0,1fr)_1.5rem] items-center gap-2 text-xs">
             <span className="text-muted-foreground">{b.bucket}</span>
             <span className="fo-minibar fo-minibar--tall" aria-hidden="true">
-              <span className={cn(b.bucket === 'Never' && 'is-never')} style={{ width: `${(b.count / max) * 100}%` }} />
+              <span {...growProps(bi)} className={cn(b.bucket === 'Never' && 'is-never')} style={{ width: `${(b.count / max) * 100}%` }} />
             </span>
             <b className="text-right font-mono tabular-nums"><CountUp value={b.count} /></b>
           </li>
@@ -312,7 +313,7 @@ const ConferenceSplit = ({ a }: { a: CoachAnalytics }) => {
           </div>
         ))}
       </div>
-      <div className="fo-stack mt-2" role="img" aria-label={`Titles: AFC ${afc.titles}, NFC ${nfc.titles}`}>
+      <div {...wipeProps()} className="fo-stack mt-2" role="img" aria-label={`Titles: AFC ${afc.titles}, NFC ${nfc.titles}`}>
         <span className="fo-stack__seg fo-seg--afc" style={{ flexGrow: afc.titles || 0.001 }}>
           AFC {afc.titles}
         </span>
@@ -346,7 +347,7 @@ const PlayoffEdge = ({ a }: { a: CoachAnalytics }) => {
               <span className="block font-mono text-[10px]">{r.rec}</span>
             </span>
             <span className="fo-minibar fo-minibar--tall" aria-hidden="true">
-              <span className={i ? 'is-gold' : undefined} style={{ width: `${r.pct * 100}%` }} />
+              <span {...growProps(i)} className={i ? 'is-gold' : undefined} style={{ width: `${r.pct * 100}%` }} />
             </span>
             <b className="text-right font-mono"><NumText text={fmtPct(r.pct)} /></b>
           </li>

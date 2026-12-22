@@ -1,3 +1,4 @@
+import { wipeProps } from '@/components/motion/Reveal';
 import { useMemo, useRef } from 'react';
 import { Clapperboard, IdCard } from 'lucide-react';
 import type { Player } from '@/types/player';
@@ -210,7 +211,7 @@ const HofPlaque = ({
                 {/* Clubs as a stint timeline */}
                 {stints?.stints.length ? (
                   <section aria-label="Clubs" className="mt-4">
-                    <div className="flex h-7 w-full overflow-hidden rounded-md ring-1 ring-black/40" aria-hidden="true">
+                    <div {...wipeProps()} className="flex h-7 w-full overflow-hidden rounded-md ring-1 ring-black/40" aria-hidden="true">
                       {stints.stints.map((s, i) => {
                         const c = clubColors(s.team);
                         const len = s.to - s.from + 1;

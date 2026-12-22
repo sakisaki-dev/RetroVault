@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNewSlot, useSlot, type Slot } from '@/utils/slot';
 import { toast } from 'sonner';
 import { Coins, Hammer, Info, LayoutGrid, Settings2 } from 'lucide-react';
@@ -73,6 +73,7 @@ import {
   type PackType,
 } from '@/utils/collection';
 import PixelLoader from '@/components/ui/PixelLoader';
+import CountUp from '@/components/brand/CountUp';
 
 // The Card designs gallery and the Art lab are their own chunks, loaded the first time they open
 /** The market view draws the whole price history (market.json, ~3 MB): it mounts, and asks for the file, only once it is near the screen. */
@@ -284,8 +285,11 @@ const CollectionOverlays = ({ detailSlot, playerSlot, owned, state, shardsPerPac
   const player = useSlot(playerSlot);
   const closePlayer = useCallback(() => playerSlot.set(null), [playerSlot]);
   // the player card mounts the first time one is opened (it rates every career on mount), then stays for its exit
-  const [playerUsed, setPlayerUsed] = useState(false);
-  if (player && !playerUsed) setPlayerUsed(true);
+  // (a ref, not state set during render: a render-phase update here makes React skip refreshing useSlot's snapshot, so
+  // the slot's next change, closing the card, never re-rendered it)
+  const usedRef = useRef(false);
+  if (player) usedRef.current = true;
+  const playerUsed = usedRef.current;
   // browseFocus follows CardDetail when it steps to another card on top of the browser; a fresh browse starts unfocused
   const [browseFocus, setBrowseFocus] = useState<string | null>(null);
   const [wasBrowsing, setWasBrowsing] = useState(browsing);
@@ -535,7 +539,7 @@ const CollectionTab = () => {
   const slab = slabKey(state);
 
   // the league file is still on its way: the football holds the page's height instead of a 0 / 0 binder that fills in later
-  if (!loaded) return <PixelLoader label="Collection" what="the collection" minHeight="70vh" className="container justify-start pt-[18vh]" />;
+  if (!loaded) return <PixelLoader label="Collection" what="the collection" minHeight="70dvh" className="container justify-start pt-[18dvh]" />;
 
   return (
     <div className="rv-load-in container space-y-6 px-4 py-5 sm:px-6 sm:py-8">
@@ -549,7 +553,7 @@ const CollectionTab = () => {
             aria-label={`${ownedCount} of ${cards.length} players collected`}
           >
             <span className="text-center leading-none">
-              <span className="block font-display text-4xl font-extrabold tabular-nums">{ownedCount}</span>
+              <span className="block font-display text-4xl font-extrabold tabular-nums"><CountUp value={ownedCount} /></span>
               <span className="font-mono text-xs text-muted-foreground">/ {cards.length}</span>
             </span>
           </div>
@@ -571,18 +575,18 @@ const CollectionTab = () => {
                   <i aria-hidden="true" />
                   <span className="font-semibold">{t.label}</span>
                   <span className="font-mono tabular-nums text-muted-foreground">
-                    {t.have}/{t.total}
+                    <CountUp value={t.have} />/{t.total}
                   </span>
                 </li>
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="col-hero__variants">
-                <span className="font-mono text-foreground">{variantCount}</span> / {cards.length * VARIANTS.length} variants
+                <span className="font-mono text-foreground"><CountUp value={variantCount} /></span> / {cards.length * VARIANTS.length} variants
               </span>
               <span className="inline-flex items-center gap-1">
                 <Hammer className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                <span className="font-mono text-foreground">{state.shards.toLocaleString()}</span> shards
+                <span className="font-mono text-foreground"><CountUp value={state.shards} /></span> shards
               </span>
               <button
                 type="button"
@@ -591,7 +595,7 @@ const CollectionTab = () => {
                 aria-label={`${state.coins.toLocaleString()} coins: open the Exchange`}
               >
                 <Coins className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                <span className="font-mono text-foreground">{state.coins.toLocaleString()}</span> coins
+                <span className="font-mono text-foreground"><CountUp value={state.coins} /></span> coins
               </button>
               <button type="button" onClick={() => setManage((m) => !m)} aria-expanded={manage} aria-controls="col-manage" className="link-chip text-gold">
                 <Settings2 className="h-3.5 w-3.5" aria-hidden="true" /> Manage
@@ -756,7 +760,7 @@ const CollectionTab = () => {
                   <p className="truncate text-xs font-semibold">{s.title}</p>
                   <p className="flex items-center gap-2">
                     <span className="block h-1 flex-1 overflow-hidden rounded-full bg-black/40" aria-hidden="true">
-                      <span className="block h-full rounded-full bg-gold" style={{ width: `${pct(s.have, s.total)}%` }} />
+                      <span className="block h-full rounded-full bg-gold mo-grow" style={{ width: `${pct(s.have, s.total)}%` }} />
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                       {s.have}/{s.total}

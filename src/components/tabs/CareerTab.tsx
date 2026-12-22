@@ -53,11 +53,11 @@ const CareerTab = () => {
 
   if (!careerData) {
     // The league loads from the bundled data file; this only shows for a moment (or if that file is missing).
-    return <PixelLoader label="Stats" what="the league" minHeight="70vh" className="container justify-start pt-[18vh]" />;
+    return <PixelLoader label="Stats" what="the league" minHeight="70dvh" className="container justify-start pt-[18dvh]" />;
   }
 
   if (isLoading) {
-    return <PixelLoader label="Stats" what="league data" minHeight="70vh" className="container justify-start pt-[18vh]" />;
+    return <PixelLoader label="Stats" what="league data" minHeight="70dvh" className="container justify-start pt-[18dvh]" />;
   }
 
   const headline = pickBoards(book.boards, HEADLINE_IDS);

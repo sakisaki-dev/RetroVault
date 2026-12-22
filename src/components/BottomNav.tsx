@@ -30,8 +30,10 @@ import {
   Users,
   type LucideIcon,
   Search,
+  Vibrate,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { setHaptics, tick as hapticTick, useHaptics } from '@/utils/haptics';
 import { setPerfSetting, suggestLite, usePerfMode, type PerfSetting } from '@/hooks/usePerfMode';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import type { Route, StatsSub } from '@/components/stats/hub/hashRoute';
@@ -41,7 +43,7 @@ import { primeKeyboard } from '@/utils/primeKeyboard';
 
 /*
  * Phone navigation (below 640px; the top nav takes over from there): a fixed bottom tab bar with the four main
- * tabs and a "More" sheet for Season, Team Lab, Timeline, Front Office and the performance-mode switch. It publishes its
+ * tabs and a "More" sheet for Team Lab, Timeline, Front Office and the performance-mode switch. It publishes its
  * height as --bottom-nav-h so the page, toasts and docked sheets clear it (index.css).
  *
  * Gestures (touch or pen; a mouse or keyboard gets the plain buttons):
@@ -55,8 +57,9 @@ import { primeKeyboard } from '@/utils/primeKeyboard';
  * each page's own section links.
  */
 const MAIN = [
-  { value: 'games', label: 'Arcade', Icon: Gamepad2 },
+  { value: 'season', label: 'Season', Icon: Radio },
   { value: 'career', label: 'Stats', Icon: BarChart3 },
+  { value: 'games', label: 'Arcade', Icon: Gamepad2 },
   { value: 'collection', label: 'Collection', Icon: Layers },
   { value: 'hof', label: 'Hall of Fame', short: 'HOF', Icon: Crown },
 ] as const;
@@ -78,7 +81,6 @@ const TAB_COLOR: Record<string, string> = {
 };
 const colorOf = (id: string | null | undefined) => (id && TAB_COLOR[id]) || '#f1c35c';
 const MORE = [
-  { value: 'season', label: 'Season', blurb: 'Live standings, leaders and the award race', Icon: Radio },
   { value: 'lab', label: 'Team Lab', blurb: 'Build a lineup and get a scouting report', Icon: Users },
   { value: 'timeline', label: 'Timeline', blurb: 'Eras, storylines and what changed', Icon: CalendarRange },
   { value: 'office', label: 'Front Office', blurb: "The coach's record, seasons and rivals", Icon: Briefcase },
@@ -110,6 +112,14 @@ const SECTIONS: Record<string, { title: string; items: Section[] }> = {
       { id: 'sixdeg', label: 'Six Degrees', Icon: Radar, section: 'sixdeg' },
       { id: 'ou', label: 'Over / Under', Icon: Gauge, section: 'ou' },
       { id: 'build', label: 'Build-a-Legend', Icon: Star, section: 'build' },
+    ],
+  },
+  season: {
+    title: 'Season',
+    items: [
+      { id: 'standings', label: 'Table', Icon: Layers, anchor: 'season-standings' },
+      { id: 'leaders', label: 'Leaders', Icon: Star, anchor: 'season-leaders' },
+      { id: 'race', label: 'Award race', Icon: Trophy, anchor: 'sz-race-panel' },
     ],
   },
   career: {
@@ -158,6 +168,33 @@ type Menu = { kind: 'more' } | { kind: 'sections'; tab: string };
 type Shown = Menu & { cx: number };
 type Rect = { l: number; r: number; t: number; b: number };
 
+/** Settings: haptics on or off (default on). utils/haptics.ts; the choice is kept with the other display preferences. */
+const HapticsRow = () => {
+  const on = useHaptics();
+  return (
+    <div className="rounded-lg border border-line/70 p-3">
+      <p className="flex items-center gap-2 text-[15px] font-semibold">
+        <Vibrate className={cn('h-5 w-5', on ? 'text-turf' : 'text-muted-foreground')} aria-hidden="true" />
+        Haptics
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">A light tap on tabs, swipes and answers.</p>
+      <div role="group" aria-label="Haptics" className="mt-2 grid grid-cols-2 gap-1.5">
+        {([true, false] as const).map((v) => (
+          <button
+            key={String(v)}
+            type="button"
+            aria-pressed={on === v}
+            onClick={() => setHaptics(v)}
+            className={cn('h-11 rounded-md border text-sm font-semibold', on === v ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground')}
+          >
+            {v ? 'On' : 'Off'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const PerfRow = () => {
   const { setting, lite } = usePerfMode();
   const opts: { v: PerfSetting; label: string }[] = [
@@ -178,7 +215,7 @@ const PerfRow = () => {
             key={o.v}
             type="button"
             aria-pressed={setting === o.v}
-            onClick={() => setPerfSetting(o.v)}
+            onClick={() => { hapticTick(); setPerfSetting(o.v); }}
             className={cn(
               'h-11 rounded-md border text-sm font-semibold',
               setting === o.v ? 'border-gold bg-gold text-night' : 'border-line bg-night/60 text-secondary-foreground',
@@ -588,7 +625,7 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
           className="rounded-t-2xl border-line bg-popover px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6"
         >
           <SheetTitle className="flex min-h-[44px] items-center pr-14 font-display text-xl font-extrabold uppercase italic">More</SheetTitle>
-          <SheetDescription className="sr-only">Season, Team Lab, Timeline, Front Office and settings</SheetDescription>
+          <SheetDescription className="sr-only">Team Lab, Timeline, Front Office and settings</SheetDescription>
           <ul className="mt-2 space-y-2">
             {MORE.map(({ value, label, blurb, Icon }) => (
               <li key={value}>
@@ -610,8 +647,9 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
               </li>
             ))}
           </ul>
-          <div className="mt-4">
+          <div className="mt-4 space-y-3">
             <PerfRow />
+            <HapticsRow />
           </div>
         </SheetContent>
       </Sheet>
