@@ -151,3 +151,29 @@
 .dd-fold__body[hidden] { display: none; }
 @media (min-width: 640px) { .dd-fold__s { font-size: 0.875rem; } }
 @media (prefers-reduced-motion: reduce) { .dd-fold__c { transition: none; } }
+
+/* Career numbers plaque (NFL Deep Dive's Career numbers, same tiles) */
+.ts { --tc: hsl(var(--gold)); border: 1px solid hsl(var(--line)); border-top: 3px solid var(--tc); border-radius: 12px; padding: 0.85rem; background: hsl(var(--panel)); min-width: 0; }
+.ts__head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; }
+.ts__k { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1.15rem; line-height: 1.1; }
+.ts__s { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+.ts__tile, .ts__card { display: flex; flex-direction: column; gap: 2px; padding: 0.5rem 0.65rem; border-radius: 10px; background: hsl(var(--night) / 0.7); border: 1px solid hsl(var(--line) / 0.7); min-width: 0; }
+.ts__tk { font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.ts__tv { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* Deep Dive Career numbers: the headline numbers big across the top, the rest smaller in an even row below; both rows
+   always full (owner: "a couple big and resize the boxes so everything sits nicer") */
+.ts__career { display: grid; gap: 0.5rem; }
+.ts__career-big { display: grid; gap: 0.5rem; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+.ts__career-small { display: grid; gap: 0.5rem; grid-template-columns: repeat(var(--mcols, 3), minmax(0, 1fr)); }
+.ts__career-small > :last-child { grid-column: span var(--sp-m, 1); }
+@media (min-width: 640px) {
+  .ts__career-small { grid-template-columns: repeat(var(--k, 6), minmax(0, 1fr)); }
+  .ts__career-small > :last-child { grid-column: auto; }
+}
+.ts__tile--big { padding: 0.6rem 0.8rem; }
+.ts__tile--big .ts__tv { font-size: clamp(1.5rem, 6.4vw, 2rem); white-space: nowrap; }
+@media (min-width: 640px) { .ts__tile--big .ts__tv { font-size: clamp(2.2rem, 3.4vw, 2.9rem); } }
+.ts__tile--small { padding: 0.4rem 0.6rem; }
+.ts__tile--small .ts__tv { font-size: clamp(1.1rem, 4.6vw, 1.35rem); white-space: nowrap; }
+@media (min-width: 640px) { .ts__tile--small .ts__tv { font-size: 1.4rem; } }

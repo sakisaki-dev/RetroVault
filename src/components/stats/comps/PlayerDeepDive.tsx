@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, CalendarClock, ChartScatter, Gauge, LineChart, Medal, Milestone, Users } from 'lucide-react';
+import { Activity, CalendarClock, ChartScatter, Gauge, LineChart, Milestone, Users } from 'lucide-react';
 import type { LeagueData, Player, Position } from '@/types/player';
 import {
   POSITIONS,
@@ -20,6 +20,10 @@ import Chips from '../analytics/Chips';
 import { usePrefersReducedMotion } from '../analytics/viz';
 import { buildRecordBook, keyOf } from '../records';
 import CompMap from './CompMap';
+import NeighbourhoodChart from './NeighbourhoodChart';
+import DdCareerNumbers from './DdCareerNumbers';
+import { signatureTeamOf, usePlayerExtras } from '@/utils/playerExtras';
+import { getTeamColors } from '@/utils/teamColors';
 import { familiesFor, familiesForAsync, familyOfPlayer } from '@/config/families';
 import { buildShapeMap } from '../visual/shapeMap';
 import { afterPaint } from '@/hooks/useDeferredStage';
@@ -33,8 +37,8 @@ import DdRecords from './DdRecords';
 import DdSkills from './DdSkills';
 import DdWhoPlays from './DdWhoPlays';
 import DdRealComps, { realCompSets, uniqueRealComps } from './DdRealComps';
-import { DdSection } from './ddParts';
-import { MIN_RADAR_AXES, buildPositionModel, buildSimilarityMap, type PositionModel, type SimilarityMap } from './compModel';
+import { DdFold, DdSection, openDdFold } from './ddParts';
+import { MIN_RADAR_AXES, buildPositionModel, type PositionModel } from './compModel';
 import { onCompFinderRequest, openInHeadToHead, takeCompFinderRequest, takeDeepDiveSection } from './compFinderLink';
 import DdGraphsLazy from './graphs/DdGraphsLazy';
 import { canGoBackInApp } from '../hub/hashRoute';
@@ -60,7 +64,7 @@ export interface PlayerDeepDiveProps {
   onCompare?: (a: Player, b: Player) => void;
 }
 
-const SECTIONS = [
+const ALL_SECTIONS = [
   { id: 'dd-ratings', label: 'Skill ratings', short: 'Ratings', icon: Gauge },
   { id: 'dd-clock', label: 'Age & clock', short: 'Age', icon: CalendarClock },
   { id: 'dd-who', label: 'Who plays like him', short: 'Comps', icon: Users },
@@ -68,8 +72,19 @@ const SECTIONS = [
   { id: 'dd-advanced', label: 'Advanced profile', short: 'Advanced', icon: Activity },
   { id: 'dd-graphs', label: 'Career graphs', short: 'Graphs', icon: LineChart },
   { id: 'dd-career', label: 'Career & legacy', short: 'Career', icon: Milestone },
-  { id: 'dd-records', label: 'Records & awards', short: 'Records', icon: Medal },
 ] as const;
+
+/** Reordered like the NFL Deep Dive (owner: "do the deep dive upgrade"): ratings and the live clock first, then comps, graphs and
+ *  career & legacy (records live inside it); Advanced and the Neighbourhood are collapsed rows at the end. */
+const ORDER = ['dd-ratings', 'dd-clock', 'dd-who', 'dd-graphs', 'dd-career', 'dd-advanced', 'dd-map'];
+const SECTIONS = ORDER.map((id) => ALL_SECTIONS.find((s) => s.id === id)!);
+
+/** Rows collapsed behind a tap: a jump to one opens it first. */
+const FOLDS = new Set(['dd-advanced', 'dd-map']);
+const goTo = (id: string, smooth: boolean) => {
+  if (FOLDS.has(id)) openDdFold(id);
+  window.requestAnimationFrame(() => scrollToSection(id, smooth));
+};
 
 const useMedia = (query: string) => {
   const [on, setOn] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia(query).matches);
@@ -84,15 +99,8 @@ const useMedia = (query: string) => {
   return on;
 };
 
-// Per-league caches (weakly keyed, so a new league drops them): all-pairs maps per model + mode, metric boards per context + position.
-const MAP_CACHE = new WeakMap<PositionModel, Map<SimilarityMode, SimilarityMap>>();
-const cachedMap = (model: PositionModel, mode: SimilarityMode) => {
-  let byMode = MAP_CACHE.get(model);
-  if (!byMode) MAP_CACHE.set(model, (byMode = new Map()));
-  let m = byMode.get(mode);
-  if (!m) byMode.set(mode, (m = buildSimilarityMap(model, mode)));
-  return m;
-};
+// Per-league caches (weakly keyed, so a new league drops them): the families shape map, metric boards per context + position.
+const N_NEAR = 30;
 const SHAPE_CACHE = new WeakMap<object, ReturnType<typeof buildShapeMap>>();
 const shapeCached = (fams: NonNullable<ReturnType<typeof familiesFor>>) => {
   if (!SHAPE_CACHE.has(fams)) SHAPE_CACHE.set(fams, buildShapeMap(fams));
@@ -125,9 +133,9 @@ const RecordsLazy = ({ getBook, ...rest }: { getBook: () => ReturnType<typeof bu
 );
 
 /**
- * The Neighbourhood map. Its all-pairs similarity map (an O(n^2) distance table and an eigen-solve over every qualifier
- * at his position) is the heaviest computation on the page, so it is built when this section mounts (DeferredSection:
- * near the viewport), cached per model and mode; the families map only once the Families view is chosen.
+ * The Neighbourhood. The default chart (NeighbourhoodChart) needs no all-pairs map: his nearest careers over a density
+ * layer of the position, axes and filters recomputed per change. Only the Families view builds the costly shape map
+ * (k-means shapes, built once it is asked for). The whole row mounts when it is first opened (DdFold).
  */
 const MapSection = ({
   player,
@@ -139,6 +147,8 @@ const MapSection = ({
   setFamView,
   insufficient,
   ovrMap,
+  careerOvrMap,
+  seasonOvrMap,
   mapComps,
   overlay,
   wide,
@@ -153,71 +163,74 @@ const MapSection = ({
   setFamView: (v: boolean) => void;
   insufficient: boolean;
   ovrMap: Map<string, number>;
+  careerOvrMap: Map<string, number>;
+  seasonOvrMap?: Record<string, number> | null;
   mapComps: ReturnType<typeof similarPlayers>;
   overlay: { player: Player } | undefined;
   wide: boolean;
   onPick: (p: Player) => void;
 }) => {
   const canMap = !!model && model.axes >= MIN_RADAR_AXES && model.pool.length >= 3;
-  const simMap = useMemo(() => (canMap ? cachedMap(model, mapMode) : null), [canMap, model, mapMode]);
   const famOption = !!fams?.shaped && fams.vectors.length >= 3;
   const shapeMap = useMemo(() => (fams && famView ? shapeCached(fams) : null), [fams, famView]);
-  const shownMap = famView && shapeMap ? shapeMap : simMap;
   return (
     <>
-            {canMap && !insufficient ? (
-              <div className="glass-card space-y-2 p-3 sm:p-4">
-                <Chips
-                  label="Map distance"
-                  value={famView && shapeMap ? 'family' : mapMode}
-                  onChange={(v) => {
-                    if (v === 'family') setFamView(true);
-                    else {
-                      setFamView(false);
-                      setMapMode(v);
-                    }
-                  }}
-                  options={[
-                    { value: 'style', label: 'Plays like' },
-                    { value: 'level', label: 'Closest overall' },
-                    ...(famOption ? [{ value: 'family' as const, label: 'Families' }] : []),
-                  ]}
-                />
-                <CompMap
-                  map={shownMap ?? simMap!}
-                  zones={famView && !!shapeMap}
-                  nnLabel={famView && shapeMap ? 'Closest shape' : undefined}
-                  ovrMap={ovrMap}
-                  selectedKey={keyOf(player)}
-                  topComps={mapComps}
-                  overlayKey={overlay && !overlay.player.isRealLegend ? keyOf(overlay.player) : ''}
-                  onPick={onPick}
-                  quickLookWith={player ?? undefined}
-                  wide={wide}
-                  focusZoom={wide ? 1.8 : 1.6}
-                />
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer font-semibold hover:text-foreground">How this map works</summary>
-                  <p className="mt-1.5">
-                    Every league {player.position} is placed by classical multidimensional scaling of the {mapMode === 'style' ? 'style (shape correlation)' : 'level + style'} distance between
-                    each pair, using the same z-scored rates as the comps ({model.features.map((f) => f.label).join(', ')}). The two axes keep {Math.round(simMap!.explained * 100)}% of the
-                    spread; they have no units. Dot size = official OVR, gold ring = Hall of Famer, faded = under {SIM_MIN_GAMES} games, grey lines join nearest neighbours, gold lines run
-                    to his top 5 comps. Drag to pan, pinch or use the buttons to zoom; Tab through dots and press Enter to dive into a player.
-                  </p>
-                  <p className="mt-1.5">
-                    Families: places every {player.position} by play-style shape instead (his style percentiles with his overall level taken out, so how he plays, not how good
-                    he is) and shades a zone for each {player.position} family: k-means clusters of those shapes, named by rule from a fixed label table. Tap or hover a zone or legend entry to
-                    highlight it; tap one to list its members. Same families as the League Landscape family map.
-                  </p>
-                </details>
-              </div>
-            ) : (
-              <p className="glass-card p-4 text-sm text-muted-foreground">
-                {insufficient
-                  ? `Not enough of ${player.name}'s rates are on record to place him on the map.`
-                  : `${player.position}s have ${model.features.length === 1 ? `a single style rate (${model.features[0].label})` : 'too few style rates'}, so there is no 2-D map for this position.`}
-              </p>
-            )}
+      {canMap && !insufficient ? (
+        <div className="glass-card space-y-2 p-3 sm:p-4">
+          <Chips
+            label="Map distance"
+            value={famView && shapeMap ? 'family' : mapMode}
+            onChange={(v) => {
+              if (v === 'family') setFamView(true);
+              else {
+                setFamView(false);
+                setMapMode(v);
+              }
+            }}
+            options={[
+              { value: 'style', label: 'Plays like' },
+              { value: 'level', label: 'Closest overall' },
+              ...(famOption ? [{ value: 'family' as const, label: 'Families' }] : []),
+            ]}
+          />
+          {famView && shapeMap ? (
+            <CompMap
+              map={shapeMap}
+              zones
+              nnLabel="Closest shape"
+              ovrMap={ovrMap}
+              selectedKey={keyOf(player)}
+              topComps={mapComps}
+              overlayKey={overlay && !overlay.player.isRealLegend ? keyOf(overlay.player) : ''}
+              onPick={onPick}
+              quickLookWith={player ?? undefined}
+              wide={wide}
+              focusZoom={wide ? 1.8 : 1.6}
+            />
+          ) : (
+            <NeighbourhoodChart player={player} model={model} mode={mapMode} ovrMap={ovrMap} careerOvrMap={careerOvrMap} seasonOvr={seasonOvrMap} wide={wide} onPick={onPick} />
+          )}
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer font-semibold hover:text-foreground">How this map works</summary>
+            <p className="mt-1.5">
+              His {N_NEAR} nearest careers (by the same {mapMode === 'style' ? 'style (shape correlation)' : 'level + style'} score the comps use, over {model.features.map((f) => f.label).join(', ')}) are the squares,
+              in club colours with a gold rim for Hall of Famers; the faint blue pixels are where the rest of the position sits (darker = more players), dashed lines are the position medians.
+              Pick the axes with the presets or the X and Y menus; the filters (era, active or retired, starters) apply to the whole chart and to who counts as a neighbour. Tap a square (or press Enter on it) for a quick look with Head-to-Head, Deep Dive and his card.
+            </p>
+            <p className="mt-1.5">
+              Families: places every {player.position} by play-style shape instead (his style percentiles with his overall level taken out, so how he plays, not how good
+              he is) and shades a zone for each {player.position} family: k-means clusters of those shapes, named by rule from a fixed label table. Tap or hover a zone or legend entry to
+              highlight it; tap one to list its members. Same families as the League Landscape family map.
+            </p>
+          </details>
+        </div>
+      ) : (
+        <p className="glass-card p-4 text-sm text-muted-foreground">
+          {insufficient
+            ? `Not enough of ${player.name}'s rates are on record to place him on the map.`
+            : `${player.position}s have ${model.features.length === 1 ? `a single style rate (${model.features[0].label})` : 'too few style rates'}, so there is no 2-D map for this position.`}
+        </p>
+      )}
     </>
   );
 };
@@ -285,7 +298,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
   useEffect(() => {
     if (!sectionReq || !byKey.has(selKey) || !lowerReady) return;
     const t = window.setTimeout(() => {
-      scrollToSection(sectionReq, false);
+      goTo(sectionReq, false);
       setSectionReq(null);
     }, 120);
     return () => window.clearTimeout(t);
@@ -340,6 +353,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
   // The hero's family link exists when the position has shaped families; the map itself is built when the Neighbourhood mounts
   const famAvail = !!fams?.shaped && fams.vectors.length >= 3;
 
+  const extras = usePlayerExtras();
   const grades = useMemo(() => (player ? playerSkillGrades(players, player) : null), [players, player]);
   // Comps: top 10 in each mode (cards show 3 per mode, the numbered list 10 in the chosen mode, the map 5).
   const compSets = useMemo(
@@ -429,7 +443,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
     };
   }, [showing]);
   const jump = (id: string) => {
-    scrollToSection(id, !reduced);
+    goTo(id, !reduced);
     setActive(id);
   };
 
@@ -474,6 +488,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
         : `${carTitle} Retired players have no season OVR; their past seasons appear in the career graphs.`;
   const ovrLabel = seasonShown ? 'SZN' : 'OVR';
   const ovrAlt = seasonShown && car != null ? { label: 'OVR', value: car, title: carTitle } : null;
+  const clubColor = getTeamColors(signatureTeamOf(extras, player))?.primary;
   const insufficient = !hasSimilarityData(player);
   const compare = onCompare ?? openInHeadToHead;
   const vals = posValues.get(position)!;
@@ -536,7 +551,7 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
           famAvail
             ? () => {
                 setFamView(true);
-                scrollToSection('dd-map', !reduced);
+                goTo('dd-map', !reduced);
               }
             : undefined
         }
@@ -557,13 +572,15 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
           {!lowerReady && <div style={{ minHeight: 900 }} aria-hidden="true" />}
           {lowerReady && <>
           <DdSection id="dd-ratings" index={0} title="Skill ratings" icon={Gauge} kicker="Letter grades by position percentile" info={`Percentile among ${player.position}s with ${SIM_MIN_GAMES}+ games. S = top 8%. Same grades as Build-a-Legend.`}>
-            <DdSkillsSwitch player={player} car={car} players={players} seasonOvr={seasonOvr} onOpenPlayer={(p) => choose(keyOf(p))} />
+            <DdSkillsSwitch player={player} car={car} players={players} seasonOvr={seasonOvr} careerOvr={careerOvrMap} onOpenPlayer={(p) => choose(keyOf(p))} />
           </DdSection>
 
           {/* Age & clock from the live save (src/components/clock/DdClock.tsx) */}
           <DdSection id="dd-clock" index={0.5} title="Age & clock" icon={CalendarClock} kicker="Age, retirement clock, growth chance and ceilings, from the live save">
             <DdClock player={player} players={players} />
           </DdSection>
+
+          <DdCareerNumbers player={player} />
 
           <DdSection id="dd-who" index={1} title="Who plays like him" icon={Users} kicker="Closest comps by style and overall">
             <DdWhoPlays
@@ -585,36 +602,6 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
           </DdSection>
 
           <DdSection
-            id="dd-map"
-            index={2}
-            title="Neighbourhood"
-            icon={ChartScatter}
-            kicker="Closer = plays more alike"
-          >
-            <DeferredSection ids={[]} minHeight={560}>
-              <MapSection
-                player={player}
-                model={model}
-                fams={fams}
-                mapMode={mapMode}
-                setMapMode={setMapMode}
-                famView={famView}
-                setFamView={setFamView}
-                insufficient={insufficient}
-                ovrMap={ovrMap}
-                mapComps={mapComps}
-                overlay={overlay}
-                wide={wide}
-                onPick={(p) => choose(keyOf(p))}
-              />
-            </DeferredSection>
-          </DdSection>
-
-          <DdSection id="dd-advanced" index={3} title="Advanced profile" icon={Activity} kicker="Percentile, + index and rank" info="+ index: 100 = average qualifier. Rank is among qualifiers at his position.">
-            {boards && <DdAdvanced player={player} boards={boards} />}
-          </DdSection>
-
-          <DdSection
             id="dd-graphs"
             index={4}
             title="Career graphs"
@@ -626,13 +613,38 @@ const PlayerDeepDive = ({ data, players: playersProp, onSelect, initialPlayerKey
 
           <DdSection id="dd-career" index={5} title="Career & legacy" icon={Milestone}>
             <DdCareer player={player} posStats={posStats} />
+            <div className="mt-6 space-y-3" id="dd-records">
+              <h3 className="font-display text-lg font-extrabold uppercase tracking-wide">Records &amp; awards</h3>
+              <DeferredSection ids={[]} minHeight={320}>
+                <RecordsLazy player={player} getBook={getBook} ovr={car} onOpenPlayer={(p) => choose(keyOf(p))} />
+              </DeferredSection>
+            </div>
           </DdSection>
 
-          <DdSection id="dd-records" index={7} title="Records & awards" icon={Medal}>
-            <DeferredSection ids={[]} minHeight={320}>
-              <RecordsLazy player={player} getBook={getBook} ovr={car} onOpenPlayer={(p) => choose(keyOf(p))} />
-            </DeferredSection>
-          </DdSection>
+          {/* Advanced and the Neighbourhood are collapsed rows (they mount on first open) */}
+          <DdFold id="dd-advanced" index={7} title="Advanced profile" icon={Activity} hint="Percentile, + index and rank for every metric" color={clubColor}>
+            <p className="mb-3 text-xs text-muted-foreground">+ index: 100 = average qualifier. Rank is among qualifiers at his position.</p>
+            {boards && <DdAdvanced player={player} boards={boards} />}
+          </DdFold>
+          <DdFold id="dd-map" index={8} title="Neighbourhood" icon={ChartScatter} hint="Closer = plays more alike" color={clubColor}>
+            <MapSection
+              player={player}
+              model={model}
+              fams={fams}
+              mapMode={mapMode}
+              setMapMode={setMapMode}
+              famView={famView}
+              setFamView={setFamView}
+              insufficient={insufficient}
+              ovrMap={ovrMap}
+              careerOvrMap={careerOvrMap}
+              seasonOvrMap={seasonOvr?.ovr}
+              mapComps={mapComps}
+              overlay={overlay}
+              wide={wide}
+              onPick={(p) => choose(keyOf(p))}
+            />
+          </DdFold>
           </>}
         </div>
       </div>
