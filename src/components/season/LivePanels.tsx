@@ -1,4 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
+import { useFieldArt } from '@/components/teamlab/fieldArt';
+import { reducedMotion } from '@/utils/motion';
 import { Cross, Crown, HeartPulse, Medal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Player } from '@/types/player';
@@ -107,18 +109,34 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
   // The track starts a little behind the last runner so the gaps read
   const base = Math.max(0, low - Math.max(8, (top - low) * 0.45));
   const at = (t: number) => (top > base ? (t - base) / (top - base) : 1);
+  const lead = findNFLTeam(rows[0].entry.team);
+  const art = useFieldArt(rows[0].entry.team, 'day', true);
+  const [seen, setSeen] = useState(false);
+  const watch = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    if (reducedMotion() || typeof IntersectionObserver === 'undefined') return setSeen(true);
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (setSeen(true), io.disconnect()), { threshold: 0.25 });
+    io.observe(el);
+  }, []);
   return (
-    <div className="sz-track" role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
+    <div ref={watch} className={cn('sz-track', seen && 'is-in')} style={{ ['--club' as string]: lead ? `hsl(${lead.primaryColor})` : undefined, ['--sz-turf' as string]: art.turf ? `url(${art.turf})` : undefined }} role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
       <span className="sz-track__finish" aria-hidden />
       {rows.map((r, i) => (
-        <div key={r.entry.key} className={cn('sz-lane', i === 0 && 'is-lead')} style={{ ['--x' as string]: at(r.total), ['--club' as string]: color(r.entry.team) }}>
+        <div key={r.entry.key} className={cn('sz-lane', i === 0 && 'is-lead')} style={{ ['--x' as string]: at(r.total), ['--r' as string]: i, ['--club' as string]: color(r.entry.team) }}>
           <span className="sz-lane__n" aria-hidden>
             {i + 1}
           </span>
           <span className="sz-lane__run">
             <span className="sz-lane__trail" aria-hidden />
-            <span className="sz-lane__who">
-              <PlayerFigure e={r.entry} player={lookup(r.entry.key)} action={i === 0 ? 'celebrate' : 'run'} size="s" crown={i === 0} />
+            <span
+              className="sz-lane__who"
+              role={r.entry.carded ? 'button' : undefined}
+              tabIndex={r.entry.carded ? 0 : undefined}
+              aria-label={r.entry.carded ? `${r.entry.name}: open his card` : undefined}
+              onClick={r.entry.carded ? () => openPlayerCard(`${r.entry.pos}:${r.entry.name}`) : undefined}
+              onKeyDown={r.entry.carded ? (ev) => (ev.key === 'Enter' || ev.key === ' ') && (ev.preventDefault(), openPlayerCard(`${r.entry.pos}:${r.entry.name}`)) : undefined}
+            >
+              <PlayerFigure e={r.entry} player={lookup(r.entry.key)} action={i === 0 ? 'celebrate' : 'run'} size="m" crown={i === 0} />
               <span className="sz-lane__gap" aria-hidden>
                 {i === 0 ? pts(r.total) : `−${pts(Math.round((top - r.total) * 10) / 10)}`}
               </span>
@@ -134,44 +152,19 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
   );
 };
 
-export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { races: AwardRace[]; lookup: PlayerLookup; weeksPlayed: number; final?: boolean }) => {
-  const [id, setId] = useState(races[0]?.id);
-  const race = races.find((r) => r.id === id) ?? races[0];
-  if (!race) return null;
+/** One award's race: the rule line, the turf track, the ranked cards and the rating note (shown under that award's tab in Leaders). */
+export const RaceBody = ({ race, lookup, weeksPlayed, final = false }: { race: AwardRace; lookup: PlayerLookup; weeksPlayed: number; final?: boolean }) => {
   const top = race.rows[0]?.total ?? 0;
   const max = Math.max(1, ...race.rows.map((r) => r.parts.filter((p) => p.value > 0).reduce((t, p) => t + p.value, 0)));
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle icon={Crown}>{final ? 'Award race · final ratings' : 'Award race · projected'}</SectionTitle>
-        <div role="tablist" aria-label="Award" className="flex w-full max-w-full overflow-x-auto rounded-lg bg-secondary/50 p-0.5 sm:w-auto text-xs font-semibold">
-          {races.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              role="tab"
-              id={`sz-tab-${r.id}`}
-              aria-selected={r.id === race.id}
-              aria-controls="sz-race-panel"
-              onClick={() => setId(r.id)}
-              className={cn(
-                'min-h-[36px] flex-1 flex-shrink-0 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                r.id === race.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {r.short}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div id="sz-race-panel" role="tabpanel" aria-labelledby={`sz-tab-${race.id}`} className="space-y-2">
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          <span className="font-semibold text-[hsl(var(--gold))]">{race.label}.</span> {race.rule}.
-        </p>
-        {race.rows.length ? (
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
-            <RaceTrack race={race} lookup={lookup} />
-            <ol className="grid gap-2">
+    <div id="sz-race-panel" className="space-y-2">
+      <p className="text-[11px] leading-snug text-muted-foreground">
+        <span className="font-semibold text-[hsl(var(--gold))]">{race.label}.</span> {race.rule}.
+      </p>
+      {race.rows.length ? (
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
+          <RaceTrack race={race} lookup={lookup} />
+          <ol className="grid gap-2">
               {race.rows.map((r, i) => (
                 <li
                   key={r.entry.key}
@@ -212,7 +205,6 @@ export const AwardRaces = ({ races, lookup, weeksPlayed, final = false }: { race
           (INTs + sacks + forced fumbles). One award per player: MVP and OPOY never the same player, a QB never OPOY, rookies (21) only Rookie of the Year. Counted: at
           least half his club's games.
         </p>
-      </div>
     </div>
   );
 };
