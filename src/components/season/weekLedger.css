@@ -1,0 +1,67 @@
+/*
+ * Week by week (SeasonGames.tsx GameLog): the results ledger. One small ticket per game: a result rail on the left
+ * (green win, red loss, gold in the playoffs), the opponent's colour fading across the stub, a faint watermark of its
+ * logo, the pixel week label, the opponent as a club strip, the score with the winning side lit, the margin.
+ * Ticket look ported from the NFL edition's .nu-ticket / .cg-ticket. Rows come from clubVars(opponent): --ax-c1 / --ax-c2.
+ */
+.wk-ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .wk-ledger:not(.wk-ledger--po) { grid-auto-flow: column; grid-template-rows: repeat(var(--r2), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; } }
+@media (min-width: 1100px) { .wk-ledger:not(.wk-ledger--po) { grid-template-rows: repeat(var(--r3), auto); grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .wk-ledger--po { grid-template-columns: repeat(var(--pc, 3), minmax(0, 1fr)); gap: 3px 10px; } }
+
+.wk-row {
+  --wk-res: hsl(var(--line));
+  position: relative; isolation: isolate; overflow: hidden; min-width: 0; height: 42px;
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 36px; align-items: center; gap: 6px; padding: 0 10px 0 0;
+  border-radius: 8px; border: 1px solid hsl(var(--line) / .6);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ax-c1, transparent) 30%, hsl(var(--card))), hsl(var(--card)) 58%);
+  -webkit-mask: radial-gradient(circle 4px at 100% 50%, transparent 98%, #000); mask: radial-gradient(circle 4px at 100% 50%, transparent 98%, #000);
+  transition: translate var(--hv-dur) var(--ease-out), filter var(--hv-dur) var(--ease-out);
+}
+.wk-row.is-w { --wk-res: hsl(145 63% 42%); }
+.wk-row.is-l { --wk-res: hsl(357 80% 62%); }
+.wk-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--wk-res); transform-origin: 0 50%; transition: transform var(--hv-dur) var(--ease-out); }
+.wk-row > :not(.sr-only):not(.wk-wm) { position: relative; z-index: 1; }
+.wk-row > .wk-wm { position: absolute; z-index: 0; left: auto; right: 24px; top: 50%; width: 54px; height: 54px; translate: 0 -50%; opacity: .14; pointer-events: none; transition: opacity var(--hv-dur) var(--ease-out); }
+.wk-row:hover > .wk-wm { opacity: .24; }
+@media (hover: hover) { html:not([data-reduce-motion]):not([data-perf='lite']) .wk-row:hover { translate: 0 calc(var(--hv-lift) * .5); filter: brightness(1.08); } .wk-row:hover::before { transform: scaleX(1.5); } }
+
+.wk-no { font-family: var(--font-pixel, inherit); font-size: 10px; letter-spacing: .06em; text-align: center; padding-left: 4px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.wk-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wk-ha { flex: none; width: 16px; text-align: right; font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.wk-who .club-strip { flex: 0 1 auto; min-width: 0; }
+.wk-rec { flex: none; font-size: 11px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-abbr { display: none; }
+@media (max-width: 479px) { .wk-full { display: none; } .wk-abbr { display: inline; } }
+@media (min-width: 640px) and (max-width: 1399px) { .wk-full { display: none; } .wk-abbr { display: inline; } }
+
+.wk-score { display: inline-flex; align-items: baseline; gap: 3px; font: 700 20px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.wk-score b { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.wk-score b.is-lit { color: hsl(var(--gold)); text-shadow: 0 0 8px hsl(var(--gold) / .45); }
+.wk-score i { font-style: normal; color: hsl(var(--muted-foreground) / .6); }
+.wk-score--todo { font: 600 11px/1 var(--font-body, inherit); letter-spacing: .06em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.wk-mg { text-align: right; font: 700 13px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.wk-mg.is-w { color: hsl(145 63% 48%); }
+.wk-mg.is-l { color: hsl(357 80% 62%); }
+
+/* playoffs: gold rail, the Super Bowl outlined */
+.wk-row.is-post { --wk-res: hsl(var(--gold)); border-color: hsl(var(--gold) / .45); background: linear-gradient(90deg, color-mix(in srgb, var(--ax-c1, transparent) 30%, hsl(var(--card))), color-mix(in srgb, hsl(var(--gold)) 14%, hsl(var(--card))) 96%); }
+.wk-row.is-post.is-w::before { background: linear-gradient(180deg, hsl(var(--gold)), hsl(145 63% 42%)); }
+.wk-row.is-post.is-l::before { background: linear-gradient(180deg, hsl(var(--gold)), hsl(357 80% 62%)); }
+.wk-row.is-post .wk-no { color: hsl(var(--gold)); }
+.wk-ledger--po .wk-row { height: 48px; }
+.wk-row.is-sb { height: 52px; -webkit-mask: none; mask: none; box-shadow: 0 0 0 1px hsl(var(--gold) / .55), 0 0 18px hsl(var(--gold) / .18); }
+.wk-row.is-todo .wk-wm { opacity: .1; }
+.wk-row.is-next { box-shadow: inset 0 0 0 1px hsl(var(--gold) / .7); }
+
+/* the bye: a dashed divider */
+.wk-bye { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; height: 20px; align-self: center; min-width: 0; position: relative; }
+.wk-bye__line { border-top: 1px dashed hsl(var(--line)); height: 0; }
+.wk-bye__tag { position: absolute; left: calc(34px + (100% - 34px) / 2); top: 50%; translate: -50% -50%; padding: 0 6px; background: hsl(var(--background)); font: 600 10px/1 var(--font-body, inherit); letter-spacing: .1em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+
+@media (max-width: 479px) { .wk-row { grid-template-columns: 30px minmax(0, 1fr) auto 34px; gap: 4px; padding-right: 8px; } .wk-wm { right: 16px; } }
+
+.sxc-h__po { margin-left: .25rem; color: hsl(var(--gold)); font-size: 11px; }
+.sxc-pips i.is-b { background: hsl(225 20% 35%); height: 4px; align-self: flex-end; }
+.sxc-pips i.is-x { background: hsl(225 20% 55% / .35); height: 8px; align-self: flex-end; }
+.wk-ledger--po .wk-row { grid-template-columns: 42px minmax(0, 1fr) auto 36px; }

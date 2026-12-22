@@ -2,16 +2,18 @@ import '@/components/stats/visual/recordShelves.css';
 import { InfoTip } from '@/components/ui/InfoTip';
 import './gameRecords.css';
 import './seasonColour.css';
+import './weekLedger.css';
 import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarX2, ListOrdered, Trophy, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GameRecord } from '@/utils/schedule';
 import type { LogGame, SeasonTableRow, SeasonView } from '@/utils/seasonLive';
-import ScoreBar, { ByeBar, WeatherIcons } from './ScoreBar';
+import { WeatherIcons } from './ScoreBar';
+import { findNFLTeam } from '@/utils/nflTeams';
 import TeamLogo from '@/components/timeline/TeamLogo';
 import ClubStrip from '@/components/brand/ClubStrip';
 import { useHubRoute } from '@/components/stats/hub/hashRoute';
-import { BOARD_BG, FormPips, LampGrid, Rating, RESULT_TEXT, ResultChip, ScoreSide, color, isResult, lampText, rate, roundLabel, signed } from './seasonGamesUi';
+import { FormPips, RESULT_TEXT, isResult, rate, roundLabel, signed } from './seasonGamesUi';
 import { displayName } from '@/utils/displayName';
 import { SectionHeader, PixelIcon, clubVars } from '@/components/arcade';
 import type { CSSProperties } from 'react';
@@ -44,46 +46,72 @@ export const useOpenTeam = () => {
 
 /* ---------------- Game log ---------------- */
 
-/** One coached-club game as the page's score bar: away @ home, the coached club's card rimmed in gold, the result and
- * the opponent's record in the footer; a week to play shows the stadium's weather odds, the next one lit. */
-const GameRow = ({ g, coachTeam }: { g: CoachGame; coachTeam: string }) => {
-  if (!g.opp) return <ByeBar week={g.week} />;
+/** The round's short pixel label for a playoff row (Wild Card, Divisional, Conference, Super Bowl). */
+const roundCode = (round?: string) => {
+  const r = (round ?? '').toLowerCase();
+  if (r.includes('super')) return 'SB';
+  if (r.includes('conf')) return 'CONF';
+  if (r.includes('div')) return 'DIV';
+  if (r.includes('wild')) return 'WC';
+  return (round ?? '').slice(0, 4).toUpperCase();
+};
+
+/**
+ * One coached-club game as a ledger line (a small ticket): week, vs / @, the opponent as a club strip that opens the
+ * club, the opponent's record, the score (the winning side lit gold), the margin; a green or red rail replaces the W
+ * chip and the opponent's logo watermarks the stub. The coached club is on every line, so only the opponent shows.
+ * A week to play shows the weather odds, the next one lit.
+ */
+const GameRow = ({ g, year }: { g: CoachGame; year: number }) => {
+  if (!g.opp) {
+    return (
+      <li className="wk-bye" aria-label={`Week ${g.week}: bye week`}>
+        <span className="wk-no" aria-hidden>{g.week}</span>
+        <span className="wk-bye__line" aria-hidden />
+        <span className="wk-bye__tag" aria-hidden>Bye</span>
+      </li>
+    );
+  }
   const home = g.site === 'home';
-  const [away, homeTeam] = home ? [g.opp, coachTeam] : [coachTeam, g.opp];
   const played = g.for !== undefined && g.against !== undefined && !!g.result;
-  const [awayScore, homeScore] = played ? (home ? [g.against, g.for] : [g.for, g.against]) : [undefined, undefined];
   const round = roundLabel(g);
-  const kicker = g.next ? `${round} · Next up` : played ? `${round} · Final` : `${round} · Upcoming`;
-  const aside = played ? (
-    <>
-      {g.oppRecord && <span className="tabular-nums">{g.opp} {g.oppRecord}</span>}
-      <span className="tabular-nums">{signed(g.margin ?? 0)}</span>
-      <ResultChip result={g.result} small />
-    </>
-  ) : (
-    <>
-      {g.oppRecord && <span className="tabular-nums">{g.opp} {g.oppRecord} now</span>}
-      {g.weather && <WeatherIcons w={g.weather} />}
-    </>
-  );
+  const sb = g.playoff && roundCode(g.round) === 'SB';
+  const abbr = findNFLTeam(g.opp)?.abbreviation;
+  const won = g.result === 'W';
+  const lost = g.result === 'L';
+  const srText = played
+    ? `${round}: ${won ? 'won' : lost ? 'lost' : 'tied'} ${g.for}–${g.against} ${home ? 'against' : 'at'} ${g.opp}${g.oppRecord ? ` (${g.oppRecord})` : ''}`
+    : `${round}: ${home ? 'against' : 'at'} ${g.opp}, ${g.next ? 'next up' : 'upcoming'}`;
   return (
-    <ScoreBar
-      away={away}
-      home={homeTeam}
-      awayScore={awayScore}
-      homeScore={homeScore}
-      coach
-      upcoming={!played}
-      next={g.next}
-      playoff={g.playoff}
-      kicker={kicker}
-      aside={aside}
-      srText={
-        played
-          ? `${round}: ${g.result === 'W' ? 'won' : g.result === 'L' ? 'lost' : 'tied'} ${g.for}–${g.against} ${home ? 'against' : 'at'} ${g.opp}${g.oppRecord ? ` (${g.oppRecord})` : ''}`
-          : `${round}: ${home ? 'against' : 'at'} ${g.opp}, ${g.next ? 'next up' : 'upcoming'}`
-      }
-    />
+    <li
+      className={cn('wk-row', g.playoff && 'is-post', sb && 'is-sb', won && 'is-w', lost && 'is-l', !played && 'is-todo', g.next && 'is-next')}
+      style={clubVars(g.opp) as CSSProperties}
+    >
+      <TeamLogo team={g.opp} decorative className="wk-wm" />
+      <span className="sr-only">{srText}</span>
+      <span className="wk-no" aria-hidden>{g.playoff ? roundCode(g.round) : g.week}</span>
+      <span className="wk-who">
+        <span className="wk-ha" aria-hidden>{home ? 'vs' : '@'}</span>
+        <ClubStrip
+          team={g.opp}
+          size="sm"
+          label={abbr ? <><span className="wk-full">{g.opp}</span><span className="wk-abbr">{abbr}</span></> : g.opp}
+          onClick={() => openClubSeason(g.opp!, year || undefined)}
+          ariaLabel={`${g.opp}: open the club`}
+        />
+        {g.oppRecord && <span className="wk-rec" aria-hidden>{g.oppRecord}</span>}
+      </span>
+      {played ? (
+        <span className="wk-score" aria-hidden>
+          <b className={won ? 'is-lit' : undefined}>{g.for}</b>
+          <i>–</i>
+          <b className={lost ? 'is-lit' : undefined}>{g.against}</b>
+        </span>
+      ) : (
+        <span className="wk-score wk-score--todo" aria-hidden>{g.weather ? <WeatherIcons w={g.weather} /> : g.next ? 'Next up' : '—'}</span>
+      )}
+      <span className={cn('wk-mg', won && 'is-w', lost && 'is-l')} aria-hidden>{played ? signed(g.margin ?? 0) : ''}</span>
+    </li>
   );
 };
 
@@ -91,29 +119,42 @@ export const GameLog = ({ season }: { season: ScheduleSeason }) => {
   const regular = season.coachGames.filter((g) => !g.playoff);
   const playoffs = season.coachGames.filter((g) => g.playoff);
   const r = season.coachRecord;
+  const year = Number(String(season.season).replace(/\D/g, ''));
+  const n = regular.length;
   return (
     <div className="sxc space-y-2" style={clubVars(season.coachTeam) as CSSProperties}>
       <h3 className="sxc-h">
         <ListOrdered className="h-4 w-4" aria-hidden /> Week by week
+        {r.playoffs && <span className="sxc-h__po hidden sm:inline">Playoffs {r.playoffs}</span>}
         <span className="sxc-pips" aria-hidden>
-          {regular.filter((g) => g.result).map((g) => (
-            <i key={g.week} className={g.result === 'W' ? 'is-w' : g.result === 'L' ? 'is-l' : ''} />
+          {regular.map((g) => (
+            <i key={g.week} className={!g.opp ? 'is-b' : g.result === 'W' ? 'is-w' : g.result === 'L' ? 'is-l' : 'is-x'} />
           ))}
         </span>
       </h3>
-      <ol ref={listIn} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Regular season">
+      <ol
+        ref={listIn}
+        className="wk-ledger"
+        aria-label="Regular season"
+        style={{ ['--r1' as string]: n, ['--r2' as string]: Math.ceil(n / 2), ['--r3' as string]: Math.ceil(n / 3) } as CSSProperties}
+      >
         {regular.map((g) => (
-          <GameRow key={`${g.week}-${g.round}`} g={g} coachTeam={season.coachTeam} />
+          <GameRow key={`${g.week}-${g.round}`} g={g} year={year} />
         ))}
       </ol>
       {playoffs.length > 0 && (
         <>
           <h4 className="flex items-center gap-1.5 pt-1 text-xs font-bold uppercase tracking-widest text-[hsl(45_100%_60%)]">
-            <Trophy className="h-3.5 w-3.5" aria-hidden /> Playoffs {r.playoffs && <span className="tabular-nums">({r.playoffs})</span>}
+            <Trophy className="h-3.5 w-3.5" aria-hidden /> Playoffs {r.playoffs && <span className="tabular-nums">{r.playoffs}</span>}
           </h4>
-          <ol ref={listIn} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Playoffs">
+          <ol
+            ref={listIn}
+            className="wk-ledger wk-ledger--po"
+            aria-label="Playoffs"
+            style={{ ['--pc' as string]: Math.min(playoffs.length, 3) } as CSSProperties}
+          >
             {playoffs.map((g) => (
-              <GameRow key={`${g.week}-${g.round}`} g={g} coachTeam={season.coachTeam} />
+              <GameRow key={`${g.week}-${g.round}`} g={g} year={year} />
             ))}
           </ol>
         </>
