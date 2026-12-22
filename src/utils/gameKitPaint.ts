@@ -1,6 +1,5 @@
 import { requestSpriteImage, type SpriteImage } from '@/utils/spriteLoader';
-import { DIGITS } from '@/components/collection/art/sprite/digits';
-import { numberInk } from '@/utils/gameSpriteArt';
+import { NUMBER_FONT, NUMBER_KIT } from '@/utils/kitNumberTable';
 import { homeUniform, pantsBands, sleeveBands, sockBands } from '@/components/collection/art/sprite/uniforms';
 
 /**
@@ -190,49 +189,68 @@ const mirrorPixels = (px: Uint8ClampedArray, w: number, h: number) => {
 };
 
 /**
- * JERSEY NUMBER on a real sprite (the save's files carry none): his card number in the 4 x 7 digit font
- * (sprite/digits.ts), solid, in the club's number colour (gameSpriteArt.ts numberInk), over the chest (rows 33-39, centred
- * on column 32) and only on pixels that are jersey (a ball or an arm across the chest stays in front). The jersey colour is
- * the chest's most common solid colour; the spot is the offset within 2 pixels with the most jersey under the digits, and a
- * pose that hides most of the chest draws none. Rows 1-2 of each digit take the number's shade, as the regular sprites do.
- * Runs after the kit paint and the mirror, before the body reshape.
+ * JERSEY NUMBER on a real sprite, drawn the way the NFL edition draws it (its numberize, minus the erase step: this
+ * edition's files carry no baked number): his card number in the game's own 6 x 7 font (kitNumberTable.ts; a lone digit
+ * at x 29, two at 26 and 31, from row 33), in the club's number colour, only on pixels that are jersey (a ball or an arm
+ * in front of the chest stays in front); rows 34-35 are the chest band and take the band's accent colour. A colour that
+ * would vanish on the jersey the club wears (white on white) takes the club's own dark colour. Runs after the kit paint
+ * and the mirror, before the body reshape.
  */
-const drawNumber = (px: Uint8ClampedArray, w: number, h: number, number: number, team: string) => {
-  if (w !== 64 || h < 48) return;
+const NUM_SLOT_X: Record<string, number> = { one: 29, left: 26, right: 31 };
+const drawNumber = (px: Uint8ClampedArray, w: number, h: number, number: number, club: string) => {
+  if (h < 40 || w < 38) return;
   const at = (x: number, y: number) => (y * w + x) * 4;
   const key = (x: number, y: number) => (px[at(x, y)] << 16) | (px[at(x, y) + 1] << 8) | px[at(x, y) + 2];
-  const votes = new Map<number, number>();
-  for (let y = 36; y < 40; y++)
-    for (let x = 26; x < 38; x++) if (px[at(x, y) + 3] === 255) votes.set(key(x, y), (votes.get(key(x, y)) ?? 0) + 1);
-  const jersey = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const vote = (cells: number[]) => {
+    const c = new Map<number, number>();
+    cells.forEach((k) => c.set(k, (c.get(k) ?? 0) + 1));
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  };
+  const solid = (x: number, y: number) => px[at(x, y) + 3] === 255;
+  const chest: number[] = [];
+  for (let y = 36; y < 40; y++) for (let x = 26; x < 38; x++) if (solid(x, y)) chest.push(key(x, y));
+  const jersey = vote(chest)[0];
   if (jersey === undefined) return;
-  // rows 34-35 are the chest band, drawn in the cloth's shade: the digits' rows 1-2 sit on it
-  const band = new Map<number, number>();
-  for (let y = 34; y < 36; y++)
-    for (let x = 27; x < 37; x++) if (px[at(x, y) + 3] === 255) band.set(key(x, y), (band.get(key(x, y)) ?? 0) + 1);
-  const bandKey = [...band].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const isJersey = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < w && y < h && px[at(x, y) + 3] === 255 && (key(x, y) === jersey || ((y === 34 || y === 35) && key(x, y) === bandKey));
-  const digits = String(number).slice(0, 2).split('').map(Number);
-  const gw = digits.length === 1 ? 4 : 9;
-  const cells: [number, number][] = [];
-  digits.forEach((d, di) => DIGITS[d].forEach((r, gy) => [...r].forEach((ch, gx) => ch === '#' && cells.push([di * 5 + gx, gy]))));
-  const x0 = Math.round(32 - gw / 2);
-  let best: { dx: number; dy: number; cover: number } | null = null;
-  for (let dy = -2; dy <= 2; dy++)
-    for (let dx = -2; dx <= 2; dx++) {
-      let cover = 0;
-      cells.forEach(([gx, gy]) => isJersey(x0 + dx + gx, 33 + dy + gy) && cover++);
-      if (!best || cover > best.cover || (cover === best.cover && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy))) best = { dx, dy, cover };
+  const bg: Record<number, number> = {};
+  for (const y of [34, 35]) {
+    const row: number[] = [];
+    for (let x = 27; x < 37; x++) if (solid(x, y)) row.push(key(x, y));
+    bg[y] = vote(row)[0];
+  }
+  const kit = NUMBER_KIT[club];
+  const nc: RGB = kit?.nc ?? [255, 255, 255];
+  const acc0: RGB = kit?.acc ?? nc;
+  const lumOf = (c: RGB) => {
+    const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const contrast = (a: RGB, b: RGB) => (Math.max(lumOf(a), lumOf(b)) + 0.05) / (Math.min(lumOf(a), lumOf(b)) + 0.05);
+  const jerseyRgb: RGB = [(jersey >> 16) & 255, (jersey >> 8) & 255, jersey & 255];
+  const u = homeUniform(club);
+  const readable = (c: RGB, bgc: RGB): RGB => {
+    if (contrast(c, bgc) >= 3) return c;
+    const cands = [kit?.acc, rgbOf(u.pants), rgbOf(u.socks), rgbOf(u.trim), [0, 0, 0] as RGB, [255, 255, 255] as RGB].filter(Boolean) as RGB[];
+    return cands.find((x) => contrast(x, bgc) >= 3) ?? c;
+  };
+  const nc2 = readable(nc, jerseyRgb);
+  const bg34 = bg[34] !== undefined ? ([(bg[34] >> 16) & 255, (bg[34] >> 8) & 255, bg[34] & 255] as RGB) : jerseyRgb;
+  const acc: RGB = readable(nc2 === nc ? acc0 : nc2, bg34);
+  const s = String(number);
+  s.split('').forEach((d, i) => {
+    const slot = s.length === 1 ? 'one' : i === 0 ? 'left' : 'right';
+    const g = NUMBER_FONT[`${d}|${slot}`] ?? NUMBER_FONT[`${d}|${slot === 'left' ? 'right' : 'left'}`] ?? NUMBER_FONT[`${d}|one`] ?? NUMBER_FONT[`${d}|right`] ?? NUMBER_FONT[`${d}|left`];
+    if (!g) return;
+    for (let gy = 0; gy < 7; gy++) {
+      for (let gx = 0; gx < 6; gx++) {
+        if (g[gy][gx] !== '#') continue;
+        const x = NUM_SLOT_X[slot] + gx;
+        const y = 33 + gy;
+        if (!solid(x, y)) continue;
+        const band = y === 34 || y === 35;
+        if (key(x, y) !== (band ? bg[y] : jersey)) continue;
+        [px[at(x, y)], px[at(x, y) + 1], px[at(x, y) + 2]] = band ? acc : nc2;
+      }
     }
-  if (!best || best.cover < cells.length * 0.8) return;
-  const { ink, stem } = numberInk(team, [(jersey >> 16) & 255, (jersey >> 8) & 255, jersey & 255]);
-  cells.forEach(([gx, gy]) => {
-    const x = x0 + best!.dx + gx;
-    const y = 33 + best!.dy + gy;
-    if (!isJersey(x, y)) return;
-    const c = gy === 1 || gy === 2 ? stem : ink;
-    [px[at(x, y)], px[at(x, y) + 1], px[at(x, y) + 2]] = c;
   });
 };
 

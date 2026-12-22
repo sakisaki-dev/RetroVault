@@ -177,7 +177,7 @@ const GameSprite = (props: GameSpriteProps) => {
   );
   const [boxRef, nearSeen] = useNearViewport();
   const near = !!props.eager || nearSeen;
-  const shaped = useProcessed(nfl?.src, nfl?.paint, nfl ? body.rows : 0, nfl ? body.cols : 0, nfl?.cx ?? 31.5, nfl?.foot ?? 58, near, kind === 'figure' ? number : undefined, club ?? '', kind === 'figure' ? flip : false);
+  const shaped = useProcessed(nfl?.src, nfl?.paint, nfl ? body.rows : 0, nfl ? body.cols : 0, nfl?.cx ?? 31.5, nfl?.foot ?? 58, near, kind === 'figure' ? number : undefined, findNFLTeam(club || current)?.name ?? '', kind === 'figure' ? flip : false);
   // the sprite index is still loading: his box stands with its placeholder rather than collapsing
   const indexLoading = useSpritesLoading();
   const [loadedSrc, setLoadedSrc] = useState('');
