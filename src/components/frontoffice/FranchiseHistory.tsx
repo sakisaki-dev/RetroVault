@@ -7,6 +7,7 @@ import type { Player } from '@/types/player';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { FEATURED_PER_STINT, fmtPct, seasonRecord, yourScore, type Stint } from '@/utils/frontOffice';
 import CoachStand from './CoachStand';
+import FoFold from './FoFold';
 import { FinishTag } from './SeasonLog';
 import { staggerStyle, teamVars, yearSpan } from './shared';
 import { peekProps } from '@/components/peek/peekProps';
@@ -24,17 +25,11 @@ const FranchiseHistory = ({ stints, onPlayerSelect, numberFor }: FranchiseHistor
   const phone = usePhone();
 
   return (
-    <section aria-labelledby="fo-history" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id="fo-history" className="section-title min-w-0 flex-1">
-          Franchise history
-        </h2>
-        <p className="text-xs text-muted-foreground max-sm:basis-full">
-          {real
-            ? `${stints.length} coaching stints in order, from the season-by-season history.`
-            : `${stints.length} stints in order. Years span each stint's Super Bowl seasons.`}
-        </p>
-      </div>
+    <FoFold
+      id="fo-history"
+      title="Franchise history"
+      note={real ? `${stints.length} stints` : `${stints.length} stints · Super Bowl years`}
+    >
       <ol className="space-y-2.5">
         {stints.map((s, i) => {
           const team = findNFLTeam(s.team);
@@ -165,7 +160,7 @@ const FranchiseHistory = ({ stints, onPlayerSelect, numberFor }: FranchiseHistor
           );
         })}
       </ol>
-    </section>
+    </FoFold>
   );
 };
 

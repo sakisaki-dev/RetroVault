@@ -103,8 +103,8 @@ const FrontOfficeTab = () => {
       {stage >= 4 && <FranchiseHistory stints={stints} onPlayerSelect={setSelected} numberFor={numberFor} />}
       {stage >= 5 && (
         <>
-          {(content.rivalries.length > 0 || nemeses.length > 0) && (
-            <RivalsPanel rivalries={editionRotate(content.rivalries, content.edition, 'fo-rivals')} nemeses={nemeses} resume={resume} />
+          {content.rivalries.length > 0 && (
+            <RivalsPanel rivalries={editionRotate(content.rivalries, content.edition, 'fo-rivals')} resume={resume} />
           )}
           {rows.length > 0 && <SeasonLog rows={rows} games={resume.games} />}
           <SyncPanel />

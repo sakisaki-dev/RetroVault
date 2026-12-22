@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import type { Rivalry } from '@/utils/leagueContent';
 import type { HeadToHead } from '@/utils/schedule';
 import { findNFLTeam } from '@/utils/nflTeams';
-import { rivalryGames, yourScore, type Nemesis, type Resume, type YourGame } from '@/utils/frontOffice';
+import { rivalryGames, yourScore, type Resume, type YourGame } from '@/utils/frontOffice';
 import { staggerStyle, teamVars } from './shared';
 import { useLeague } from '@/context/LeagueContext';
 import { matchPlayerByName } from '@/utils/leagueContent';
@@ -12,6 +12,7 @@ import { useLeagueContent } from '@/utils/leagueContent';
 import { rivalryFilesOf } from '@/utils/rivalryFiles';
 import { RivalryFileStrip } from '@/components/rivalry/RivalryFilesRow';
 import NumText from '@/components/motion/NumText';
+import FoFold from './FoFold';
 
 /** A rival player's name: press and hold for his quick look */
 const RivalName = ({ name }: { name: string }) => {
@@ -63,20 +64,16 @@ const record = (games: YourGame[]) => {
 
 interface RivalsPanelProps {
   rivalries: Rivalry[];
-  nemeses: Nemesis[];
   resume: Resume;
 }
 
-const RivalsPanel = ({ rivalries, nemeses, resume }: RivalsPanelProps) => {
+const RivalsPanel = ({ rivalries, resume }: RivalsPanelProps) => {
   // A lasting rivalry (or a past one) has its own file: its meetings live there, the panel links to it
   const { content } = useLeagueContent();
   const files = rivalryFilesOf(content);
   return (
-  <section aria-labelledby="fo-rivals" className="space-y-3">
-    <h2 id="fo-rivals" className="section-title">
-      Rivals
-    </h2>
-    <div className={cn('grid gap-3', rivalries.length && nemeses.length && 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
+  <FoFold id="fo-rivals" title="Rivals" note={`${rivalries.length} ${rivalries.length === 1 ? 'rivalry' : 'rivalries'}`}>
+    <div className="grid gap-3">
       {rivalries.length > 0 && (
         <div className="flex flex-col gap-3">
           {rivalries.map((r, i) => {
@@ -169,38 +166,8 @@ const RivalsPanel = ({ rivalries, nemeses, resume }: RivalsPanelProps) => {
           })}
         </div>
       )}
-      {nemeses.length > 0 && (
-        <div className="fo-panel fo-nem space-y-3 p-4 sm:p-5">
-          <div>
-            <h3 className="font-display text-lg uppercase">Teams that beat you</h3>
-            <p className="text-xs text-muted-foreground">Every Super Bowl loss, with your full head-to-head against that team.</p>
-          </div>
-          <ul className="divide-y divide-border/50">
-            {nemeses.map((n, i) => {
-              const team = findNFLTeam(n.team);
-              const lossYears = n.games.filter((g) => !g.won).map((g) => `Y${g.year}`);
-              return (
-                <li key={n.team} className="stagger-in flex items-center gap-3 py-2.5" style={staggerStyle(i)}>
-                  <TeamLogo team={team ?? n.team} size={36} decorative />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{team?.fullName ?? n.team}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      Beat you in {lossYears.join(', ')}
-                      {n.wins ? ` · you won ${n.games.filter((g) => g.won).map((g) => `Y${g.year}`).join(', ')}` : ' · no revenge yet'}
-                    </p>
-                  </div>
-                  <span className={cn('lamp', n.wins > n.losses ? 'text-accent' : n.wins < n.losses ? 'text-destructive' : '')}>
-                    <span className="sr-only">Head to head: </span>
-                    <b>{n.wins}</b>–{n.losses}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </div>
-  </section>
+  </FoFold>
   );
 };
 
