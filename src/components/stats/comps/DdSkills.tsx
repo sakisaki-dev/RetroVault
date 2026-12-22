@@ -1,22 +1,28 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Player } from '@/types/player';
 import { cn } from '@/lib/utils';
 import { overallBoard, skillBoard, type Overall, type SkillBoard, type SkillGrade } from '@/config/skillGrades';
 import { ordinal } from '../analytics/viz';
 import { DdBar, GradeChip } from './ddParts';
 import LeaderboardPeek, { type PeekBoard } from './LeaderboardPeek';
+import { displayName } from '@/utils/displayName';
+import { CAREER_LABEL } from '@/config/ovr';
 
 interface Props {
   player: Player;
   /** Official OVR (the only OVR on the page). */
   ovr: number | undefined;
-  /** Which rating `ovr` is: SZN (this season) or OVR (career) */
+  /** Which rating `ovr` is: SZN (this season) or CAR (career) */
   ovrLabel?: string;
   traits: SkillGrade[];
   overall: Overall | null;
   /** League players (the grade pools are built from these) */
   players: Player[];
   onOpenPlayer: (p: Player) => void;
+  /** The Season panel: stacked under the Skill tile (left column on a desktop) */
+  below?: ReactNode;
+  /** The overall leaderboard computed exactly like `overall` (its scope and fold), so the tile and its list agree */
+  overallList?: () => PeekBoard;
 }
 
 const toPeek = (title: string, metric: string, pos: string, b: SkillBoard): PeekBoard => ({
@@ -30,23 +36,27 @@ const toPeek = (title: string, metric: string, pos: string, b: SkillBoard): Peek
 });
 
 /** Broadcast-style rating cards: one letter grade per play-style skill, graded by percentile within the position. */
-const DdSkills = ({ player, ovr, ovrLabel = 'OVR', traits, overall, players, onOpenPlayer }: Props) => {
+const DdSkills = ({ player, ovr, ovrLabel = CAREER_LABEL, traits, overall, players, onOpenPlayer, below, overallList }: Props) => {
   const graded = traits.filter((t) => t.grade);
   if (!graded.length) {
     return (
-      <p className="glass-card p-4 text-sm text-muted-foreground">
-        No graded skills yet: too few of {player.name}&rsquo;s rates are on record. Grades appear once he has the stats for them.
-      </p>
+      <div className="space-y-3">
+        <p className="glass-card p-4 text-sm text-muted-foreground">
+          No graded skills yet: too few of {displayName(player.name)}&rsquo;s rates are on record. Grades appear once he has the stats for them.
+        </p>
+        {below}
+      </div>
     );
   }
   const best = [...graded].sort((a, b) => b.percentile - a.percentile)[0];
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:block lg:space-y-3">
       {overall && (
         <LeaderboardPeek
           player={player}
           onOpenPlayer={onOpenPlayer}
-          getBoard={() => toPeek('Skill rating', 'Overall skill grade', player.position, overallBoard(players, player.position))}
+          getBoard={() => overallList?.() ?? toPeek('Skill rating', 'Overall skill grade', player.position, overallBoard(players, player.position))}
           self={() => ({
             player,
             display: String(overall.rating),
@@ -57,11 +67,11 @@ const DdSkills = ({ player, ovr, ovrLabel = 'OVR', traits, overall, players, onO
             type="button"
             aria-label={`Skill grade ${overall.grade.grade}, skill rating ${overall.rating}. Show the ${player.position} leaderboard`}
             className={cn(
-              'rbk-chip glass-card flex flex-row items-center gap-4 p-4 text-left hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold lg:flex-col lg:items-start',
+              'rbk-chip glass-card flex w-full flex-col items-start gap-2 p-2.5 max-lg:h-full text-left hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold lg:gap-4 lg:p-4',
               overall.grade.grade === 'S' && 'dd-card--s',
             )}
           >
-            <GradeChip grade={overall.grade} size="xl" />
+            <GradeChip grade={overall.grade} size="xl" className="max-lg:h-11 max-lg:min-w-[2.9rem] max-lg:text-3xl" />
             <div className="min-w-0 space-y-1.5">
               <p className="font-pixel text-[9px] uppercase text-gold">Skill grade</p>
               <div className="flex flex-wrap gap-1.5">
@@ -74,16 +84,13 @@ const DdSkills = ({ player, ovr, ovrLabel = 'OVR', traits, overall, players, onO
                   Skill rating <b>{overall.rating}</b>
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Skill rating: per-game skills only, ignores career length and awards.</p>
-              <p className="text-xs text-muted-foreground">
-                {ordinal(overall.pct)} percentile across his {graded.length} skill{graded.length === 1 ? '' : 's'} among {player.position}s. Best:{' '}
-                <b className="text-foreground">{best.trait.name}</b>.
-              </p>
             </div>
           </button>
         </LeaderboardPeek>
       )}
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={`${player.name} skill grades`}>
+      {below}
+      </div>
+      <ul className="grid-fill-last grid grid-cols-2 gap-2 xl:grid-cols-3 max-sm:[&>li:last-child:nth-child(odd)]:col-span-2" aria-label={`${displayName(player.name)} skill grades`}>
         {traits.map((t, i) => {
           const s = t.grade?.grade === 'S';
           return (
@@ -110,7 +117,7 @@ const DdSkills = ({ player, ovr, ovrLabel = 'OVR', traits, overall, players, onO
                   <GradeChip grade={t.grade} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate font-display text-base font-bold uppercase tracking-wide">{t.trait.name}</span>
+                      <span className="min-w-0 font-display text-base font-bold uppercase leading-tight tracking-wide max-sm:text-[13px] sm:truncate">{t.trait.name}</span>
                       <span className="shrink-0 font-mono text-xs tabular-nums text-chalk">{t.display}</span>
                     </div>
                     <DdBar pct={t.grade ? t.percentile : null} color={t.grade?.color} label={`${t.trait.name} percentile`} />
