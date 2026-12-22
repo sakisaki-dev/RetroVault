@@ -253,6 +253,7 @@ const RulesPopover = () => (
         Claim a chosen player&apos;s Base card for {TIERS.map((t) => `${t.label} ${CLAIM_COST[t.key].toLocaleString()}`).join(', ')} shards (a Legend claim
         for a Legendary). Upgrading one finish costs {CRAFT_COST.silver}/{CRAFT_COST.gold}/{CRAFT_COST.holo.toLocaleString()} (Silver/Gold/Holo), ×{' '}
         {TIERS.slice(1).map((t) => `${t.label} ${CRAFT_TIER_MULTIPLIER[t.key]}`).join(', ')} and × art ({VARIANTS.filter((v) => isCraftable(v.key) && CRAFT_VARIANT_MULTIPLIER[v.key] !== 1).map((v) => `${v.short} ${CRAFT_VARIANT_MULTIPLIER[v.key]}`).join(', ')}). Open any card to claim or upgrade it (any art but the Autograph).
+        A pull that would be an exact duplicate of a card you own (or of one earlier in the pack) first re-picks its player once, in the same tier; its finish and art stay as rolled and Autographs are never re-picked. Trade-ups take 8 cards, 25 for Epic to Legendary.
       </p>
       <p className="mt-3 font-semibold">Card stats</p>
       <p className="mt-0.5 text-muted-foreground">

@@ -28,7 +28,7 @@ const STRIP_MAX = 60;
  * common art he is missing; finish upgrades happen in the card detail. The chosen legend's card stands on the anvil
  * beside a shard gauge (the balance against the claim, the packs still to go) and the Claim button. Any player can be
  * claimed (owner, 2026-11-17: "shouldn't we be able to trade for anybody"), priced by his tier (CLAIM_COST: Common 150,
- * Rare 300, Epic 600, Legendary 1,000): tier chips (Legendary first) and a name search pick who the swipeable strip
+ * Rare 400, Epic 1,200, Legendary 5,000): tier chips (Legendary first) and a name search pick who the swipeable strip
  * shows (club logo, surname, position and OVR, price, not owned / new art), the best OVR first, up to STRIP_MAX.
  */
 const ShardWorkshop = ({ cards, owned, shards, perPack, onOpen }: Props) => {

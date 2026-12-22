@@ -175,16 +175,17 @@ export const variantWeights = (type: PackType, tier: Tier, finish: Finish): Weig
 
 /**
  * Standard pack odds are the baseline. Targets per card (owner: "Holos are supposed to be super rare, same goes for
- * legendary players"): Silver about 1 in 9, Gold about 1 in 50, Holo about 1 in 350; Epic player about 1 in 17,
- * Legendary player about 1 in 100. Premium and Elite improve them (Elite Legendary about 1 in 33, Holo about 1 in
- * 200) but never make a Holo or a Legendary routine; Holo Showcase packs hold one guaranteed Holo. The shard path
+ * legendary players"): Silver about 1 in 9, Gold about 1 in 50, Holo about 1 in 350; Epic player about 1 in 11,
+ * Legendary player about 1 in 330 (economy retune 2026-12: "A with all the add-ons"). Premium and Elite improve them
+ * (Elite Legendary about 1 in 65, Holo about 1 in 200) but never make a Holo or a Legendary routine; Holo Showcase
+ * packs hold one guaranteed Holo. The shard path
  * (claims and finish upgrades below) is how a chosen card is worked toward on purpose.
  */
 export const PACKS: Record<PackType, PackSpec> = {
   standard: {
     label: 'Standard Pack',
     size: 3,
-    tiers: { common: 75, rare: 18, epic: 6, legendary: 1 },
+    tiers: { common: 68, rare: 22.7, epic: 9, legendary: 0.3 },
     finishes: {
       common: { base: 86.5, silver: 11.2, gold: 2, holo: 0.3 },
       rare: { base: 87, silver: 10.8, gold: 1.95, holo: 0.25 },
@@ -197,7 +198,7 @@ export const PACKS: Record<PackType, PackSpec> = {
   premium: {
     label: 'Premium Pack',
     size: 4,
-    tiers: { common: 66, rare: 24, epic: 8.5, legendary: 1.5 },
+    tiers: { common: 60, rare: 26.5, epic: 12.5, legendary: 1 },
     finishes: {
       common: { base: 80, silver: 15, gold: 4.5, holo: 0.5 },
       rare: { base: 81, silver: 14.5, gold: 4.1, holo: 0.4 },
@@ -210,7 +211,7 @@ export const PACKS: Record<PackType, PackSpec> = {
   elite: {
     label: 'Elite Pack',
     size: 5,
-    tiers: { common: 52, rare: 30, epic: 15, legendary: 3 },
+    tiers: { common: 44, rare: 32, epic: 22.5, legendary: 1.5 },
     finishes: {
       common: { base: 74, silver: 20, gold: 5.5, holo: 0.5 },
       rare: { base: 75, silver: 19.5, gold: 5, holo: 0.5 },
@@ -224,7 +225,7 @@ export const PACKS: Record<PackType, PackSpec> = {
     label: 'Perfect Season Pack',
     size: 5,
     // The two regular slots use Elite odds; the three chase slots follow PERFECT_CHASE_*
-    tiers: { common: 52, rare: 30, epic: 15, legendary: 3 },
+    tiers: { common: 44, rare: 32, epic: 22.5, legendary: 1.5 },
     finishes: {
       common: { base: 74, silver: 20, gold: 5.5, holo: 0.5 },
       rare: { base: 75, silver: 19.5, gold: 5, holo: 0.5 },
@@ -232,13 +233,13 @@ export const PACKS: Record<PackType, PackSpec> = {
       legendary: { base: 80, silver: 16, gold: 3.7, holo: 0.3 },
     },
     variants: VARIANT_ODDS.chase,
-    guarantee: '5 cards: 2 at Elite odds, then 3 chase cards, each an Epic-or-better player (1 in 5 Legendary) at Silver or better; about 1 pack in 25 holds a Legendary Holo.',
+    guarantee: '5 cards: 2 at Elite odds, then 3 chase cards, each an Epic-or-better player (1 in 12 Legendary) at Silver or better; about 1 pack in 25 holds a Legendary Holo.',
   },
   holo: {
     label: 'Holo Showcase Pack',
     size: 5,
     // HOLO_PACK_SLOTS guaranteed Holo cards (tier from HOLO_SLOT_TIER); the other slots roll these Elite odds
-    tiers: { common: 52, rare: 30, epic: 15, legendary: 3 },
+    tiers: { common: 44, rare: 32, epic: 22.5, legendary: 1.5 },
     finishes: {
       common: { base: 74, silver: 20, gold: 5.5, holo: 0.5 },
       rare: { base: 75, silver: 19.5, gold: 5, holo: 0.5 },
@@ -246,7 +247,7 @@ export const PACKS: Record<PackType, PackSpec> = {
       legendary: { base: 80, silver: 16, gold: 3.7, holo: 0.3 },
     },
     variants: VARIANT_ODDS.chase,
-    guarantee: '5 cards: 1 guaranteed Holo (any tier, Legendary 1 in 25), the rest at Elite odds.',
+    guarantee: '5 cards: 1 guaranteed Holo (any tier, Legendary 1 in 67), the rest at Elite odds.',
   },
   exchange: {
     label: 'Legends Exchange',
@@ -278,7 +279,7 @@ export const COUNTED_PACKS: CountedPack[] = ['standard', 'premium', 'elite', 'ho
  * routine; one Holo keeps the pack special without handing out the rarest finish by the handful.
  */
 export const HOLO_PACK_SLOTS = 1;
-export const HOLO_SLOT_TIER: Weights<Tier> = { common: 50, rare: 30, epic: 16, legendary: 4 };
+export const HOLO_SLOT_TIER: Weights<Tier> = { common: 50, rare: 30, epic: 18.5, legendary: 1.5 };
 
 /** Premium: finish odds for the last card when the first three were all Base. */
 export const PREMIUM_GUARANTEE_FINISH: FinishTable = {
@@ -288,22 +289,22 @@ export const PREMIUM_GUARANTEE_FINISH: FinishTable = {
   legendary: { base: 0, silver: 92, gold: 7.8, holo: 0.2 },
 };
 /** Elite: tier odds for the last card when the first four had no Epic or Legendary player. */
-export const ELITE_GUARANTEE_TIER: Weights<Tier> = { common: 0, rare: 0, epic: 92, legendary: 8 };
+export const ELITE_GUARANTEE_TIER: Weights<Tier> = { common: 0, rare: 0, epic: 96, legendary: 4 };
 
 /** Perfect Season pack: chase slots, each a Legendary-tier Holo with this chance… */
 export const PERFECT_CHASE_SLOTS = 3;
 export const PERFECT_CHASE_HOLO_CHANCE = 0.01;
 /** …and otherwise an Epic-or-better player rolled from these tier odds, at one of these finishes. */
-export const PERFECT_CHASE_FALLBACK_TIER: Weights<Tier> = { common: 0, rare: 0, epic: 80, legendary: 20 };
+export const PERFECT_CHASE_FALLBACK_TIER: Weights<Tier> = { common: 0, rare: 0, epic: 92, legendary: 8 };
 export const PERFECT_CHASE_FALLBACK_FINISH: Weights<Finish> = { base: 0, silver: 62, gold: 36, holo: 2 };
 
 // ---------- Shards: duplicates in, claims and finish upgrades out ----------
 
 /**
  * Shards from a duplicate (same player, variant, finish and kit already owned), by finish, × DUPLICATE_TIER_MULTIPLIER.
- * The pool is small (about 130 players), so duplicates come quickly; they fund the deliberate path: claim a chosen
- * player's card, then upgrade it a finish at a time. Pacing for an active player (scripts/simulate_packs.ts): a
- * Legend claim in about a week, Gold on a chosen card in about two, Holo only after several weeks.
+ * The pool is about 600 players, so duplicates build slowly; they fund the deliberate path: claim a chosen
+ * player's card (CLAIM_COST: a Legend claim is 5,000 shards, a long goal), then upgrade it a finish at a time.
+ * Pacing for an active player: scripts/simulate_packs.ts and the economy retune (docs/CLAUDE_REFERENCE.md).
  */
 export const DUPLICATE_SHARDS: Weights<Finish> = { base: 5, silver: 12, gold: 40, holo: 150 };
 /** Flat shards for every pack opened, so the shard path moves from day one (before duplicates pile up). */
@@ -329,7 +330,7 @@ export const nextFinish = (f: Finish): Exclude<Finish, 'base'> | null => (f === 
  * Claim: shards buy a chosen player's Base card (a "Legend claim" for a Legendary player), in the most common art
  * variant he is still missing (CLAIM_VARIANTS order; never the Autograph, which stays a pull).
  */
-export const CLAIM_COST: Weights<Tier> = { common: 150, rare: 300, epic: 600, legendary: 1000 };
+export const CLAIM_COST: Weights<Tier> = { common: 150, rare: 400, epic: 1200, legendary: 5000 };
 export const CLAIM_VARIANTS: Variant[] = ['number', 'jersey', 'topps', 'locker'];
 export const claimCost = (tier: Tier) => CLAIM_COST[tier];
 /** The variant a claim would add for this player, or null when every claimable variant is owned. */
@@ -1179,12 +1180,37 @@ export const groupByTier = <P,>(pool: P[], tierOf: (p: P) => Tier): Record<Tier,
 };
 
 /**
+ * True when a rolled card would be an exact duplicate (same player, art, finish, kit and Prizm parallel) of a card in
+ * `owned` or of one already rolled for this pack (`soFar`). Mirrors applyPull's duplicate test, legacy kits included.
+ */
+export const isDuplicateRoll = (
+  owned: Record<string, OwnedCard>,
+  soFar: RolledCard[],
+  c: Pick<RolledCard, 'player' | 'variant' | 'finish' | 'kit' | 'prizm'>,
+  kits?: KitSource,
+): boolean => {
+  const k = cardKey(c.player);
+  if (soFar.some((o) => cardKey(o.player) === k && o.variant === c.variant && o.finish === c.finish && o.kit === c.kit && o.prizm?.c === c.prizm?.c)) return true;
+  const pv = owned[k]?.variants[c.variant];
+  const n = pv?.counts[c.finish];
+  if (!pv || !n) return false;
+  const had: Record<string, number> = {};
+  Object.entries(pv.kits?.[c.finish] ?? {}).forEach(([id, m]) => {
+    const real = id === LEGACY_KIT && kits ? kits.legacy(c.player, c.variant, c.finish) : id;
+    had[real] = (had[real] ?? 0) + m;
+  });
+  if (!Object.keys(had).length) had[kits ? kits.legacy(c.player, c.variant, c.finish) : LEGACY_KIT] = n;
+  if (!had[c.kit]) return false;
+  return !c.prizm || (pv.prizm?.[c.finish] ?? []).some((x) => x.c === c.prizm!.c);
+};
+
+/**
  * Rolls a pack without touching storage (the odds simulation calls this directly). Each slot rolls a
  * tier (empty tiers drop out), a random player of that tier (no repeats within a pack while the tier
  * has others), then a finish, an art variant and (with a kit source) a kit. Guarantees apply to the last slot only when
- * still unmet. Without `kits` every card is home (and the rolls before it are unchanged).
+ * still unmet. With `owned` (the binder), an exact duplicate re-picks its player once (see push). Without `kits` every card is home (and the rolls before it are unchanged).
  */
-export const rollPack = (type: EarnablePack, pool: TierPool, rng: Rng = Math.random, kits?: KitSource): RolledCard[] => {
+export const rollPack = (type: EarnablePack, pool: TierPool, rng: Rng = Math.random, kits?: KitSource, owned?: Record<string, OwnedCard>): RolledCard[] => {
   const spec = PACKS[type];
   const has = (t: Tier) => pool[t].length > 0;
   const taken = new Set<string>();
@@ -1200,10 +1226,25 @@ export const rollPack = (type: EarnablePack, pool: TierPool, rng: Rng = Math.ran
   };
   // Order of rolls per card: tier → player → finish (already rolled by the caller) → variant → kit → Prizm parallel
   const push = (tier: Tier, finish: Finish, slot: RolledCard['slot']) => {
-    const player = playerOf(tier);
+    let player = playerOf(tier);
     const variant = pick(variantWeights(type, tier, finish), rng) ?? LEGACY_VARIANT;
-    const kit = kits ? rollKit(type, kits.of(player.team), variant, rng) : 'home';
-    const prizm = rollPrizm(type, variant, rng);
+    let kit = kits ? rollKit(type, kits.of(player.team), variant, rng) : 'home';
+    let prizm = rollPrizm(type, variant, rng);
+    // Duplicate re-pull (economy retune 2026-12): an exact duplicate of the binder (as it stood when the pack was
+    // opened) or of an earlier card in this pack re-picks ONLY the player, once, in the same tier; finish and art stay
+    // as rolled and kit and parallel are rolled again for the new player. The Autograph is never re-rolled.
+    if (owned && variant !== 'auto' && isDuplicateRoll(owned, out, { player, variant, finish, kit, prizm }, kits)) {
+      const others = pool[tier].filter((p) => cardKey(p) !== cardKey(player));
+      if (others.length) {
+        const free = others.filter((p) => !taken.has(cardKey(p)));
+        const from = free.length ? free : others;
+        taken.delete(cardKey(player));
+        player = from[Math.floor(rng() * from.length)];
+        taken.add(cardKey(player));
+        kit = kits ? rollKit(type, kits.of(player.team), variant, rng) : 'home';
+        prizm = rollPrizm(type, variant, rng);
+      }
+    }
     out.push({ player, tier, finish, variant, kit, ...(prizm ? { prizm } : {}), slot });
   };
   const regular = () => {
@@ -1286,7 +1327,7 @@ export type AutographFreezer = (player: Player) => AutographSnapshot | null;
 export const openPack = (type: PackType, pool: TierPool, freeze?: AutographFreezer, kits?: KitSource): PackCard[] | null => {
   const s = readCollection();
   if (packCount(s, type) <= 0) return null;
-  const rolled = type === 'exchange' ? exchangeCards(s.exchange[0], pool, Math.random, kits) : rollPack(type, pool, Math.random, kits);
+  const rolled = type === 'exchange' ? exchangeCards(s.exchange[0], pool, Math.random, kits) : rollPack(type, pool, Math.random, kits, s.cards);
   if (!rolled.length) return null;
   const perfect = type === 'perfect' && !s.perfect[0]?.gift ? s.perfect[0] : undefined;
   const cards = { ...s.cards };
