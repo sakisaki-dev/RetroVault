@@ -25,6 +25,8 @@ import { GameLog, GameRecords, NoScores, SectionTitle } from '@/components/seaso
 import { InjuryReport, type PlayerLookup } from '@/components/season/LivePanels';
 import { HeadToHeadGrid } from '@/components/season/scheduleParts';
 import PlayoffHistory from '@/components/season/PlayoffHistory';
+import PlayoffSeeds from '@/components/season/PlayoffSeeds';
+import { canPick } from '@/utils/playoffPicture';
 import '@/components/season/season.css';
 import PixelLoader from '@/components/ui/PixelLoader';
 import { useTabRest } from '@/hooks/useDeferredStage';
@@ -42,6 +44,7 @@ const PANE_TABS: readonly PageTab<SeasonPane>[] = [
   { value: 'scores', label: 'Scores', Icon: Flag },
   { value: 'standings', label: 'Standings', short: 'Table', Icon: ListOrdered },
   { value: 'leaders', label: 'Leaders', Icon: Star },
+  { value: 'playoffs', label: 'Playoffs', Icon: Trophy },
   { value: 'power', label: 'Power', Icon: TrendingUp },
   { value: 'alltime', label: 'All-time', Icon: History },
 ];
@@ -186,7 +189,8 @@ const SeasonTab = () => {
   const hasAllTime = schedule.records.length > 0 || Object.keys(schedule.headToHead).length > 0 || !!live?.coachHistory?.length;
   const span = past.length ? `${past[past.length - 1].season}–${past[0].season}` : '';
   const scoredWeeks = playedThrough(season?.weeks);
-  const tabs = hasAllTime ? PANE_TABS : PANE_TABS.filter((t) => t.value !== 'alltime');
+  const pickable = canPick(season ?? ({ table: [] } as unknown as SeasonView));
+  const tabs = PANE_TABS.filter((t) => (hasAllTime || t.value !== 'alltime') && (pickable || t.value !== 'playoffs'));
   const shownPane = tabs.some((t) => t.value === pane) ? pane : 'scores';
 
   return (
@@ -259,6 +263,7 @@ const SeasonTab = () => {
                   {isLive && <LiveSections.Injuries s={live!} />}
                 </>
               )}
+              {shownPane === 'playoffs' && pickable && <PlayoffSeeds season={season} />}
               {shownPane === 'power' && (
                 <>
                   <PowerLadder season={season} />

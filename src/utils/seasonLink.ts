@@ -35,12 +35,12 @@ export const openSeasonDivision = (div: string) => {
 };
 
 /**
- * The Season page's views (UX audit 4.6, option A, owner: "A"): Scores, Standings, Leaders, Power, All-time. The hash
+ * The Season page's views (UX audit 4.6, option A, owner: "A"): Scores, Standings, Leaders, Playoffs, Power, All-time. The hash
  * carries the view (#season?v=standings, kept with ?y= and ?div=) and every link into a Season section goes through
  * goSeasonSection, which shows that section's view first and scrolls to it once it has drawn.
  */
-export type SeasonPane = 'scores' | 'standings' | 'leaders' | 'power' | 'alltime';
-export const SEASON_PANES: readonly SeasonPane[] = ['scores', 'standings', 'leaders', 'power', 'alltime'];
+export type SeasonPane = 'scores' | 'standings' | 'leaders' | 'playoffs' | 'power' | 'alltime';
+export const SEASON_PANES: readonly SeasonPane[] = ['scores', 'standings', 'leaders', 'playoffs', 'power', 'alltime'];
 export const SEASON_PANE_EVENT = 'rv:season-pane';
 const PANE_OF: Record<string, SeasonPane> = {
   scores: 'scores',
@@ -48,6 +48,7 @@ const PANE_OF: Record<string, SeasonPane> = {
   'season-standings': 'standings',
   'season-table': 'standings',
   'season-leaders': 'leaders',
+  'season-playoffs': 'playoffs',
   'season-power': 'power',
 };
 export const paneOfSection = (id: string): SeasonPane | undefined => PANE_OF[id];

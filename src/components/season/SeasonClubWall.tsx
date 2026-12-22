@@ -6,8 +6,9 @@ import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
 import TeamLogo from '@/components/brand/TeamLogo';
 import { StarSprite } from '@/components/season/NflSeasonExtras';
+import { ClinchTag } from '@/components/season/ClinchTag';
+import { canPick, picture, pickRows, playedPlayoffs, type Mark } from '@/utils/playoffPicture';
 
-type Clinch = 'div' | 'in' | 'out';
 import { isInLeague } from '@/components/InLeague';
 import { findNFLTeam } from '@/utils/nflTeams';
 import { getReadableTextOn } from '@/utils/teamColors';
@@ -57,7 +58,7 @@ interface TileProps {
   big?: boolean;
   at: number;
   seed?: number;
-  tag?: Clinch;
+  tag?: Mark;
   champion: boolean;
   made: boolean;
   done: boolean;
@@ -127,7 +128,7 @@ const Tile = ({ club, leader, big, at, seed, tag, champion, made, done, hasSprit
           <span className="cw-rec"><CountText text={row.record} /></span>
           {leader && <span aria-hidden="true" className="cw-rank cw-rank--inline">DIV LEADER</span>}
           {seed ? <span className="sw-tag" title="Playoff seed">#{seed}</span> : null}
-          {tag ? <span className={cn('sw-tag', tag === 'out' && 'sw-tag--out')} title="Clinched or eliminated by the games left">{tag === 'div' ? 'Div' : tag === 'in' ? 'In' : 'Out'}</span> : null}
+          <ClinchTag tag={tag} />
           {champion ? <PixelIcon name="trophy" size={14} color="#ffd84a" label="Champion" /> : done && made ? <PixelIcon name="star" size={12} color="#ffd84a" label="Made the playoffs" /> : null}
         </span>
       </span>
@@ -151,7 +152,7 @@ const Tile = ({ club, leader, big, at, seed, tag, champion, made, done, hasSprit
 
 /** The division's chasers on phone (owner picked the mini banners: "some of the rows look bland"): each a 56 px club
  *  banner with its best player's bust, a logo watermark and the numbers on a glass plate (W-L, PCT, point diff, streak) */
-const ChaseRows = ({ clubs, year, seeds, tags, hasSprites }: { clubs: Club[]; year: string; seeds: Map<string, number>; tags: Map<string, Clinch>; hasSprites: boolean }) => (
+const ChaseRows = ({ clubs, year, seeds, tags, hasSprites }: { clubs: Club[]; year: string; seeds: Map<string, number>; tags: Map<string, Mark>; hasSprites: boolean }) => (
   <div className="sw-minis" role="table" aria-label="Standings">
     <div className="sw-minis__h" role="row">
       <span role="columnheader">Team</span>
@@ -194,7 +195,7 @@ const ChaseRows = ({ clubs, year, seeds, tags, hasSprites }: { clubs: Club[]; ye
               #{i + 2} in division
               <span className="sw-mini__more"> · {num(row.diff, signed)} pts{power ? ` · power #${power}` : ''}</span>
               {seed ? <span className="sw-tag">#{seed}</span> : null}
-              {tag ? <span className={cn('sw-tag', tag === 'out' && 'sw-tag--out')}>{tag === 'div' ? 'Div' : tag === 'in' ? 'In' : 'Out'}</span> : null}
+              <ClinchTag tag={tag} />
             </small>
           </span>
           {hasSprites && top.length > 0 && (
@@ -246,10 +247,12 @@ const SeasonClubWall = ({ season, upcoming, live }: { season: SeasonView; upcomi
   // RB season ids read "Y98": Number("Y98") is NaN, which matched no stint and left every card without players
   const year = Number(String(season.season).replace(/\D/g, ''));
 
-  // this edition keeps no playoff field (only the Super Bowl), so no seeds or clinch marks
-  const seeds = useMemo(() => new Map<string, number>(), []);
-  const tags = useMemo(() => new Map<string, Clinch>(), []);
-  const made = useMemo(() => new Set<string>(), []);
+  // the playoff picture (src/utils/playoffPicture.ts): seeds that hold whatever the tiebreak, the bound check's marks
+  // while the regular season runs, and the clubs the rules prove made the field once it is over
+  const pic = useMemo(() => (canPick(season) ? picture(pickRows(season), playedPlayoffs(season)) : null), [season]);
+  const seeds = useMemo(() => (pic?.final ? pic.seeds : new Map<string, number>()), [pic]);
+  const tags = useMemo(() => pic?.marks ?? new Map<string, Mark>(), [pic]);
+  const made = useMemo(() => pic?.made ?? new Set<string>(), [pic]);
   const done = made.size > 0;
 
   // the players on each club that year: stints covering the season (the live season: today's roster), best Career Legacy first
