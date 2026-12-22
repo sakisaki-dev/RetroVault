@@ -1,4 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
+import { useFieldArt } from '@/components/teamlab/fieldArt';
+import { reducedMotion } from '@/utils/motion';
 import { Cross, Crown, HeartPulse, Medal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Player } from '@/types/player';
@@ -107,18 +109,34 @@ const RaceTrack = ({ race, lookup }: { race: AwardRace; lookup: PlayerLookup }) 
   // The track starts a little behind the last runner so the gaps read
   const base = Math.max(0, low - Math.max(8, (top - low) * 0.45));
   const at = (t: number) => (top > base ? (t - base) / (top - base) : 1);
+  const lead = findNFLTeam(rows[0].entry.team);
+  const art = useFieldArt(rows[0].entry.team, 'day', true);
+  const [seen, setSeen] = useState(false);
+  const watch = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    if (reducedMotion() || typeof IntersectionObserver === 'undefined') return setSeen(true);
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (setSeen(true), io.disconnect()), { threshold: 0.25 });
+    io.observe(el);
+  }, []);
   return (
-    <div className="sz-track" role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
+    <div ref={watch} className={cn('sz-track', seen && 'is-in')} style={{ ['--club' as string]: lead ? `hsl(${lead.primaryColor})` : undefined, ['--sz-turf' as string]: art.turf ? `url(${art.turf})` : undefined }} role="img" aria-label={`${race.short} race: ${rows.map((r, i) => `${i + 1}. ${r.entry.name} ${pts(r.total)}`).join(', ')}`}>
       <span className="sz-track__finish" aria-hidden />
       {rows.map((r, i) => (
-        <div key={r.entry.key} className={cn('sz-lane', i === 0 && 'is-lead')} style={{ ['--x' as string]: at(r.total), ['--club' as string]: color(r.entry.team) }}>
+        <div key={r.entry.key} className={cn('sz-lane', i === 0 && 'is-lead')} style={{ ['--x' as string]: at(r.total), ['--r' as string]: i, ['--club' as string]: color(r.entry.team) }}>
           <span className="sz-lane__n" aria-hidden>
             {i + 1}
           </span>
           <span className="sz-lane__run">
             <span className="sz-lane__trail" aria-hidden />
-            <span className="sz-lane__who">
-              <PlayerFigure e={r.entry} player={lookup(r.entry.key)} action={i === 0 ? 'celebrate' : 'run'} size="s" crown={i === 0} />
+            <span
+              className="sz-lane__who"
+              role={r.entry.carded ? 'button' : undefined}
+              tabIndex={r.entry.carded ? 0 : undefined}
+              aria-label={r.entry.carded ? `${r.entry.name}: open his card` : undefined}
+              onClick={r.entry.carded ? () => openPlayerCard(`${r.entry.pos}:${r.entry.name}`) : undefined}
+              onKeyDown={r.entry.carded ? (ev) => (ev.key === 'Enter' || ev.key === ' ') && (ev.preventDefault(), openPlayerCard(`${r.entry.pos}:${r.entry.name}`)) : undefined}
+            >
+              <PlayerFigure e={r.entry} player={lookup(r.entry.key)} action={i === 0 ? 'celebrate' : 'run'} size="m" crown={i === 0} />
               <span className="sz-lane__gap" aria-hidden>
                 {i === 0 ? pts(r.total) : `−${pts(Math.round((top - r.total) * 10) / 10)}`}
               </span>

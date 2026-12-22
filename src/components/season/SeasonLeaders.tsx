@@ -102,9 +102,18 @@ export const SeasonLeaders = ({ season, inProgress, races, lookup, weeksPlayed =
   const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('pass');
   const [award, setAward] = useState<string | null>(null);
   // one tab per award that has a winner or a race (race data exists for the save's own season only)
+  // when the board's newest season end is older than this season (the save's season in progress) its winners are last
+  // season's, so the stadium shows the race's current leader instead
   const tabs = useMemo(
-    () => AWARDS.map((a) => ({ ...a, wins: board?.awards[a.id] ?? [], race: races?.find((r) => r.id === a.id) })).filter((a) => a.wins.length || a.race?.rows.length),
-    [board, races],
+    () =>
+      AWARDS.map((a) => {
+        const race = races?.find((r) => r.id === a.id);
+        const lead = race?.rows[0]?.entry;
+        const stale = board?.through !== season;
+        const wins: AwardWin[] = stale ? (lead ? [{ k: lead.key, n: lead.name, pos: lead.pos, team: lead.team }] : []) : board?.awards[a.id] ?? [];
+        return { ...a, wins, race, leading: stale };
+      }).filter((a) => a.wins.length || a.race?.rows.length),
+    [board, races, season],
   );
   if (board === undefined) return <FootballLoader ready={false} minHeight={520} what="the season leaders" label="Leaders" />;
   if (!board) return null;
@@ -124,7 +133,7 @@ export const SeasonLeaders = ({ season, inProgress, races, lookup, weeksPlayed =
               <PodiumStage team={lead ? clubOf(lead) : ''}>
                 <Reveal as="ul" className="sl-awards" aria-label="Award winners">
                   {cur.wins.map((w, i) => (
-                    <AwardPlate key={`${cur.id}-${w.n}`} kind={cur.id} label={cur.label} w={w} i={i} />
+                    <AwardPlate key={`${cur.id}-${w.n}`} kind={cur.id} label={cur.leading ? `${cur.label} · leader` : cur.label} w={w} i={i} />
                   ))}
                 </Reveal>
               </PodiumStage>
