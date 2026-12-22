@@ -1,3 +1,4 @@
+import { fadeInOnLoad } from '@/utils/fadeInOnLoad';
 import { ovrLabelOf } from '@/utils/useOfficialOvr';
 import { Flag } from 'lucide-react';
 import type { Player } from '@/types/player';
@@ -44,7 +45,7 @@ const CompRow = ({ comp, ovr, onSelect }: { comp: Comp; ovr?: number; onSelect: 
         className="group flex w-full items-center gap-2.5 rounded-lg border border-line bg-night/40 px-2.5 py-2 text-left transition-colors hover:border-gold/60 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
       >
         {p.photo?.url ? (
-          <img src={p.photo.url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-line" loading="lazy" />
+          <img ref={fadeInOnLoad} src={p.photo.url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-line" loading="lazy" />
         ) : (
           <TeamLogo team={p.team} size={30} decorative backed />
         )}
@@ -82,7 +83,7 @@ const DdRealComps = ({ sets, ovrMap, onSelect }: Props) => {
         Real-life comps
       </h3>
       <p className="mb-3 text-xs text-muted-foreground">
-        Real NFL players whose career rates look most like his, measured on the league&rsquo;s own scale. Tap one for his card.
+        Real NFL players with the closest career rates. Tap one for his card.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         {sets.map((s) => (

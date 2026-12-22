@@ -1,6 +1,8 @@
 import { ovrLabelOf } from '@/utils/useOfficialOvr';
 import { useState } from 'react';
-import { Hexagon, Swords } from 'lucide-react';
+import { ArrowUpRight, Hexagon, Swords } from 'lucide-react';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { growProps } from '@/components/motion/Reveal';
 import type { Player } from '@/types/player';
 import { SIMILARITY_DEFINITIONS, SIMILARITY_LABELS, type Comp, type SimilarityMode } from '@/config/advanced';
 import { isHallOfFamer } from '@/config/stats';
@@ -112,7 +114,7 @@ const DdWhoPlays = ({ player, model, mode, onMode, comps, topSets, overlay, onOv
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-1 w-14 overflow-hidden rounded-sm sm:w-20" style={{ background: VIZ.track }} aria-hidden="true">
-                <span className="block h-full rounded-r-[3px]" style={{ width: `${c.similarity}%`, background: on ? GOLD : VIZ.bar }} />
+                <span {...growProps(0)} className="block h-full rounded-r-[3px] mo-grow" style={{ width: `${c.similarity}%`, background: on ? GOLD : VIZ.bar }} />
               </span>
               <span className="font-mono text-[11px] tabular-nums text-chalk">{Math.round(c.similarity)}%</span>
             </span>
@@ -150,11 +152,12 @@ const DdWhoPlays = ({ player, model, mode, onMode, comps, topSets, overlay, onOv
           <button
             type="button"
             onClick={() => onDive(c.player)}
-            className="h-8 rounded-md px-1.5 text-[11px] font-semibold text-muted-foreground hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="inline-flex h-8 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-semibold text-muted-foreground hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold max-sm:w-8 max-sm:justify-center max-sm:border max-sm:border-line max-sm:bg-night/60 max-sm:px-0"
             aria-label={`Deep dive into ${c.player.name}`}
             title={`Deep dive into ${c.player.name}`}
           >
-            Dive
+            <span className="max-sm:hidden">Dive</span>
+            <ArrowUpRight className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -319,9 +322,12 @@ const DdWhoPlays = ({ player, model, mode, onMode, comps, topSets, overlay, onOv
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-muted-foreground">
-        Both scores (0–100) use rates z-scored within the position: {labels.join(', ')}. Career length, totals and True Talent are left out. Plays like asks whether he is above or below the
-        position average in the same places (what the hexagon shows); closest overall needs the numbers to match too (~60 = about one standard deviation apart on average).
+      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        Scores 0–100, rates within position
+        <InfoTip>
+          Both scores use rates z-scored within the position: {labels.join(', ')}. Career length, totals and True Talent are left out. Plays like asks whether he is above or below the
+          position average in the same places (what the hexagon shows); closest overall needs the numbers to match too (~60 = about one standard deviation apart on average). Mini hexagons show the comp (colour) over {player.name.split(' ').slice(-1)[0]} (grey); Dive opens his report, the swords send the pair to Head-to-Head.
+        </InfoTip>
       </p>
     </div>
   );
@@ -371,10 +377,7 @@ const DdWhoPlays = ({ player, model, mode, onMode, comps, topSets, overlay, onOv
             </ol>
           </>
         )}
-        <p className="mt-auto text-[11px] text-muted-foreground">
-          Click a comp to overlay him on the hexagon; mini hexagons show the comp (colour) over {player.name.split(' ').slice(-1)[0]} (grey). Dive opens his report; the swords send the pair to
-          Head-to-Head.
-        </p>
+        <p className="mt-auto text-[11px] text-muted-foreground">Click a comp to overlay him on the hexagon.</p>
       </div>
     </div>
     </div>
