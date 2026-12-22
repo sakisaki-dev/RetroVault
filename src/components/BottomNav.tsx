@@ -532,12 +532,12 @@ const BottomNav = ({ activeTab, onTabChange, onRoute }: { activeTab: string; onT
           <span>Players, clubs, nicknames</span>
         </button>
         {/* The dock: a floating capsule in the widget's gold rim; the pill under the current tab slides between tabs */}
-        <div ref={dockRef} className="bnav__dock" style={{ '--ai': activeIdx, '--ac': activeColor } as CSSProperties}>
+        <div ref={dockRef} className="bnav__dock" style={{ '--ai': activeIdx, '--nt': MAIN.length + 1, '--ac': activeColor } as CSSProperties}>
         <span className="bnav__pill" aria-hidden="true" />
         <span ref={bubbleRef} className="bnav__bubble" aria-hidden="true" />
         <ul
           ref={listRef}
-          className="grid grid-cols-5"
+          className="grid" style={{ gridTemplateColumns: `repeat(${MAIN.length + 1}, minmax(0, 1fr))` }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

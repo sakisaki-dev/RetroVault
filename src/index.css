@@ -1278,7 +1278,7 @@ html[data-chrome] .bnav-reveal {
   top: 6px;
   bottom: 6px;
   left: 4px;
-  width: calc((100% - 8px) / 5);
+  width: calc((100% - 8px) / var(--nt, 5));
   border-radius: 31px;
   /* The current tab's accent, barely there (owner: "keep the accent colors but super super subtle"): a soft wash of its
      colour fading down the glass, a hairline of it, the label lightly tinted */
