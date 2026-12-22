@@ -27,13 +27,17 @@ const Imposter = lazyRetry(() => import('../games/Imposter'));
 const SixDegrees = lazyRetry(() => import('../games/SixDegrees'));
 const OverUnder = lazyRetry(() => import('../games/OverUnder'));
 const BuildALegend = lazyRetry(() => import('../games/BuildALegend'));
+const WarRoom = lazyRetry(() => import('../games/warroom/WarRoom'));
+const FourDowns = lazyRetry(() => import('../games/fourDowns/FourDowns'));
+const GridironLinks = lazyRetry(() => import('../games/golf/GridironLinks'));
+const GOLF_BEST_KEY = 'golf:best'; // mirrors games/golf/GridironLinks
 import { ArcadeToggle } from '@/components/arcade';
 import { FilterGroup, SettingsPopover } from '@/components/controls';
 import PassPlayHost from '../games/passPlay/PassPlayHost';
 import { MP_FORMATS } from '../games/passPlay/formats';
 import type { MpTurn } from '../games/passPlay/types';
 
-type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build';
+type GameId = 'rank' | 'perfect' | 'kc' | 'legend' | 'hol' | 'grid' | 'imposter' | 'sixdeg' | 'ou' | 'build' | 'warroom' | 'downs' | 'golf';
 
 /** A personal best for the cabinet's score plate: a short label and the value. */
 interface Best {
@@ -158,6 +162,36 @@ const GAMES: GameDef[] = [
     color: '#e0a3ff',
     record: best('build:best', 'Best match', (n) => `${Math.round(n)}%`),
     render: (players, ovrMap) => <BuildALegend players={players} ovrMap={ovrMap} />,
+  },
+  {
+    id: 'warroom',
+    title: 'War Room',
+    pitch: 'Draft night. Twelve sealed prospect cards: read the scouting folders, then trade or keep.',
+    rule: 'Twelve sealed prospect cards each hide a league player. Pick your guy, then take three calls, comparing scouting folders: trade (both stay sealed) or keep (the other opens: the one you missed). Then your pick is announced.',
+    color: '#ffb347',
+    record: best('warroom:best', 'Best pick', String),
+    render: (players, ovrMap, mp) => <WarRoom players={players} ovrMap={ovrMap} mp={mp} />,
+  },
+  {
+    id: 'downs',
+    title: 'Four Downs',
+    pitch: 'Sixteen players, four hidden groups. Four downs to find them.',
+    rule: 'Sixteen players hide four groups of four: a position, an award, a club, a career mark, a name. Pick four and snap; a miss costs a down, and the fourth miss is a turnover.',
+    color: '#ffc83d',
+    record: best('fourdowns:best', 'Best streak', String),
+    render: (players, _ovr, mp) => <FourDowns players={players} mp={mp} />,
+  },
+  {
+    id: 'golf',
+    title: 'Gridiron Links',
+    pitch: 'Pick five blind, then watch the shots land. 2–4 players.',
+    rule: 'Each hole is a career stat and a target. Everyone picks five players in secret; nobody sees a number until the reveal, where the shots fly one at a time. Within 5% is par, closer is a birdie or an eagle, more than 10% over is out of bounds. Pass and play for 2–4, or solo nine a day.',
+    color: '#9be15d',
+    record: () => {
+      const v = loadGameStat(GOLF_BEST_KEY, -999);
+      return v > -999 ? { k: 'Best round', v: v === 0 ? 'E' : v > 0 ? `+${v}` : `−${-v}` } : null;
+    },
+    render: () => <GridironLinks />,
   },
 ];
 
@@ -308,7 +342,8 @@ const GamesTab = () => {
   };
 
   const open = (id: GameId | null) => {
-    setMulti(false);
+    // Gridiron Links is a pass-and-play game first (NFL: "this is mainly a PVP game")
+    setMulti(id === 'golf');
     setMpLive(false);
     if (id) {
       writeLast(id);
@@ -530,7 +565,7 @@ const GamesTab = () => {
                 </span>
                 <span className="gamebar-t">{active.title}</span>
               </h2>
-              {MP_FORMATS[active.id] && !mpLive && (
+              {(MP_FORMATS[active.id] || active.id === 'golf') && !mpLive && (
                 <ArcadeToggle
                   label="Players: 1, or pass and play for 2 to 4"
                   size="sm"
@@ -544,7 +579,7 @@ const GamesTab = () => {
                 />
               )}
               <span id="gamebar-help" className="gamebar-help" />
-              {!mpLive && <GameToggles settings={gs.settings} onChange={gs.set} showRating={active.id !== 'grid'} note={poolNote} />}
+              {!mpLive && active.id !== 'golf' && <GameToggles settings={gs.settings} onChange={gs.set} showRating={active.id !== 'grid'} note={poolNote} />}
             </div>
             <p id="arcade-game-rule" className="sr-only">
               {active.rule}
@@ -553,7 +588,9 @@ const GamesTab = () => {
             {legendsLoaded ? (
               <ArcadeRatingContext.Provider value={effRating}>
                 <Suspense fallback={<PixelLoader label="Loading" what={active.title} minHeight={320} />}>
-                  {multi && MP_FORMATS[active.id] ? (
+                  {active.id === 'golf' ? (
+                    <GridironLinks key={dataVersion} multi={multi} onExitMulti={() => setMulti(false)} onLive={setMpLive} />
+                  ) : multi && MP_FORMATS[active.id] ? (
                     <PassPlayHost key={active.id} format={MP_FORMATS[active.id]} title={active.title} onExit={() => setMulti(false)} onLive={setMpLive} renderTurn={(turn) => active.render(players, ovrMap, turn)} />
                   ) : (
                     <div key={`${active.id}-${dataVersion}-${effRating}-${wantActive && !widened ? 'a' : 'p'}-${includeLegends ? legends.length : 0}`}>{active.render(players, ovrMap)}</div>

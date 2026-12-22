@@ -1,0 +1,288 @@
+/* War Room, draft night (WarRoom.tsx): the club's war room with the magnetic big board of prospect cards and the
+   ratings in play, the phone lines, the GM's desk (two scouting folders, trade / keep, the call log), the draft-ticker TV
+   for a keep and the podium pick card for the final. Arcade tokens (.arcade scope); motion is transform and opacity only,
+   keyframes use literal values. Classes are wrd-* (the College tab's war room owns wr-*). */
+
+.wrd { display: flex; flex-direction: column; gap: 0.9rem; padding-bottom: 1.5rem; }
+.wrd-loading { min-height: 22rem; display: grid; place-items: center; }
+.wrd-bankline { font-size: 12px; color: #93a1c9; }
+
+/* ---------- the room: club-colour walls with panelling, the club's logo on the wall ---------- */
+.wrd-room { --club: #2b3f7a; --club2: #a5acaf; position: relative; overflow: clip; border-radius: 16px; padding: 12px;
+  background:
+    linear-gradient(180deg, #0000 0, #0008 100%),
+    repeating-linear-gradient(90deg, #ffffff06 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, color-mix(in srgb, var(--club) 75%, #0b1020), color-mix(in srgb, var(--club) 30%, #05070f));
+  box-shadow: 0 0 0 2px #000, 0 0 0 4px color-mix(in srgb, var(--club) 60%, #2b3760), 0 20px 40px #000a; }
+.wrd-room-logo { position: absolute; top: -1.5rem; right: -1rem; width: 13rem; height: 13rem; object-fit: contain; opacity: 0.08; pointer-events: none; }
+
+.wrd-top { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-bottom: 10px; }
+.wrd-sign { position: relative; display: inline-flex; flex-direction: column; line-height: 1; padding: 7px 12px; border-radius: 8px; background: #05070f; box-shadow: inset 0 0 0 1px #ffffff1a, 0 0 0 2px #000; }
+.wrd-sign i { font-family: var(--f-pixel); font-style: normal; font-size: 8px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+.wrd-sign b { margin-top: 3px; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.6rem; text-transform: uppercase; color: var(--chalk); }
+/* the club's real projected slot in the next draft */
+.wrd-slot { justify-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 8px;
+  background: radial-gradient(circle at 2px 2px, #ffffff12 1px, transparent 1.4px) 0 0 / 5px 5px, #04060d; box-shadow: 0 0 0 2px #000, 0 0 0 4px #2b3760; }
+.wrd-slot img { width: 30px; height: 30px; object-fit: contain; }
+.wrd-slot > span { display: flex; flex-direction: column; line-height: 1; }
+.wrd-slot i { font-family: var(--f-pixel); font-style: normal; font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.wrd-slot b { margin-top: 3px; font-family: var(--f-pixel); font-weight: 400; font-size: 14px; color: #fff; text-shadow: 0 0 8px #ff4f61; white-space: nowrap; }
+
+/* the three phone lines */
+.wrd-lines { display: flex; gap: 6px; }
+.wrd-line { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; font-style: normal; background: #0d1326; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #2b3760; }
+.wrd-line svg { width: 22px; height: 22px; fill: #56618a; }
+.wrd-line.live svg { fill: var(--gold); }
+.wrd-line.next { box-shadow: 0 0 0 2px #000, inset 0 0 0 2px var(--gold); }
+.wrd-line.next::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--gold); opacity: 0; animation: wrd-ripple 1.4s ease-out infinite; }
+.wrd-line.next svg { animation: wrd-ring 1.2s ease-in-out infinite; }
+.wrd-line em { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-family: var(--f-display); font-weight: 800; font-size: 11px; line-height: 18px; font-style: normal; text-align: center; background: #000; color: var(--muted); }
+.wrd-line.swap em { background: var(--sky); color: #03121c; }
+.wrd-line.keep em { background: var(--turf); color: #03140a; }
+@keyframes wrd-ring { 0% { transform: rotate(0deg); } 8% { transform: rotate(-14deg); } 16% { transform: rotate(12deg); } 24% { transform: rotate(-10deg); } 32% { transform: rotate(6deg); } 40% { transform: rotate(0deg); } 100% { transform: rotate(0deg); } }
+@keyframes wrd-ripple { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+
+/* the one line that always says what to do */
+.wrd-say { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #05070fcc; box-shadow: inset 0 0 0 1px #ffffff14;
+  font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.3rem; line-height: 1.05; text-transform: uppercase; text-align: center; color: var(--chalk); }
+.wrd-say.won { color: var(--gold); }
+.wrd-say.lost { color: var(--flag); }
+
+.wrd-main { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+
+/* ---------- the big board: a whiteboard with magnets ---------- */
+.wrd-bigboard { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; color: #1b2440; scroll-margin-top: 72px;
+  background: linear-gradient(180deg, #e9edf3, #cfd6e2); box-shadow: 0 0 0 4px #8d96a8, 0 0 0 6px #000, 0 10px 24px #0009; }
+.wrd-bb-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wrd-bb-h > b { flex: none; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.3rem; line-height: 1; text-transform: uppercase; color: #0b1020; }
+.wrd-chips { flex: 1; max-width: 440px; display: grid; grid-template-columns: repeat(var(--n, 10), minmax(0, 1fr)); gap: 4px; }
+.arcade .wrd-chip { min-width: 0; min-height: 32px; padding: 0 2px; border: 0; border-radius: 6px; background: #fff; color: #56618a; box-shadow: 0 0 0 1px #0002, 0 2px 0 #0002;
+  font-family: var(--f-display); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 0.12s ease-out; }
+.arcade .wrd-chip:active { transform: scale(0.94); }
+.arcade .wrd-chip[aria-pressed='true'] { background: #0b1020; color: var(--gold); }
+
+.wrd-cards { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wrd-card { position: relative; container-type: inline-size; min-width: 0; min-height: 0; aspect-ratio: 4 / 3.9; display: flex; flex-direction: column; border-radius: 7px; overflow: hidden; background: #fbfaf5;
+  box-shadow: 0 3px 0 #0003, 0 0 0 1px #0002; animation: wrd-pop 0.4s ease-out both; }
+.wrd-card-in { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: default; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.wrd-card.can .wrd-card-in { cursor: pointer; }
+.wrd-card.can { transition: transform 0.14s ease-out; }
+.wrd-card.can:active { transform: scale(0.97); }
+@media (hover: hover) { .wrd-card.can:hover { transform: translateY(-2px); } }
+.wrd-band { flex: none; display: flex; align-items: center; justify-content: space-between; height: 26%; min-height: 22px; padding: 0 8px; background: linear-gradient(180deg, #c9d0dd, #b5bdcc);
+  font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: clamp(16px, 2.2vw, 26px); line-height: 1; color: #0b1020; }
+.wrd-band small { font-family: var(--f-display); font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #56618a; }
+.wrd-cbody { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; isolation: isolate;
+  background: repeating-linear-gradient(180deg, transparent 0 13px, #1b244014 13px 14px), linear-gradient(180deg, #fbfaf5, #efe6cc); }
+/* head and shoulders: GameSprite's bust drawn at 3x, or at 2x on a narrow card (whole pixels either way), stood on the name strip */
+.wrd-bust { position: relative; z-index: 1; display: flex; flex: none; margin-bottom: -1px; transform-origin: 50% 100%; filter: drop-shadow(0 0 6px #0007); }
+@container (max-width: 137px) { .wrd-bust { transform: scale(0.66667); } }
+/* sealed: one blacked-out bust (the same on every card), a big gold ? on his chest */
+.wrd-bust.anon { filter: brightness(0); opacity: 0.86; pointer-events: none; }
+
+.wrd-q { position: absolute; left: 50%; bottom: 12%; z-index: 2; transform: translateX(-50%); font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 34cqw; line-height: 1; color: var(--gold); -webkit-text-stroke: 1px #0b1020; text-shadow: 0 3px 0 #0b1020; }
+.wrd-mag { position: absolute; top: 5px; left: 50%; z-index: 3; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff7, transparent 40%), var(--gold); box-shadow: 0 2px 0 #0006; }
+.wrd-rib { flex: none; padding: 3px 4px; font-family: var(--f-display); font-weight: 800; font-size: clamp(10px, 1.1vw, 12px); line-height: 1.1; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; }
+.wrd-card.m-mine { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 #0003; }
+.wrd-card.m-mine .wrd-band { background: linear-gradient(180deg, #ffe08a, var(--gold)); }
+.wrd-card.m-mine .wrd-rib { background: #0b1020; color: var(--gold); }
+.wrd-card.m-look { box-shadow: 0 0 0 3px var(--sky), 0 3px 0 #0003; animation: wrd-shake 0.6s ease-in-out 2; }
+.wrd-card.m-look .wrd-band { background: linear-gradient(180deg, #a7e3ff, var(--sky)); }
+.wrd-card.m-look .wrd-rib { background: var(--sky); color: #03121c; }
+.wrd-card.m-passed .wrd-card-in { opacity: 0.62; }
+.wrd-stamp-traded { position: absolute; left: 4px; right: 4px; top: 30%; padding: 2px 0; border: 3px solid var(--flag); border-radius: 4px; background: #fff9; color: var(--flag); transform: rotate(-8deg);
+  font-family: var(--f-display); font-weight: 800; font-size: clamp(12px, 1.5vw, 17px); line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
+/* an open card: the club's colours, his crest bleeding off the corner, his number, his bust on the name strip */
+.wrd-card.open { background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 88%, #fff), var(--c1)); color: #fff; }
+.wrd-card.open .wrd-cbody { background: radial-gradient(70% 60% at 50% 70%, #ffffff33, transparent); }
+.wrd-crest { position: absolute; z-index: -1; right: -16cqw; top: -14cqw; width: 90cqw; height: 90cqw; opacity: 0.3; }
+.wrd-crest > * { width: 100% !important; height: 100% !important; object-fit: contain; }
+.wrd-jno { position: absolute; z-index: -1; left: 5%; top: 22%; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 56cqw; line-height: 0.8; letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--c2) 22%, transparent); -webkit-text-stroke: 1px #ffffff40; }
+.wrd-ctop { position: absolute; z-index: 2; left: 5px; right: 5px; top: 5px; display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.wrd-cpos { padding: 2px 5px; border-radius: 3px; font-family: var(--f-pixel); font-size: 8px; line-height: 1.1; background: #000c; color: var(--chalk); box-shadow: inset 2px 0 0 var(--c2); }
+.wrd-cval { padding: 0 6px; border-radius: 5px; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: clamp(15px, 14cqw, 24px); line-height: 1.15; background: #05070fd9; color: var(--gold); box-shadow: 0 2px 0 #0006; }
+.wrd-card.open > .wrd-strip { position: relative; z-index: 2; display: flex; max-width: none; border-radius: 0; }
+.wrd-card.open.m-mine { box-shadow: 0 0 0 3px var(--gold), 0 0 18px #ffc83d88; }
+.wrd-card.open.m-mine > .wrd-strip { box-shadow: inset 0 -3px 0 var(--gold); }
+.wrd-card.open .wrd-mag { left: auto; right: 50%; }
+.wrd-tag { position: absolute; top: 26%; right: 4px; z-index: 3; padding: 1px 5px; border-radius: 3px; background: var(--sky); color: #04131c; font-family: var(--f-pixel); font-size: 7px; letter-spacing: 0.1em; text-transform: uppercase; }
+.wrd-tag.missed { background: var(--flag); color: #250006; }
+
+/* the ratings in play: struck through as they open */
+.wrd-vals { flex: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.wrd-vals li { position: relative; display: grid; place-items: center; height: 26px; border-radius: 4px; background: #0b1020; color: #fff; font-family: var(--f-display); font-weight: 700; font-size: 15px; transition: background-color 0.3s, color 0.3s; }
+.wrd-vals li.hi { color: var(--gold); }
+.wrd-vals li.gone { background: #c9d0dd; color: #8790a8; }
+.wrd-vals li.gone::after { content: ''; position: absolute; left: 14%; right: 14%; top: 50%; height: 2px; margin-top: -1px; background: #5b6684; transform-origin: 0 50%; animation: wrd-strike 0.4s ease-out both; }
+.wrd-vals li.got { background: var(--gold); color: #1a1300; }
+
+/* ---------- the GM's desk ---------- */
+.wrd-desk { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 12px; scroll-margin-top: 72px; scroll-margin-bottom: 84px;
+  background: linear-gradient(180deg, #6b4527, #4a2e18 60%, #3a2412); box-shadow: inset 0 2px 0 #ffffff22, 0 0 0 2px #000, 0 10px 24px #0009; }
+.wrd-desk::before { content: ''; position: absolute; inset: 0; border-radius: 12px; pointer-events: none; background: repeating-linear-gradient(178deg, #ffffff07 0 3px, transparent 3px 11px); }
+.wrd-folders { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
+.wrd-folder { position: relative; display: grid; grid-template-rows: subgrid; margin-top: 16px; padding: 0 10px 10px; border-radius: 2px 8px 8px 8px; color: #2a2010;
+  background: linear-gradient(180deg, #f2e2b4, #e5d09a); box-shadow: 0 3px 0 #0005, 0 0 0 1px #0003; }
+.wrd-folder::before { content: ''; position: absolute; left: 0; top: -16px; width: 58%; height: 18px; border-radius: 7px 7px 0 0; background: #f2e2b4; box-shadow: 0 -1px 0 #0002; }
+.wrd-folder.b { background: linear-gradient(180deg, #dbeaf5, #bcd5e8); }
+.wrd-folder.b::before { background: #dbeaf5; }
+.wrd-folder.new { animation: wrd-folder 0.35s ease-out both; }
+.wrd-ftab { position: relative; display: flex; align-items: center; gap: 8px; margin-top: -10px; padding-bottom: 6px; border-bottom: 2px solid #2a201033; min-width: 0; }
+.wrd-ftab > b { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.9rem; line-height: 1; }
+.wrd-ftab i { min-width: 0; font-family: var(--f-display); font-style: normal; font-weight: 700; font-size: 11px; line-height: 1.1; letter-spacing: 0.12em; text-transform: uppercase; color: #6b5a30; }
+.wrd-folder.b .wrd-ftab i { color: #2f5a7a; }
+.wrd-ftab > .wrd-ftab-val { margin-left: auto; padding: 1px 7px; border-radius: 5px; font-style: normal; font-size: 1.2rem; background: #0b1020; color: var(--gold); }
+.wrd-clue { position: relative; display: flex; gap: 7px; align-items: flex-start; margin: 0; padding: 8px 0; border-bottom: 1px dashed #2a201033; font: 700 14px/1.25 'Courier Prime', ui-monospace, 'Courier New', monospace; }
+.wrd-clue::before { content: ''; flex: none; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: #2a2010; }
+.wrd-folder.empty .wrd-clue { color: #2a201066; }
+.wrd-clue.none::before { background: #2a201022; }
+.wrd-fname { display: flex; padding-top: 8px; min-width: 0; }
+.wrd-acts { position: relative; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.arcade .wrd-acts .btn { min-height: 56px; width: 100%; border-radius: 12px; font-style: italic; font-size: 1.35rem; box-shadow: 0 4px 0 #0008, 0 0 0 2px #000; }
+.arcade .wrd-acts .btn.sky { box-shadow: 0 4px 0 #165c86, 0 0 0 2px #000; }
+.arcade .wrd-acts .btn.green { box-shadow: 0 4px 0 #0b4f2b, 0 0 0 2px #000; }
+.arcade .wrd-acts .btn.go { box-shadow: 0 4px 0 #8a6400, 0 0 0 2px #000; }
+.arcade .wrd-acts .btn small { font-style: normal; font-size: 13px; letter-spacing: 0.08em; opacity: 0.8; }
+.arcade .wrd-acts .btn:disabled { opacity: 1; filter: grayscale(1) brightness(0.55); }
+.wrd-acts .wrd-share { width: 100%; min-height: 56px; }
+/* the notepad */
+.wrd-log { position: relative; margin: 0; padding: 0 12px; list-style: none; border-radius: 4px; color: #2a2010; transform: rotate(-0.4deg);
+  background: repeating-linear-gradient(180deg, #fff7c2 0 29px, #c9b96a 29px 30px); box-shadow: 0 3px 0 #0005; }
+.wrd-log li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; font: 700 13.5px/1.15 'Courier Prime', ui-monospace, 'Courier New', monospace; animation: wrd-pop 0.35s ease-out both; }
+.wrd-log li i { font-family: var(--f-display); font-style: normal; font-weight: 800; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #8a6d1a; }
+.wrd-log li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrd-log li b { padding: 1px 6px; border-radius: 4px; background: #2a201022; color: #2a2010; font-family: var(--f-display); font-weight: 800; font-size: 14px; }
+.wrd-log li.shown b { background: var(--c1); color: #fff; box-shadow: inset 0 -2px 0 var(--c2); }
+.wrd-log li.wait { color: #2a201066; }
+.wrd-log li.wait b { background: transparent; color: #2a201066; }
+.wrd-foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0; color: #f2e2b4; font-size: 13px; font-weight: 600; }
+.wrd-best { font-family: var(--f-pixel); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #f2e2b4b3; white-space: nowrap; }
+.wrd-best b { color: var(--gold); font-size: 12px; font-weight: 400; }
+
+/* club-colour name strip (a banner, never an underline) */
+.wrd-strip { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; min-width: 0; padding: 0.15rem 0.5rem 0.15rem 0.3rem; border-radius: 4px; color: #fff; text-shadow: 0 1px 0 #000b;
+  background: linear-gradient(90deg, var(--c1), color-mix(in srgb, var(--c1) 55%, #05070c)); box-shadow: inset 0 -2px 0 var(--c2), 0 1px 0 #0008; }
+.wrd-strip img { flex: none; width: 1.3rem; height: 1.3rem; object-fit: contain; filter: drop-shadow(0 1px 0 #0008); }
+.wrd-strip > span { display: flex; flex-direction: column; min-width: 0; line-height: 1; }
+.wrd-strip small { font-size: 10px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrd-strip b { font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrd-strip.sm { padding: 0.1rem 0.4rem 0.1rem 0.2rem; }
+.wrd-strip.sm img { width: 1rem; height: 1rem; }
+.wrd-strip.sm small { font-size: 9px; }
+.wrd-strip.sm b { font-size: 0.85rem; }
+
+/* ---------- the reveals (portals on the page body) ---------- */
+.arcade.wrd-ov { position: fixed; inset: 0; z-index: 95; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); background: none; overflow-y: auto; overscroll-behavior: contain; }
+.wrd-ov-dim { position: fixed; inset: 0; background: radial-gradient(80% 60% at 50% 40%, #0b1020e6, #000000f2); }
+.wrd-kick { position: relative; z-index: 3; display: block; font-family: var(--f-pixel); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); text-align: center; }
+.wrd-stamp { display: inline-block; padding: 2px 10px; border-radius: 6px; font-family: var(--f-display); font-style: normal; font-weight: 800; font-size: 1.9rem; line-height: 1; background: #fff; color: #0b1020; transform: rotate(-6deg); box-shadow: 0 0 0 2px #000, 0 4px 0 #0008; }
+.t-high .wrd-stamp { background: var(--gold); color: #1a1300; }
+.t-low .wrd-stamp { background: #93a1c9; color: #0b1020; }
+
+/* the draft-ticker TV */
+.wrd-tv { position: relative; width: min(440px, 100%); margin: auto; padding: 12px; border-radius: 18px; background: linear-gradient(180deg, #22262f, #0d0f14); box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #ffffff14, 0 30px 60px #000; }
+.wrd-tv::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 90px; height: 14px; margin-left: -45px; border-radius: 0 0 8px 8px; background: #14161c; }
+.wrd-tv-scr { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 14px 14px; border-radius: 10px; text-align: center;
+  background: radial-gradient(90% 70% at 50% 35%, color-mix(in srgb, var(--c1) 70%, #fff0), transparent 70%), linear-gradient(180deg, #0f1733, #05070f); }
+.wrd-tv-scr::before { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(180deg, #ffffff08 0 1px, transparent 1px 3px); }
+.wrd-tick { align-self: stretch; overflow: hidden; margin: 0 -14px 4px; padding: 5px 0; background: var(--flag); color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.wrd-tick span { display: inline-block; padding-left: 14px; animation: wrd-marquee 14s linear infinite; }
+.wrd-tv-logo { position: absolute; left: 50%; top: 2.6rem; width: 9rem; height: 9rem; margin-left: -4.5rem; object-fit: contain; opacity: 0.14; }
+.wrd-tv-fig { position: relative; z-index: 1; display: flex; justify-content: center; min-height: 150px; align-items: flex-end; filter: drop-shadow(0 8px 0 #0006); }
+.wrd-tv-id { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.wrd-tv-id .wrd-strip { padding: 0.25rem 0.8rem 0.25rem 0.4rem; }
+.wrd-tv-id .wrd-strip img { width: 1.7rem; height: 1.7rem; }
+.wrd-tv-id .wrd-strip b { font-size: 1.5rem; }
+.wrd-tv-tail { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.wrd-tv-facts { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.wrd-tv-facts li { padding: 6px 10px; border-radius: 6px; background: #ffffff10; font-size: 14px; color: #e3e9ff; }
+.arcade .wrd-tv-tail .btn, .arcade .wrd-pod-foot .btn { min-height: 52px; font-style: italic; font-size: 1.3rem; }
+
+/* the podium: the current club's stadium, the pick card over the lectern */
+.wrd-pod { position: relative; width: min(440px, 100%); margin: auto; overflow: hidden; border-radius: 16px; background: #05070f; box-shadow: 0 0 0 2px #000, 0 30px 60px #000; }
+.arcade .wrd-pod-stage.nsx-stage { padding: 14px 14px 0; border: 0; border-radius: 0; }
+.wrd-pod-stage .nsx-stage__crowd { height: 8.4rem; }
+.wrd-pod-stage .nsx-stage__stands { inset: 7.7rem 0 auto 0; }
+.wrd-pod-stage .nsx-stage__turf { height: 3.6rem; }
+.wrd-pod-stage .nsx-stage__spot { bottom: 2rem; }
+.wrd-pod-stage .nsx-stage__content { display: flex; flex-direction: column; align-items: center; padding: 0; }
+.wrd-pick { position: relative; z-index: 2; width: min(320px, 100%); margin-top: 12px; padding: 12px; border-radius: 10px; background: #fbfaf5; color: #0b1020; text-align: center; box-shadow: 0 0 0 3px var(--c1), 0 14px 30px #000a; }
+.wrd-pick > small { display: block; font-family: var(--f-display); font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #56618a; }
+.wrd-pick-who { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 4px; min-width: 0; }
+.wrd-pick-fig { flex: none; display: flex; width: 96px; height: 100px; align-items: flex-end; justify-content: center; overflow: visible; }
+.wrd-pick-fig .gm-hit { zoom: 0.8; }
+.wrd-pick-nm { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 0.95; }
+.wrd-pick-nm > span { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; }
+.wrd-pick-nm b { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 2rem; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrd-pick-nm i { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; color: #56618a; }
+.wrd-pick-nm i img { width: 18px; height: 18px; object-fit: contain; }
+.wrd-pick .wrd-stamp { position: absolute; right: -10px; top: -12px; background: var(--c1); color: #fff; transform: rotate(4deg); box-shadow: 0 0 0 2px var(--c2), 0 0 0 4px #000; }
+.wrd-lectern { position: relative; z-index: 1; display: grid; place-items: center; width: 150px; height: 74px; margin-top: -8px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #e9edf3, #aab3c4); box-shadow: 0 0 0 2px #000; }
+.wrd-lectern img { width: 44px; height: 44px; margin-top: 8px; object-fit: contain; }
+.wrd-flashes { position: absolute; inset: 0 0 auto 0; height: 8.4rem; z-index: 1; pointer-events: none; }
+.wrd-flashes i { position: absolute; width: 10px; height: 10px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 30%, #fff8 45%, #fff0 70%); }
+.wrd-pod-hush { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; background: linear-gradient(180deg, #05070cb3, #05070c40); }
+.wrd-pod-night { position: absolute; inset: 0; z-index: 4; opacity: 0; pointer-events: none; background: #02040a; }
+.wrd-pod-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 14px 14px; text-align: center; }
+.wrd-verdict { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 2rem; line-height: 1; text-transform: uppercase; }
+.wrd-verdict.won { color: var(--gold); }
+.wrd-verdict.lost { color: var(--flag); }
+.wrd-vline { margin-bottom: 4px; font-size: 14px; color: var(--muted); }
+
+/* share picture */
+.wrd-poster { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.2rem 1rem 2.6rem; color: #f1f4ff; background: radial-gradient(90% 60% at 50% 60%, #22306099, transparent); }
+.wrd-poster .wrd-sign { --f-pixel: 'Silkscreen', monospace; --f-display: 'Barlow Condensed', sans-serif; }
+.wrd-poster-verdict { font-family: 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; font-size: 2rem; text-transform: uppercase; color: #ffc83d; }
+.wrd-poster-fig { display: flex; height: 10rem; align-items: flex-end; }
+.wrd-poster-val { font-family: 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; font-size: 3rem; line-height: 1; color: #ffc83d; }
+.wrd-poster-line { font-size: 13px; color: #93a1c9; }
+
+@keyframes wrd-pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes wrd-folder { 0% { opacity: 0; transform: scale(0.9); } 60% { opacity: 1; transform: scale(1.03); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes wrd-shake { 0% { transform: rotate(0deg); } 25% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } 75% { transform: rotate(-0.8deg); } 100% { transform: rotate(0deg); } }
+@keyframes wrd-strike { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes wrd-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ---------- phones and narrow tablets: the desk under the board, the buttons stick above the tab bar ---------- */
+@media (max-width: 899px) {
+  .wrd-main { grid-template-columns: minmax(0, 1fr); }
+  .wrd-acts.sticky { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 599px) {
+  .wrd-room { padding: 10px; border-radius: 12px; }
+  .wrd-room-logo { width: 9rem; height: 9rem; }
+  .wrd-top { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .wrd-slot { justify-self: end; }
+  .wrd-lines { grid-column: 1 / -1; justify-content: center; }
+  .wrd-line { width: 38px; height: 38px; }
+  .wrd-say { font-size: 1.1rem; }
+  .wrd-bigboard { padding: 8px; }
+  .wrd-bb-h { flex-direction: column; align-items: stretch; }
+  .wrd-chips { max-width: none; }
+  .wrd-cards { gap: 6px; }
+  .wrd-card { aspect-ratio: 4 / 5; }
+  .wrd-band { padding: 0 5px; }
+  .wrd-band small { display: none; }
+  .wrd-cpos { font-size: 7px; padding: 1px 3px; }
+  .wrd-ctop { left: 3px; right: 3px; top: 3px; }
+  .wrd-card.open > .wrd-strip img { display: none; }
+  .wrd-vals { gap: 2px; }
+  .wrd-vals li { height: 22px; font-size: 12px; }
+  .wrd-desk { padding: 10px; }
+  .wrd-folder { padding: 0 7px 8px; }
+  .wrd-clue { font-size: 12.5px; padding: 6px 0; }
+  .wrd-ftab > b { font-size: 1.5rem; }
+  .wrd-ftab i { font-size: 9.5px; letter-spacing: 0.06em; }
+  .wrd-log li { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrd-card, .wrd-card.m-look, .wrd-folder.new, .wrd-log li, .wrd-vals li.gone::after { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrd-line.next::before, .wrd-line.next svg, .wrd-tick span { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrd-card.can, .wrd-vals li { transition: none; }
+}
