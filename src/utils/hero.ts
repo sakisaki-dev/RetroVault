@@ -650,7 +650,14 @@ const land = async (keys: string[], resolve: Landing['resolve'], id: symbol) => 
   const c = cap!;
   cap = null;
   try {
-    const roles = [...c.pieces.keys()];
+    // only the roles the card offers (it may fly fewer pieces than the row has, e.g. the sprite without the name)
+    let offered: string[] = [];
+    try {
+      offered = Object.keys(resolve());
+    } catch {
+      offered = [];
+    }
+    const roles = [...c.pieces.keys()].filter((r) => !offered.length || offered.includes(r));
     const found = await waitFor(resolve, roles, 600, true, 200);
     if (!mounted.has(id)) return;
     const pairs: { role: string; a: Snap; b: Snap }[] = [];
