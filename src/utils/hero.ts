@@ -57,6 +57,8 @@ const MAX_HEROES = 3;
 
 const vis = () => typeof document !== 'undefined';
 export const heroOk = (): boolean => vis() && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function' && !isReducedMotion();
+/** The player sprite flight into and out of the player card is off (owner: "remove the player sprite transition thing it just doesn't work"); taps still preload the card */
+const PLAYER_FLIGHTS = false;
 
 /* ---------------- measuring ---------------- */
 
@@ -257,7 +259,7 @@ const take = () => {
   if (!d.el.isConnected) return;
   try {
     heroPreload(d.key);
-    if (!heroOk() || !d.key.startsWith('player:')) return;
+    if (!PLAYER_FLIGHTS || !heroOk() || !d.key.startsWith('player:')) return;
     const pieces = new Map<string, Snap>();
     for (const [role, el] of Object.entries(piecesOf(d.key, d.el))) pieces.set(role, snap(el, true));
     cap = { key: d.key, t: performance.now(), src: d.el, pieces };
@@ -740,7 +742,7 @@ const snapPieces = (r: Resolved, roles?: string[]) => {
  * while the sheet is still in the DOM. Returns true when a flight started (the sheet then fades under it).
  */
 export const heroFlyHome = (keys: string[], resolve: Landing['resolve'], ms?: number): boolean => {
-  if (!heroOk()) return false;
+  if (!PLAYER_FLIGHTS || !heroOk()) return false;
   try {
     const pieces = snapPieces(resolve());
     if (!pieces.size) return false;
