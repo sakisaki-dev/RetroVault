@@ -1,0 +1,39 @@
+/* Season page, Playoffs view and clinch marks (ported from the NFL edition's odds.css: the Seeds view and the marks).
+   Flat club colours via clubVars (--ax-c1 fill, --ax-c2 edge, --ax-ink text). */
+.po-tag { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; font: 800 10px/1 var(--font-display, inherit); text-transform: lowercase; background: #ffd84a; color: #111627; flex: none; }
+.po-tag--y { background: #7ee0a0; }
+.po-tag--z { background: #8fc4ff; }
+.po-tag--e { background: rgb(255 255 255 / .16); color: hsl(var(--muted-foreground)); }
+
+.po-h { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--font-pixel); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.ps { border-radius: 12px; border: 1px solid hsl(var(--line)); background: hsl(var(--card)); padding: 10px; display: grid; gap: 10px; min-width: 0; }
+@media (min-width: 640px) { .ps { padding: 12px; } }
+.ps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ps-col { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.ps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ps-list > li { position: relative; display: grid; }
+.ps-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 38px; padding: 0 8px 0 5px; border-radius: 9px; border: 1px solid var(--ax-c2); background: var(--ax-c1); color: var(--ax-ink); cursor: pointer; text-align: left; transition: transform .1s, filter .15s; }
+.ps-row:hover { filter: brightness(1.08); }
+.ps-row:active { transform: translateY(1px); }
+.ps-row:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.ps-n { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: rgb(5 7 15 / .55); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ps-logo { flex: none; width: 20px; height: 20px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45)); }
+.ps-abbr { font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 17px; letter-spacing: .01em; text-transform: uppercase; }
+.ps-rec { margin-left: auto; font-family: var(--font-display); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: .95; }
+.ps-row.is-bye { box-shadow: 0 0 0 2px hsl(var(--gold)); border-color: hsl(var(--gold)); }
+.ps-row.is-bye .ps-n { background: hsl(var(--gold)); color: #111627; }
+/* on the line: the place in the field rests on a tiebreak the game doesn't document */
+.ps-row.is-line { border-style: dashed; }
+.ps-list > li.is-out { margin-top: 12px; }
+.ps-list > li.is-out .ps-row { opacity: .5; filter: saturate(.6); }
+.ps-cut { position: absolute; left: 0; right: 0; top: -9px; border-top: 2px dashed hsl(var(--muted-foreground) / .6); pointer-events: none; }
+.ps-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ps-foot .sx-note { margin: 0; }
+@media (max-width: 420px) {
+  .ps-grid { gap: 8px; }
+  .ps-row { gap: 4px; padding: 0 6px 0 4px; }
+  .ps-abbr { font-size: 15px; }
+  .ps-rec { font-size: 12px; }
+  .ps-logo { width: 18px; height: 18px; }
+  .ps-n { font-size: 12px; min-width: 20px; padding: 0 4px; }
+}
