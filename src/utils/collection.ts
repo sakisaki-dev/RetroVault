@@ -45,10 +45,26 @@ export * from '@/config/cardTiers';
  * game events) is discarded on first load and the Collection tab shows a one-time notice.
  */
 
-export const STORAGE_KEY = 'retroVault:collection:v2';
+/**
+ * Demo binder (`?demo` or `#collection?demo` in the link; `demo=off` leaves): the Collection reads and writes a separate
+ * test binder, so packs and coins added for testing never touch the real one. Not under "collection", so device sync
+ * and transfer codes skip it. Decided once per page load; the flag is remembered on this browser until `demo=off`.
+ */
+const DEMO_FLAG = 'retroVault:demo:on';
+export const DEMO_BINDER: boolean = (() => {
+  try {
+    const link = `${window.location.search}&${window.location.hash}`;
+    if (/[?&#]demo=off\b/.test(link)) localStorage.removeItem(DEMO_FLAG);
+    else if (/[?&#]demo\b/.test(link)) localStorage.setItem(DEMO_FLAG, '1');
+    return localStorage.getItem(DEMO_FLAG) === '1';
+  } catch {
+    return false;
+  }
+})();
+export const STORAGE_KEY = DEMO_BINDER ? 'retroVault:demo:binder' : 'retroVault:collection:v2';
 export const STORAGE_KEY_V1 = 'retroVault:collection';
 /** The binder as it was before the last restore / reset / unreadable-value reset (raw text, one slot). Not under "collection" so transfer codes skip it. */
-export const SAFETY_KEY = 'retroVault:safety:collection:v2';
+export const SAFETY_KEY = DEMO_BINDER ? 'retroVault:demo:safety' : 'retroVault:safety:collection:v2';
 /** window CustomEvent fired after every write; detail is a CollectionChange. */
 export const CHANGE_EVENT = 'retroVault:collection';
 
@@ -1862,4 +1878,47 @@ export const restoreCollection = (state: CollectionState): boolean => {
   keepSafetyCopy();
   write(state, { kind: 'other' });
   return true;
+};
+
+// ---------- Demo binder helpers (only while DEMO_BINDER is on; the real binder is never touched) ----------
+
+/** Demo: 25 of every pack type (Perfect Season and Legends Exchange included) and 1,000,000 coins (port of the NFL edition's). */
+export const grantDemoPacks = (pool: TierPool) => {
+  if (!DEMO_BINDER) return;
+  const s = readCollection();
+  const at = Date.now();
+  const rid = () => Math.random().toString(36).slice(2, 8);
+  const tiers: Tier[] = ['common', 'rare', 'rare', 'epic', 'legendary'];
+  const pick = (t: Tier) => {
+    const list = pool[t].length ? pool[t] : pool.common;
+    return list[Math.floor(Math.random() * list.length)];
+  };
+  const exchange: ExchangePack[] = pool.common.length
+    ? Array.from({ length: 25 }, (_, i) => ({
+        id: `demo-ex-${at}-${i}-${rid()}`,
+        label: PACKS.exchange.label,
+        at,
+        cards: tiers.map((tier) => {
+          const p = pick(tier);
+          return { key: cardKey(p), tier, finish: 'base' as Finish, from: cardKey(p) };
+        }),
+      }))
+    : [];
+  write(
+    {
+      ...s,
+      packs: { ...s.packs, standard: s.packs.standard + 25, premium: s.packs.premium + 25, elite: s.packs.elite + 25, holo: s.packs.holo + 25 },
+      perfect: [...s.perfect, ...Array.from({ length: 25 }, (_, i) => ({ id: `demo-ps-${at}-${i}-${rid()}`, label: 'Demo', at, gift: true }))],
+      exchange: [...s.exchange, ...exchange],
+      coins: (s.coins ?? 0) + 1_000_000,
+      earned: [{ type: 'standard' as const, reason: 'Demo: 25 of every pack and 1,000,000 coins', at }, ...s.earned].slice(0, EARNED_CAP),
+    },
+    { kind: 'other' },
+  );
+};
+
+/** Demo: empties the demo binder. */
+export const resetDemoBinder = () => {
+  if (!DEMO_BINDER) return;
+  write(fresh(), { kind: 'other' });
 };

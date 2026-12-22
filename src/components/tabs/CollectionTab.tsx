@@ -67,6 +67,9 @@ import {
   packCount,
   packOdds,
   redeemGift,
+  DEMO_BINDER,
+  grantDemoPacks,
+  resetDemoBinder,
   tierRank,
   useCollection,
   variantsOwned,
@@ -110,7 +113,7 @@ const WALKOUTS_HASH = /[?&]walkout=([\w-]+)/;
 const REVEAL_HASH = /[?&]reveal=([\w-]+)/;
 // (the demo-only switches stay in the link, so a reload keeps them: unlockall, slash, reveal, walkout)
 const cleanHash = () => {
-  const keep = window.location.hash.replace(/^#collection\??/, '').split('&').filter((q) => /^(unlockall|slash=|reveal=|walkout=)/.test(q));
+  const keep = window.location.hash.replace(/^#collection\??/, '').split('&').filter((q) => /^(unlockall|demo\b|slash=|reveal=|walkout=)/.test(q));
   window.history.replaceState(window.history.state, '', keep.length ? `#collection?${keep.join('&')}` : '#collection');
 };
 
@@ -602,6 +605,11 @@ const CollectionTab = () => {
               <button type="button" onClick={() => setManage((m) => !m)} aria-expanded={manage} aria-controls="col-manage" className="link-chip text-gold">
                 <Settings2 className="h-3.5 w-3.5" aria-hidden="true" /> Manage
               </button>
+              {DEMO_BINDER && (
+                <button type="button" onClick={() => setManage(true)} className="link-chip text-destructive" aria-label="Demo binder: test packs, your real binder is untouched">
+                  Demo binder
+                </button>
+              )}
             </div>
             {manage && (
               <div id="col-manage" className="col-manage flex flex-wrap items-center gap-2 text-xs">
@@ -611,6 +619,26 @@ const CollectionTab = () => {
                 <button type="button" onClick={() => setDesigns(true)} className="link-chip text-gold">
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Card designs
                 </button>
+                {DEMO_BINDER && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        grantDemoPacks(tierPool);
+                        toast.success('Demo: 25 of every pack and 1,000,000 coins added');
+                      }}
+                      className="link-chip text-gold"
+                    >
+                      Demo: add packs
+                    </button>
+                    <button type="button" onClick={() => resetDemoBinder()} className="link-chip text-destructive">
+                      Empty demo binder
+                    </button>
+                    <a href="?demo=off#collection" className="link-chip text-gold">
+                      Leave demo
+                    </a>
+                  </>
+                )}
               </div>
             )}
           </div>
