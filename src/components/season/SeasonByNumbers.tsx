@@ -3,7 +3,9 @@ import { Activity, Equal, Flame, Gauge, Shield, Swords, Target, TrendingDown, Za
 import { cn } from '@/lib/utils';
 import type { GameRef, ScheduleSeason, TableRow } from '@/utils/schedule';
 import TeamLogo from '@/components/timeline/TeamLogo';
-import { BOARD_BG, BoardTile, LampGrid, ScoreSide, color, pct, rate, signed } from './seasonGamesUi';
+import { clubVars } from '@/components/arcade';
+import type { CSSProperties } from 'react';
+import { BOARD_BG, LampGrid, ScoreSide, color, pct, rate, signed } from './seasonGamesUi';
 
 /**
  * "Season by the numbers" (league-wide tiles and the weekly scoring chart) and the season's notable games as
@@ -24,10 +26,17 @@ export const NumbersStrip = ({ season }: { season: ScheduleSeason }) => {
     { label: '50-point games', value: l.fiftyPointGames, sub: 'A club scored 50+' },
     { label: 'Ties', value: l.ties.length, sub: `${l.games} games, ${l.points.toLocaleString()} points` },
   ];
+  // every tile takes a colour from the league's own palette: the coached club first, then the home and road sides
+  const team = season.coachTeam;
+  const tints = [color(team), 'hsl(var(--sky))', 'hsl(var(--turf))', 'hsl(var(--gold))', 'hsl(var(--flag))', color(team), 'hsl(225 20% 65%)'];
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+    <dl className="sxn sxn-led" style={clubVars(team) as CSSProperties}>
       {tiles.map((t, i) => (
-        <BoardTile key={t.label} label={t.label} value={t.value} sub={t.sub} className={cn(i === tiles.length - 1 && 'col-span-2 sm:col-span-1')} />
+        <div key={t.label} className={cn('sxn-led__t', i === tiles.length - 1 && 'col-span-2 sm:col-span-1')} style={{ ['--tint' as string]: tints[i] } as CSSProperties}>
+          <dt>{t.label}</dt>
+          <dd className="v ax-num">{t.value}</dd>
+          <dd className="s">{t.sub}</dd>
+        </div>
       ))}
     </dl>
   );
@@ -84,7 +93,8 @@ export const WeeklyChart = ({ season }: { season: ScheduleSeason }) => {
   const shownClub = shown ? club.get(shown.week) : undefined;
 
   return (
-    <figure className="relative overflow-hidden rounded-lg border border-[hsl(var(--line)/0.7)] p-3" style={{ background: BOARD_BG }}>
+    <figure className="sxn sxn-field relative overflow-hidden rounded-lg border border-[hsl(var(--line)/0.7)] p-3" style={{ background: BOARD_BG, ...(clubVars(team) as CSSProperties) }}>
+      <span className="sxn-yard" aria-hidden />
       <LampGrid />
       <figcaption className="relative mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-pixel text-[9px] uppercase tracking-widest text-muted-foreground">
@@ -106,7 +116,7 @@ export const WeeklyChart = ({ season }: { season: ScheduleSeason }) => {
         <svg width={iw + M.left + M.right} height={H} role="img" aria-label={`Weekly scoring, ${season.season}: league average points per club and the week's high score, weeks 1 to ${weeks[weeks.length - 1].week}. Data in the table below.`} className="block max-w-full" onMouseLeave={() => setActive(null)}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={M.left} x2={M.left + iw} y1={y(t)} y2={y(t)} stroke="hsl(var(--line))" strokeOpacity={t === 0 ? 0.9 : 0.4} strokeDasharray={t === 0 ? undefined : '2 4'} />
+              <line x1={M.left} x2={M.left + iw} y1={y(t)} y2={y(t)} stroke="hsl(0 0% 100%)" strokeOpacity={t === 0 ? 0.55 : 0.18} strokeDasharray={t === 0 ? undefined : '2 4'} />
               <text x={M.left - 6} y={y(t)} dy="0.32em" textAnchor="end" fontSize={10} fill="hsl(var(--muted-foreground))" className="tabular-nums">
                 {t}
               </text>
@@ -118,7 +128,8 @@ export const WeeklyChart = ({ season }: { season: ScheduleSeason }) => {
               <path
                 key={`h${w.week}`}
                 d={`M${x(i) - barW / 2},${y(0)} v${-(h - 3)} q0,-3 3,-3 h${barW - 6} q3,0 3,3 v${h - 3} z`}
-                fill={active === w.week ? 'hsl(var(--gold) / 0.8)' : HIGH_INK}
+                fill={active === w.week || w.week === peak.week ? 'hsl(var(--gold) / 0.9)' : HIGH_INK}
+                style={w.week === peak.week ? { filter: 'drop-shadow(0 0 4px hsl(var(--gold) / 0.7))' } : undefined}
               />
             );
           })}

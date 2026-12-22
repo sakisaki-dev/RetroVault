@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Building2, UserX } from 'lucide-react';
 import { useLeague } from '@/context/LeagueContext';
 import type { Player } from '@/types/player';
@@ -16,31 +16,26 @@ import PositionBadge from '../PositionBadge';
 import PlayerDetailCard from '../PlayerDetailCard';
 import TeamCard from '../teams/TeamCard';
 import CountUp from '../brand/CountUp';
-import TeamSheet from '../teams/TeamSheet';
-import { OPEN_TEAM_EVENT } from '@/utils/teamSearch';
+import { openClub as openClubSheet } from '@/utils/openClub';
 import BannerRing from '../teams/banner/BannerRing';
 import { useBannerData } from '../teams/banner/useBannerData';
 import TeamAdvanced from '../teams/TeamAdvanced';
 import { overallRating } from '../brand/ProPlayerBanner.utils';
 import { latestSeasonYear, useLeagueContent } from '@/utils/leagueContent';
-import { coachedByTeam } from '@/utils/frontOffice';
 import { useOfficialOvr } from '@/utils/useOfficialOvr';
 import { isHallOfFamer } from '@/config/stats';
 import { buildFranchiseRecords, buildTeamSummaries } from '../teams/teamStats';
 import { usePlayerExtras } from '@/utils/playerExtras';
-import { buildHash, useHubRoute } from '../stats/hub/hashRoute';
 import { peekProps } from '@/components/peek/peekProps';
 import { openPlayerCard } from '@/utils/playerCardLink';
 
 const TeamRankingsTab = () => {
   const { careerData, getAllPlayers, dataVersion } = useLeague();
-  const [openKey, setOpenKey] = useState<string | null>(null);
   const [allFa, setAllFa] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const { content } = useLeagueContent();
   const extras = usePlayerExtras();
   const officialOvr = useOfficialOvr();
-  const coached = useMemo(() => coachedByTeam(content), [content]);
   const superBowls = useMemo(() => content?.superBowls ?? [], [content]);
   const lastSeason = latestSeasonYear(content);
 
@@ -54,51 +49,14 @@ const TeamRankingsTab = () => {
   const records = useMemo(() => buildFranchiseRecords(teams, superBowls, ovrFor), [teams, superBowls, ovrFor]);
 
   const bannerData = useBannerData();
-  const openSummary = teams.find((t) => t.key === openKey) ?? null;
-  /*
-   * The club sheet is a page in the history: opening a club pushes #stats/teams?p=<club> (Back and the phone edge swipe
-   * close it and return to the Teams page where it was left), closing with the X goes Back to it. A club strip elsewhere
-   * (the Season page, a game sheet) links here the same way, and the header's quick search too (utils/teamSearch.ts).
-   */
-  const { route, navigate } = useHubRoute();
-  const wanted = route.sub === 'teams' ? route.p : undefined;
-  const pushed = useRef(false);
-  useEffect(() => {
-    if (!wanted) {
-      pushed.current = false;
-      setOpenKey(null);
-      return;
-    }
-    const hit = teams.find((t) => t.team?.name === wanted || t.label === wanted);
-    if (hit) setOpenKey(hit.key);
-  }, [wanted, teams]);
-  // The header's quick search opens a club here even when the hash is already that club's (utils/teamSearch.ts)
-  useEffect(() => {
-    const on = (e: Event) => {
-      const name = (e as CustomEvent<string>).detail;
-      const hit = teams.find((t) => t.team?.name === name || t.label === name);
-      if (hit) setOpenKey(hit.key);
-    };
-    window.addEventListener(OPEN_TEAM_EVENT, on);
-    return () => window.removeEventListener(OPEN_TEAM_EVENT, on);
-  }, [teams]);
+  /* A club opens the club page (components/clubseason), on its Franchise tab: a history entry of its own (#season/club?c=…) */
   const openClub = useCallback(
     (key: string) => {
-      setOpenKey(key);
       const hit = teams.find((t) => t.key === key);
-      if (!hit) return;
-      const to = { tab: 'career', sub: 'teams' as const, p: hit.team?.name ?? hit.label };
-      if (buildHash(to) !== window.location.hash) pushed.current = true;
-      navigate(to);
+      if (hit) openClubSheet(hit.team?.name ?? hit.label, { tab: 'franchise' });
     },
-    [teams, navigate],
+    [teams],
   );
-  const closeClub = useCallback(() => {
-    setOpenKey(null);
-    if (!window.location.hash.includes('?p=')) return;
-    if (pushed.current) window.history.back();
-    else navigate({ tab: 'career', sub: 'teams' }, { replace: true });
-  }, [navigate]);
   const totals = useMemo(
     () => ({
       yourTitles: superBowls.filter((sb) => sb.yourResult === 'won').length,
@@ -200,14 +158,6 @@ const TeamRankingsTab = () => {
         </PixelPanel>
       )}
 
-      <TeamSheet
-        summary={openSummary}
-        record={openSummary ? records.get(openSummary.key) : undefined}
-        coached={openSummary ? coached.get(openSummary.team?.id ?? openSummary.label) : undefined}
-        league={league}
-        ovrFor={ovrFor}
-        onClose={closeClub}
-      />
       <PlayerDetailCard player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
     </div>
   );
