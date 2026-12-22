@@ -1,0 +1,12 @@
+/* ------------------------------------------------------------------ cabinet art */
+.ma-golf { position: relative; width: 150px; height: 110px; }
+.ma-golf-field { position: absolute; left: 0; right: 0; top: 50px; bottom: 4px; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
+  background: linear-gradient(90deg, var(--mc, #9be15d) 0 9%, transparent 9% 88%, var(--mc, #9be15d) 88%), repeating-linear-gradient(90deg, #2a7a37 0 13px, #24702f 13px 26px); }
+.ma-golf-field::after { content: ''; position: absolute; inset: 0 12% 0 9%; background: repeating-linear-gradient(90deg, #ffffff99 0 1px, transparent 1px 13.1px); }
+.ma-golf-arc { position: absolute; left: 0; top: 0; }
+.ma-golf-pole { position: absolute; left: 130px; top: 50px; width: 2px; height: 30px; background: #fff; }
+.ma-golf-flag { position: absolute; left: 132px; top: 50px; width: 16px; height: 11px; background: #ff4f61; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.ma-golf-ball { position: absolute; left: 6px; top: 74px; width: 16px; height: 11px; border-radius: 50%; background: radial-gradient(60% 60% at 35% 35%, #c9773a, #7a3a12 70%); box-shadow: 0 0 0 1.5px #2a1405; }
+.ma-golf-card { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; padding: 3px 6px; border-radius: 5px; background: #05070f; box-shadow: 0 0 0 1px #ffffff33; }
+.ma-golf-card b { font-family: var(--f-pixel, monospace); font-weight: 400; font-size: 8px; color: var(--gold, #ffc83d); text-transform: uppercase; }
+.ma-golf-card i { font-style: italic; font-family: var(--f-display); font-weight: 800; font-size: 17px; line-height: 1; color: #fff; }
