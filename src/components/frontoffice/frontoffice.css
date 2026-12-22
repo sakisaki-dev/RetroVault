@@ -1459,3 +1459,10 @@ button.fo-cap__th:hover, .fo-cap__th.is-on { color: hsl(var(--gold)); }
 .fo-fold__note { font-size: 0.75rem; color: hsl(var(--muted-foreground)); white-space: nowrap; }
 .fo-fold__chev { color: hsl(var(--muted-foreground)); }
 .fo-fold__sum:hover .fo-fold__chev { color: hsl(var(--foreground)); }
+
+.fo-fold__sum--flat { cursor: default; }
+
+/* Front Office page tabs: the active pill takes the coached club's colour, a small figure sits under each label */
+.fo-tabbar .pt__thumb { background: hsl(var(--fo-club)); box-shadow: 0 0 18px hsl(var(--fo-club) / 0.4); }
+.fo-tabbar .pt__tab { flex-direction: column; gap: 0; height: auto; padding-block: 6px; }
+.fo-tabbar .pt__sub { display: block; width: 100%; text-align: center; font: 400 8px/1.2 var(--font-pixel, 'Silkscreen', monospace); letter-spacing: 0.04em; text-transform: none; opacity: 0.8; margin-top: 2px; }

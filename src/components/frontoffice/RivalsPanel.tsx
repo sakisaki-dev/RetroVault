@@ -72,7 +72,7 @@ const RivalsPanel = ({ rivalries, resume }: RivalsPanelProps) => {
   const { content } = useLeagueContent();
   const files = rivalryFilesOf(content);
   return (
-  <FoFold id="fo-rivals" title="Rivals" note={`${rivalries.length} ${rivalries.length === 1 ? 'rivalry' : 'rivalries'}`}>
+  <FoFold id="fo-rivals" flat title="Rivals" note={`${rivalries.length} ${rivalries.length === 1 ? 'rivalry' : 'rivalries'}`}>
     <div className="grid gap-3">
       {rivalries.length > 0 && (
         <div className="flex flex-col gap-3">
