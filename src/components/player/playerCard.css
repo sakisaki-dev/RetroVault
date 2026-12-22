@@ -737,3 +737,36 @@
     font-size: 19px;
   }
 }
+
+/* ---------- Bigger banner (owner: "make the banner bigger for the player card since we don't have as much information to
+   show"). Only the player card's hero banner (.pc-banner); the screensaver, ceremony and share poster keep theirs. The
+   sprite is scaled from his feet in whole pixels (one step up from the shared rule), so the banner gains height. */
+.pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__stage { padding-top: 4.5rem; padding-bottom: 1.75rem; }
+.pc-banner.ppb--hero .ppb__stage-fig:has(> .game-sprite[data-unit='3']) { transform: scale(calc(5 / 3)); }
+.pc-banner.ppb--hero .ppb__stage-fig[style]:has(> .game-sprite[data-unit='3']) { transform: scale(2); }
+.pc-banner.ppb--hero .ppb__stage-fig:has(> .game-sprite[data-unit='2']) { transform: scale(2.5); }
+.pc-banner.ppb--hero .ppb__stage-fig[style]:has(> .game-sprite[data-unit='2']) { transform: scale(3); }
+.pc-banner.ppb--hero .ppb__pedestal { width: 13rem; height: 2.6rem; }
+.pc-banner.ppb--hero .ppb__first { font-size: 1.2rem; }
+.pc-banner.ppb--hero .ppb__last { font-size: 3.4rem; }
+.pc-banner.ppb--hero .ppb__last--long { font-size: 2.7rem; }
+.pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__number { top: 3rem; font-size: 16rem; }
+.pc-banner.ppb--hero .ppb__stat b { font-size: 2rem; }
+.pc-banner.ppb--hero .ppb__ovr { width: 4rem; height: 4.6rem; }
+.pc-banner.ppb--hero .ppb__ovr b { font-size: 2.2rem; }
+@media (min-width: 640px) {
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__field,
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__content { min-height: 27rem; }
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__stage { padding: 0 0 2rem; }
+  .pc-banner.ppb--hero .ppb__stage-fig:has(> .game-sprite[data-unit='3']) { transform: scale(2); }
+  .pc-banner.ppb--hero .ppb__stage-fig[style]:has(> .game-sprite[data-unit='3']) { transform: scale(calc(7 / 3)); }
+  .pc-banner.ppb--hero .ppb__stage-fig:has(> .game-sprite[data-unit='2']) { transform: scale(3); }
+  .pc-banner.ppb--hero .ppb__stage-fig[style]:has(> .game-sprite[data-unit='2']) { transform: scale(3.5); }
+  .pc-banner.ppb--hero .ppb__pedestal { width: 15rem; height: 3rem; }
+  .pc-banner.ppb--hero .ppb__first { font-size: 1.5rem; }
+  .pc-banner.ppb--hero .ppb__last { font-size: 4.6rem; }
+  .pc-banner.ppb--hero .ppb__last--long { font-size: 3.6rem; }
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__number { top: 1.5rem; font-size: 22rem; }
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__stat b { font-size: 2.8rem; }
+  .pc-banner.ppb--hero:has(.ppb__stage .game-sprite) .ppb__stats { gap: 1.1rem; }
+}

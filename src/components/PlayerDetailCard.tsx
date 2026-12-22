@@ -1,4 +1,5 @@
 import ClubTile from './player/ClubTile';
+import QuickLinks from './player/QuickLinks';
 import { heroFlyHome, useHeroClose, useHeroLanding } from '@/utils/hero';
 import { displayName } from '@/utils/displayName';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -364,7 +365,7 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
             topRight={<span className="w-20 shrink-0 sm:w-24" aria-hidden="true" />}
             figure={player.isRealLegend ? null : <GameSprite player={player} team={team?.name ?? player.team} kind="figure" size="l" showKit />}
             stats={player.isRealLegend ? undefined : bannerStats(player)}
-            className="rounded-none [&_.ppb\_\_field]:rounded-none"
+            className="pc-banner rounded-none [&_.ppb\_\_field]:rounded-none"
           />
           {/* His retired number hangs from the top edge, one banner per club that retired it (tap: their rafters) */}
           <RetiredHangers player={player} onLeave={onClose} className="pc-hangers" />
@@ -421,13 +422,19 @@ const PlayerDetailCard = ({ player: selectedProp, onClose, career: careerLens = 
             </Button>
           </div>
 
-          {player.nickname && (
-            <p className="pc-lowerthird">
-              <span className="pc-lowerthird__tag">A.K.A.</span>
-              <span className="pc-lowerthird__stripe" aria-hidden="true" />
-              <span className="pc-lowerthird__text">&ldquo;{player.nickname}&rdquo;</span>
-            </p>
-          )}
+          <QuickLinks
+            player={player}
+            onLeave={onClose}
+            lead={
+              player.nickname ? (
+                <>
+                  <span className="pc-lowerthird__tag">A.K.A.</span>
+                  <span className="pc-lowerthird__stripe" aria-hidden="true" />
+                  <span className="pc-lowerthird__text min-w-0">&ldquo;{player.nickname}&rdquo;</span>
+                </>
+              ) : undefined
+            }
+          />
 
           {/* ID tiles under one steel truss (owner, 2026-11-17: the position, number and club "fit this enlarged space", the
               retired banners on the same line): position, number, club and, for a retired number, its rafters slice */}
